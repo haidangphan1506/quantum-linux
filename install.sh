@@ -126,8 +126,9 @@ link "$REPO/apps/agentviz3d/claude-agentviz3d" "$BIN/claude-agentviz3d"
 link "$REPO/apps/agenthq/claude-agenthq" "$BIN/claude-agenthq"
 link "$REPO/apps/store/quantum-store" "$BIN/quantum-store"
 link "$REPO/apps/learn/quantum-learn" "$BIN/quantum-learn"
+link "$REPO/apps/vpsdash/quantum-vps" "$BIN/quantum-vps"
 run mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
-for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn; do
+for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn quantum-vps; do
   run install -Dm644 "$REPO/assets/$d.desktop" "$HOME/.local/share/applications/$d.desktop"
   run install -Dm644 "$REPO/assets/$d.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$d.svg"
 done

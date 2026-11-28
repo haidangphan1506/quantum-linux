@@ -65,6 +65,9 @@ vars.keybinds = {
     { key = "ALT + ALT_R", action = function()
         if cael_sw_open then cael_sw_open = false; hl.dispatch(quantum("switcher commit")) end
     end, opts = { release = true, non_consuming = true } },
+    -- SUPER+~ (grave): chuyen giua cac cua so cung app dang mo (SHIFT = nguoc lai), xem cael_cycle_app trong minimize.lua
+    { key = mainMod .. " + grave",         action = function() if cael_cycle_app then cael_cycle_app(1) end end },
+    { key = mainMod .. " + SHIFT + grave", action = function() if cael_cycle_app then cael_cycle_app(-1) end end },
     { key = mainMod .. " + P", action = hl.dsp.window.pseudo() },
     { key = mainMod .. " + J", action = hl.dsp.layout("togglesplit") }, -- dwindle only
 
