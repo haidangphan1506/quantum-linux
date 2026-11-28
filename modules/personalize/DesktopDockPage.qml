@@ -61,6 +61,15 @@ ColumnLayout {
                 onPicked: v => Settings.set("dock", "position", v)
             }
         }
+        OptionRow {
+            title: I18n.t("Estilo")
+            help: I18n.t("Vidrio líquido: cristal con brillo en el borde, como macOS Tahoe.")
+            Segmented {
+                options: [{ v: "liquid", t: I18n.t("Vidrio líquido") }, { v: "classic", t: I18n.t("Clásico") }]
+                value: Settings.dock.style === "classic" ? "classic" : "liquid"
+                onPicked: v => Settings.set("dock", "style", v)
+            }
+        }
         // como macOS: «Minimizar ventanas con» Efecto genio / Efecto de escala.
         // Lo aplica hyprlands/minimize.lua (lee settings.json en cada minimizado) con modules/effects/GenieFx.qml
         OptionRow {

@@ -86,6 +86,8 @@ Singleton {
     readonly property color glassTile: dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.5)
     readonly property color glassTileHover: dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.68)
     readonly property color glassBorder: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.55)
+    // vidrio líquido (estilo macOS Tahoe): borde de luz y brillo en los paneles (componente Glass)
+    readonly property bool liquid: Settings.appearance?.liquid ?? true
     // Efecto vidrio: opacidad de cada parte (bar, dock, panels); sin vidrio, casi opaca
     function glassOpacity(kind: string): real {
         return (Settings.appearance?.glass?.[kind] ?? true) ? panelOpacity : 0.97;

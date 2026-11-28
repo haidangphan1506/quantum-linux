@@ -66,6 +66,7 @@ PanelWindow {
         anchors.fill: parent
         radius: 10
         color: Theme.glassPanel   // vidrio translúcido (blur de Hyprland)
+        Glass {}
         border.width: 1
         border.color: Theme.glassBorder
 
