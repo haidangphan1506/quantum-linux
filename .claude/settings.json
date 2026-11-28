@@ -43,17 +43,6 @@
           }
         ]
       }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/stop-report.mjs\"",
-            "timeout": 10
-          }
-        ]
-      }
     ]
   }
 }

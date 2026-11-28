@@ -41,6 +41,8 @@ vars.keybinds = {
     -- Copy/paste kieu macOS: cael_clip() gui CTRL+C/V (CTRL+SHIFT+C/V trong terminal)
     { key = mainMod .. " + C", action = function() cael_clip("c") end },   -- SUPER+C: copy
     { key = mainMod .. " + V", action = function() cael_clip("v") end },   -- SUPER+V: paste
+    -- SUPER+SHIFT+C: gui CTRL+C that thang toi cua so dang focus (terminal: ngat tien trinh dang chay, SIGINT)
+    { key = mainMod .. " + SHIFT + C", action = function() hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "c" })) end },
     { key = mainMod .. " + X", action = hl.dsp.window.close() },           -- SUPER+X: dong rieng cua so dang focus (kill se giet ca tien trinh, dong het cua so Brave)
     { key = mainMod .. " + M", action = hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'") },
     { key = mainMod .. " + E", action = hl.dsp.exec_cmd(vars.fileManager) },

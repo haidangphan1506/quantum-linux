@@ -13,14 +13,25 @@ Rectangle {
     Layout.fillHeight: true
     Layout.preferredWidth: 240
     // gris claro/oscuro translúcido, como la barra lateral de vidrio de macOS
-    color: Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.035)
+    color: Theme.liquid ? "transparent" : (Theme.dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.035))
 
-    // línea que separa la barra lateral del contenido
+    // línea que separa la barra lateral del contenido (con vidrio líquido el panel ya se separa solo)
     Rectangle {
+        visible: !Theme.liquid
         anchors.right: parent.right
         width: 1
         height: parent.height
         color: Theme.alpha(Theme.fg, 0.08)
+    }
+
+    // panel de vidrio líquido flotante, inset del borde de la ventana (como la barra lateral de Tahoe)
+    Rectangle {
+        visible: Theme.liquid
+        anchors.fill: parent
+        anchors.margins: 4
+        radius: Theme.radius
+        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.42)
+        Glass {}
     }
 
     Flickable {
@@ -52,6 +63,7 @@ Rectangle {
                 implicitHeight: 30
                 radius: 8
                 color: Theme.alpha(Theme.fg, 0.07)
+                Glass {}
                 Icon { id: searchIcon; anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 16; color: Theme.fgMuted }
                 TextInput {
                     id: searchIn
@@ -128,6 +140,8 @@ Rectangle {
                     radius: 7
                     // la página elegida va en azul de acento con texto blanco, como macOS
                     color: on ? Theme.accent : navArea.containsMouse ? Theme.alpha(Theme.fg, 0.05) : "transparent"
+                    // selección con brillo de vidrio líquido encima del azul de acento
+                    Glass { active: nav.on }
                     // línea fina que separa los grupos
                     Rectangle {
                         visible: nav.newGroup && side.host.query === ""

@@ -139,6 +139,11 @@ ColumnLayout {
             title: I18n.t("Allow wallpaper tinting in windows")
             Toggle { checked: Settings.appearance.wallpaperTint; onToggled: c => Settings.set("appearance", "wallpaperTint", c) }
         }
+        OptionRow {
+            title: I18n.t("Vidrio líquido")
+            help: I18n.t("Paneles, barra, menús y Dock con borde de luz y brillo, como macOS Tahoe.")
+            Toggle { checked: Settings.appearance.liquid; onToggled: c => Settings.set("appearance", "liquid", c) }
+        }
     }
 
     // ---- barras de desplazamiento: título arriba y radios apilados debajo (como macOS)

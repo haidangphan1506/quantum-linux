@@ -72,12 +72,29 @@ Singleton {
     function update(): void {
         if (!updateProc.running) updateProc.running = true;
     }
+    // Tiến trình từng gói (scripts/install-progress.py ghi file, xem InstallProgress.qml).
+    // «script» giả lập TTY để pacman vẫn in thanh tải xuống; terminal vẫn thấy đầy đủ.
+    readonly property string progressFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quantum/install-progress.json"
+    property var progress: ({ active: false, total: 0, done: 0, percent: 0, packages: [] })
+    readonly property bool installing: progress.active === true
+    FileView {
+        path: root.progressFile
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { root.progress = JSON.parse(text()); } catch (e) { }
+        }
+    }
+
     Process {
         id: updateProc
-        command: ["kitty", "--title", "Actualización de software", "sh", "-c",
-            "if command -v paru >/dev/null; then paru -Syu; else sudo pacman -Syu; fi; " +
+        command: ["kitty", "--title", "Actualización de software", "bash", "-c",
+            "set -o pipefail; if command -v paru >/dev/null; then C='paru -Syu'; else C='sudo pacman -Syu'; fi; " +
+            "script -qfec \"$C\" /dev/null | python3 \"$1\"; " +
             "qs -c caelestia ipc call updates check >/dev/null 2>&1; " +
-            "printf '\\nListo. Pulsa Enter para cerrar.'; read _"]
+            "printf '\\nListo. Pulsa Enter para cerrar.'; read _",
+            "bash", Quickshell.shellDir + "/scripts/install-progress.py"]
         onExited: { root.check(); root.checkReboot(); }
     }
 

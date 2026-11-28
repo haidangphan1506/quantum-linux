@@ -57,6 +57,7 @@ PanelWindow {
         width: Math.min(640, parent.width - 40)
         height: 64 + (win.results.length > 0 ? list.contentHeight + 20 : 0)
         color: Theme.glassPanel
+        Glass {}
         opacity: win.enter
         scale: 0.97 + 0.03 * win.enter
         transformOrigin: Item.Top

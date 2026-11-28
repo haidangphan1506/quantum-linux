@@ -26,6 +26,8 @@ Variants {
 
         // Aspecto (Personalizar)
         readonly property bool floating: Settings.dock.floating
+        // Aspecto: vidrio líquido (estilo macOS) o clásico (Personalizar)
+        readonly property bool liquid: Theme.liquid && Settings.dock.style !== "classic"
         readonly property bool full: !floating          // ocupa todo el borde
         // Como el dock de macOS: barra alta en forma de píldora, con iconos grandes
         readonly property int barH: Math.round(64 * Theme.dockScale)
@@ -286,6 +288,38 @@ Variants {
                 }
             }
 
+            // Vidrio líquido (macOS): borde de luz doble, brillo especular que cae desde el borde de luz
+            // y una sombra suave en el lado opuesto. La translucidez y el desenfoque los pone Hyprland (blur-quantum-dock).
+            Rectangle {
+                visible: dock.liquid && dock.floating
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: 1.5
+                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.32 : 0.75)
+            }
+            Rectangle {
+                visible: dock.liquid && dock.floating
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: Math.max(0, parent.radius - 2)
+                color: "transparent"
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.07 : 0.3)
+            }
+            Rectangle {
+                visible: dock.liquid && dock.floating
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: Math.max(0, parent.radius - 2)
+                gradient: Gradient {
+                    orientation: dock.vertical ? Gradient.Horizontal : Gradient.Vertical
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.2 : 0.5) }
+                    GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.03) }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.16 : 0.04) }
+                }
+            }
+
             // línea del lado de adentro cuando está pegada
             Rectangle {
                 visible: !dock.floating
@@ -419,6 +453,7 @@ Variants {
             y: dock.hoverItem ? dock.popupY(dock.hoverItem, height) : 0
             radius: Theme.radius
             color: Theme.glassPanel
+            Glass {}
             implicitWidth: bubbleCol.implicitWidth + 20
             implicitHeight: bubbleCol.implicitHeight + 16
             opacity: visible ? 1 : 0
@@ -455,6 +490,7 @@ Variants {
             y: dock.menuItem ? dock.popupY(dock.menuItem, height) : 0
             radius: Theme.radius
             color: Theme.glassPanel
+            Glass {}
             implicitWidth: 240
             implicitHeight: menuCol.implicitHeight + 12
 

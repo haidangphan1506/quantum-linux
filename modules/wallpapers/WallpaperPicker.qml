@@ -69,6 +69,7 @@ PanelWindow {
         width: Math.min(parent.width - 40, Math.max(640, row.implicitWidth + 48))
         height: 228
         color: Theme.glassPanel
+        Glass {}
         opacity: Math.min(1, win.progress * 1.4)
         scale: 0.94 + 0.06 * win.progress
         transformOrigin: Item.Bottom

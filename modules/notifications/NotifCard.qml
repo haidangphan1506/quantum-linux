@@ -20,6 +20,7 @@ Rectangle {
     implicitHeight: content.implicitHeight + 24
     radius: Theme.radius
     color: popup ? Theme.glassPanel : Theme.glassTile
+    Glass { active: root.popup }
     border.width: popup ? 1 : 0
     border.color: notif.urgency === NotificationUrgency.Critical ? Theme.error : Theme.alpha(Theme.fg, 0.08)
 
