@@ -5,15 +5,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/git-allow.py\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" prompt",
             "timeout": 12,
             "statusMessage": "Jev: routing prompt..."
@@ -28,18 +19,19 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"",
-            "timeout": 10
+            "timeout": 10,
+            "statusMessage": "Hỏi trước khi git push / xoá..."
           }
         ]
       },
       {
-        "matcher": "*",
+        "matcher": "Agent",
         "hooks": [
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" pre",
             "timeout": 12,
-            "statusMessage": "Jev: checking tool call..."
+            "statusMessage": "Jev: routing subagent..."
           }
         ]
       }
