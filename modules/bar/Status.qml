@@ -11,6 +11,37 @@ Rectangle {
     readonly property var battery: UPower.displayDevice
     readonly property bool hasBattery: battery?.isLaptopBattery ?? false
 
+    // Detalle de cada ícono de estado (tooltip al pasar el mouse)
+    readonly property var netLines: Net.wired ? [{ icon: "lan", text: I18n.t("Conectado por cable") }]
+        : Net.connectedName !== "" ? [
+            { icon: "wifi", text: Net.demoName || Net.connectedName },
+            { icon: "signal_cellular_alt", text: I18n.t("Señal") + " " + (Net.wifi ? Net.signalOf(Net.wifi) + "%" : "—") }
+        ]
+        : [{ icon: Net.wifiEnabled ? "wifi_find" : "wifi_off", text: Net.wifiEnabled ? I18n.t("Sin conexión") : I18n.t("Wi-Fi apagado") }]
+    readonly property var btLines: !Bt.available ? [{ icon: "bluetooth_disabled", text: I18n.t("No disponible") }]
+        : !Bt.enabled ? [{ icon: "bluetooth_disabled", text: I18n.t("Apagado") }]
+        : Bt.connected.length === 0 ? [{ icon: "bluetooth", text: I18n.t("Sin dispositivos conectados") }]
+        : Bt.connected.map(d => ({
+            icon: Bt.deviceIcon(d),
+            text: d.name + (d.batteryAvailable ? " · " + Math.round(d.battery * 100) + "%" : "")
+        }))
+    // Ícono de estado bajo el mouse (lo calcula el área de toda la barra de estado, que va encima)
+    property Item hoverItem: null
+    function pickHover(mx: real, my: real): Item {
+        for (const it of [netItem, btItem, audioItem]) {
+            if (!it.visible)
+                continue;
+            const p = area.mapToItem(it, mx, my);
+            if (p.x >= 0 && p.y >= 0 && p.x <= it.width && p.y <= it.height)
+                return it;
+        }
+        return null;
+    }
+    readonly property var audioLines: [
+        { icon: "speaker", text: Audio.sink ? (Audio.sink.description || Audio.sink.nickname || Audio.sink.name) : I18n.t("Sin salida") },
+        { icon: Audio.icon, text: Audio.muted ? I18n.t("Silenciado") : I18n.t("Volumen") + " " + Math.round(Audio.volume * 100) + "%" }
+    ]
+
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 34
     radius: height / 2
@@ -24,18 +55,35 @@ Rectangle {
 
         // Red: clic izquierdo abre el centro de control, clic derecho las redes
         Item {
+            id: netItem
             implicitWidth: 18
             implicitHeight: 18
             Icon { anchors.fill: parent; text: Net.icon; size: 18 }
             MouseArea {
+                id: netArea
                 anchors.fill: parent
+                hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: e => e.button === Qt.RightButton ? Shell.openWifi() : Shell.toggleControlCenter()
             }
+            StatusTip { target: netItem; wanted: root.hoverItem === netItem; title: I18n.t("Red"); lines: root.netLines }
         }
-        Icon { text: Bt.icon; size: 18; visible: Bt.enabled }
-        Icon { text: Audio.icon; size: 18 }
+        Item {
+            id: btItem
+            visible: Bt.enabled
+            implicitWidth: 18
+            implicitHeight: 18
+            Icon { anchors.fill: parent; text: Bt.icon; size: 18 }
+            StatusTip { target: btItem; wanted: root.hoverItem === btItem; title: "Bluetooth"; lines: root.btLines }
+        }
+        Item {
+            id: audioItem
+            implicitWidth: 18
+            implicitHeight: 18
+            Icon { anchors.fill: parent; text: Audio.icon; size: 18 }
+            StatusTip { target: audioItem; wanted: root.hoverItem === audioItem; title: I18n.t("Salida de audio"); lines: root.audioLines }
+        }
         Icon { text: "sports_esports"; size: 18; color: Theme.primary; visible: Shell.gameMode; fill: 1 }
         RowLayout {
             visible: root.hasBattery
@@ -88,6 +136,9 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: Shell.toggleControlCenter()
+        onPositionChanged: e => root.hoverItem = root.pickHover(e.x, e.y)
+        onExited: root.hoverItem = null
+
         onWheel: e => Audio.setVolume(Audio.volume + (e.angleDelta.y > 0 ? 0.05 : -0.05))
     }
 }

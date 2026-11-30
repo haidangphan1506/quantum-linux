@@ -3,6 +3,11 @@
 // Tao boi i18n_extract.py; them chuoi moi: them vao ca en va vi.
 
 var en = {
+    "Conectado por cable": "Connected by cable",
+    "Señal": "Signal",
+    "Sin dispositivos conectados": "No connected devices",
+    "Salida de audio": "Audio output",
+    "Sin salida": "No output",
     "paquetes": "packages",
     "Progreso total": "Total progress",
     "más": "more",
@@ -1263,6 +1268,11 @@ var en = {
 };
 
 var vi = {
+    "Conectado por cable": "Đã kết nối bằng cáp",
+    "Señal": "Tín hiệu",
+    "Sin dispositivos conectados": "Không có thiết bị nào đang kết nối",
+    "Salida de audio": "Đầu ra âm thanh",
+    "Sin salida": "Không có đầu ra",
     "paquetes": "gói",
     "Progreso total": "Tiến độ tổng",
     "más": "nữa",

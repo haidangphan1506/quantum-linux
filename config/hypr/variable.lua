@@ -30,6 +30,16 @@ function cael_clip(k)
     hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = k }))
 end
 
+-- Ghim cua so len tren cac cua so khac (hien tren moi workspace). Cua so tiled se duoc chuyen sang floating truoc.
+-- Bam lai de bo ghim. Keo cua so: SUPER + giu chuot trai (hoac keo thanh tieu de).
+function cael_toggle_pin()
+    local w = hl.get_active_window()
+    if not w then return end
+    if not w.floating then hl.dispatch(hl.dsp.window.float({ action = "enable" })) end
+    hl.dispatch(hl.dsp.window.pin({ action = "toggle" }))
+    pcall(function() hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" })) end)
+end
+
 -- Each entry: { key = "<bind string>", action = <hl.dsp dispatcher>, opts = <optional hl.bind opts> }
 -- Consumed by hyprlands/keybinds.lua, which just loops over this list and calls hl.bind.
 vars.keybinds = {
@@ -68,6 +78,8 @@ vars.keybinds = {
     -- SUPER+~ (grave): chuyen giua cac cua so cung app dang mo (SHIFT = nguoc lai), xem cael_cycle_app trong minimize.lua
     { key = mainMod .. " + grave",         action = function() if cael_cycle_app then cael_cycle_app(1) end end },
     { key = mainMod .. " + SHIFT + grave", action = function() if cael_cycle_app then cael_cycle_app(-1) end end },
+    -- SUPER+T: ghim / bo ghim cua so dang focus (luon nam tren cac cua so khac)
+    { key = mainMod .. " + T", action = function() cael_toggle_pin() end },
     { key = mainMod .. " + P", action = hl.dsp.window.pseudo() },
     { key = mainMod .. " + J", action = hl.dsp.layout("togglesplit") }, -- dwindle only
 
