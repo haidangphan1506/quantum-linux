@@ -60,6 +60,7 @@ PanelWindow {
         width: Math.min(560, parent.width - 40)
         height: Math.min(520, parent.height - 120)
         color: Theme.glassPanel
+        Glass {}
         opacity: Math.min(1, enter * 1.3)
         scale: 0.96 + 0.04 * enter
         NumberAnimation { id: enterAnim; target: card; property: "enter"; easing.overshoot: 1.05 }

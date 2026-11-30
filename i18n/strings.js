@@ -3,6 +3,15 @@
 // Tao boi i18n_extract.py; them chuoi moi: them vao ca en va vi.
 
 var en = {
+    "Conectado por cable": "Connected by cable",
+    "Señal": "Signal",
+    "Sin dispositivos conectados": "No connected devices",
+    "Salida de audio": "Audio output",
+    "Sin salida": "No output",
+    "paquetes": "packages",
+    "Progreso total": "Total progress",
+    "más": "more",
+    "Sigue el avance aquí. La terminal muestra el detalle completo.": "Follow progress here. The terminal shows full details.",
     "Appearance": "Appearance",
     "Light": "Light",
     "Dark": "Dark",
@@ -1084,6 +1093,10 @@ var en = {
     "Abrir…": "Open…",
     "Dock (no se usa con Serpantium)": "Dock (not used with Serpantium)",
     "Ampliación": "Magnification",
+    "Vidrio líquido": "Liquid glass",
+    "Paneles, barra, menús y Dock con borde de luz y brillo, como macOS Tahoe.": "Panels, bar, menus and Dock with a light edge and sheen, like macOS Tahoe.",
+    "Clásico": "Classic",
+    "Vidrio líquido: cristal con brillo en el borde, como macOS Tahoe.": "Liquid glass: glass with a light edge, like macOS Tahoe.",
     "Mín.": "Min",
     "Máx.": "Max",
     "Posición en la pantalla": "Position on screen",
@@ -1255,6 +1268,15 @@ var en = {
 };
 
 var vi = {
+    "Conectado por cable": "Đã kết nối bằng cáp",
+    "Señal": "Tín hiệu",
+    "Sin dispositivos conectados": "Không có thiết bị nào đang kết nối",
+    "Salida de audio": "Đầu ra âm thanh",
+    "Sin salida": "Không có đầu ra",
+    "paquetes": "gói",
+    "Progreso total": "Tiến độ tổng",
+    "más": "nữa",
+    "Sigue el avance aquí. La terminal muestra el detalle completo.": "Theo dõi tiến độ tại đây. Terminal hiển thị chi tiết đầy đủ.",
     "Appearance": "Giao diện",
     "Light": "Sáng",
     "Dark": "Tối",
@@ -2336,6 +2358,10 @@ var vi = {
     "Abrir…": "Mở…",
     "Dock (no se usa con Serpantium)": "Dock (không dùng với Serpantium)",
     "Ampliación": "Phóng to",
+    "Vidrio líquido": "Kính lỏng",
+    "Paneles, barra, menús y Dock con borde de luz y brillo, como macOS Tahoe.": "Bảng, thanh, menu và Dock có viền sáng và ánh kính, giống macOS Tahoe.",
+    "Clásico": "Cổ điển",
+    "Vidrio líquido: cristal con brillo en el borde, como macOS Tahoe.": "Kính lỏng: mặt kính có viền sáng, giống macOS Tahoe.",
     "Mín.": "Nhỏ",
     "Máx.": "Lớn",
     "Posición en la pantalla": "Vị trí trên màn hình",

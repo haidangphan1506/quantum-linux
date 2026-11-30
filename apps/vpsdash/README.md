@@ -1,0 +1,54 @@
+# Quantum VPS Dashboard
+
+App Quickshell (cửa sổ riêng) để theo dõi và quản lý một hoặc nhiều VPS từ máy local: service systemd, docker,
+tiến trình, firewall (ufw), fail2ban, nginx, cron/timer, hạn chứng chỉ SSL, v.v. Máy từ xa không cần cài gì,
+chỉ cần `python3`: `collector.py` được nén và gửi qua stdin của `ssh`, kết quả trả về dạng JSON từng dòng.
+
+## Chạy
+
+```sh
+quantum-vps
+```
+
+`install.sh` link launcher vào `~/.local/bin/quantum-vps` (cùng file .desktop và icon). Nếu app đang mở, lệnh chỉ đưa
+cửa sổ lên trên. Chạy trực tiếp từ repo: `apps/vpsdash/quantum-vps`.
+
+## Danh sách máy: vps.json
+
+Vị trí: `~/.config/quantum/vps.json` (hoặc `$XDG_CONFIG_HOME/quantum/vps.json`). Mở nhanh bằng mục "Mở vps.json" trong app.
+Định dạng tối thiểu:
+
+```json
+{"hosts":[{"name":"my-vps","host":"user@1.2.3.4","port":22,"key":"~/.ssh/id_ed25519"}]}
+```
+
+- `name`, `host` (dạng `user@địa-chỉ`), `port`, `key` (đường dẫn tới private key).
+- KHÔNG ghi mật khẩu, token hay nội dung private key vào file: chỉ ghi đường dẫn key.
+- Nếu file sai cú pháp, app sao lưu thành `vps.json.bak-<thời điểm>` và không ghi đè file của bạn.
+
+## Yêu cầu
+
+- Đăng nhập SSH bằng key (app chạy `ssh -o BatchMode=yes`: không hỏi mật khẩu). Thử trước: `ssh -i <key> user@host true`.
+- Host key lần đầu được chấp nhận tự động (`StrictHostKeyChecking=accept-new`).
+- Máy từ xa có `python3`. Lệnh cần root chạy bằng `sudo -n` (không nhập mật khẩu được), nên cần helper hoặc NOPASSWD.
+
+## Helper root (tuỳ chọn)
+
+`quantum-vps-helper` là script chạy root, chỉ chấp nhận một số lệnh cố định (ufw, fail2ban-client, systemctl, nginx -t, kill -TERM),
+kiểm tham số chặt, không qua shell. Cài tại `/usr/local/bin/quantum-vps-helper` kèm sudoers NOPASSWD đúng đường dẫn đó.
+`install.sh` KHÔNG tự cài (cần sudo). Cách cài:
+
+1. Mở app, vào máy cần cài; lệnh cài nằm trong trường `helper_install` mà collector gửi lên (một lệnh `sh -c ...`,
+   cho máy local lẫn máy từ xa).
+2. Đọc lệnh, rồi tự chạy trên máy đích. Lệnh kiểm sha256, cài file, ghi sudoers qua file tạm, `visudo -c`, rồi mới `mv`.
+
+Không có helper thì app quay về `sudo -n <lệnh gốc>`, cần cấu hình NOPASSWD riêng.
+Kiểm tĩnh không cần root: `apps/vpsdash/quantum-vps-helper --dry-run ufw status verbose`.
+
+## Phím tắt
+
+- `Ctrl+B`: ẩn/hiện thanh bên.
+- `Ctrl+F`: tới ô tìm kiếm.
+- `Ctrl+R`: nối lại nhanh, giữ dữ liệu.
+- `Ctrl+1` đến `Ctrl+9`: chuyển sang máy thứ 1 đến 9.
+- `Esc`: đóng lớp trên cùng (form, hộp thoại, xoá ô tìm).
