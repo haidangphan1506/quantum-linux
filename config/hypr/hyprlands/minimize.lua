@@ -556,3 +556,23 @@ function cael_cycle(dir)
     if idx == 0 then nxt = list[1] end
     cael_activate(nxt.address)
 end
+
+-- SUPER+~ : chuyen qua lai giua cac cua so cung 1 app (cung class) dang mo, ke ca khac workspace / dang thu nho.
+-- Thu tu = thu tu mo cua so, vong tron. dir = 1 (ke tiep) | -1 (truoc)
+function cael_cycle_app(dir)
+    local cur = hl.get_active_window()
+    if not cur or not cur.class or cur.class == "" then return end
+    local list = {}
+    for _, w in ipairs(hl.get_windows()) do
+        if w and w.mapped ~= false and w.class == cur.class then list[#list + 1] = w end
+    end
+    if #list < 2 then return end
+    local function key(w) return tonumber(w.stable_id or "", 16) or tonumber(w.stable_id or "") or 0 end
+    table.sort(list, function(a, b) return key(a) < key(b) end)
+    local idx = 0
+    for i, w in ipairs(list) do
+        if w.address == cur.address then idx = i break end
+    end
+    local nxt = list[((idx - 1 + dir) % #list) + 1]
+    cael_activate(nxt.address)
+end

@@ -14,6 +14,14 @@ Rectangle {
     property string placeholder: "—"
     signal picked(var value)
 
+    // Con muchas opciones (p. ej. zonas horarias) el menú muestra un buscador arriba
+    readonly property bool searchable: options.length > 7
+    readonly property int searchH: searchable ? 30 : 0
+    readonly property int gap: searchable ? 6 : 0
+    property string query: ""
+    readonly property var shown: query === "" ? options
+        : options.filter(o => String(o.t ?? o.v).toLowerCase().includes(query.trim().toLowerCase()))
+
     readonly property var currentOpt: options.find(o => o.v === value) ?? null
 
     implicitWidth: Math.min(280, Math.max(110, lab.implicitWidth + 44))
@@ -53,10 +61,11 @@ Rectangle {
     Popup {
         id: menu
         // se abre con la opción elegida sobre el botón, como en macOS
-        y: -Math.max(0, root.options.findIndex(o => o.v === root.value)) * 28 - 5
+        y: -Math.max(0, root.options.findIndex(o => o.v === root.value)) * 28 - 5 - root.searchH - root.gap
         width: Math.max(root.width, list.contentWidth + 10)
-        height: Math.min(list.contentHeight + 10, 360)
+        height: Math.min(root.searchH + root.gap + list.height + 10, 360)
         padding: 5
+        onOpened: { search.text = ""; if (root.searchable) search.forceActiveFocus(); }
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -66,15 +75,62 @@ Rectangle {
             border.width: 1
             border.color: Theme.alpha(Theme.fg, 0.14)
         }
-        contentItem: ListView {
-            id: list
-            clip: true
-            model: root.options
-            boundsBehavior: Flickable.StopAtBounds
-            implicitHeight: contentHeight
-            property real contentWidthMax: 0
-            contentWidth: contentWidthMax
-            delegate: Rectangle {
+        contentItem: Column {
+            spacing: root.gap
+            width: menu.availableWidth
+
+            Rectangle {
+                visible: root.searchable
+                width: parent.width
+                height: root.searchH
+                radius: 6
+                color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : "white"
+                border.width: search.activeFocus ? 2 : 1
+                border.color: search.activeFocus ? "#007aff" : Theme.alpha(Theme.fg, 0.14)
+                Icon {
+                    x: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "search"; size: 14
+                    color: Theme.fgMuted
+                }
+                TextInput {
+                    id: search
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.leftMargin: 28; anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: Theme.font
+                    font.pixelSize: Theme.textSmall + 1
+                    color: Theme.fg
+                    clip: true
+                    selectByMouse: true
+                    onTextChanged: root.query = text
+                    // Enter elige la primera coincidencia
+                    onAccepted: {
+                        if (root.shown.length > 0) {
+                            menu.close();
+                            if (root.shown[0].v !== root.value) root.picked(root.shown[0].v);
+                        }
+                    }
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !search.text
+                        text: I18n.t("Buscar")
+                        color: Theme.fgMuted
+                        font.pixelSize: Theme.textSmall + 1
+                    }
+                }
+            }
+
+            ListView {
+                id: list
+                width: parent.width
+                height: Math.min(contentHeight, 350 - root.searchH - root.gap)
+                clip: true
+                model: root.shown
+                boundsBehavior: Flickable.StopAtBounds
+                property real contentWidthMax: 0
+                contentWidth: contentWidthMax
+                delegate: Rectangle {
                 id: it
                 required property var modelData
                 required property int index
@@ -105,6 +161,7 @@ Rectangle {
                     hoverEnabled: true
                     onClicked: { menu.close(); if (!it.on) root.picked(it.modelData.v); }
                 }
+            }
             }
         }
     }

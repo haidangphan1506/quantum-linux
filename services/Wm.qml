@@ -35,6 +35,8 @@ Singleton {
                 return DesktopEntries.byId("quantum-activitymonitor") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === "Quantum Store")
                 return DesktopEntries.byId("quantum-store") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
+            if (title === "Quantum VPS")
+                return DesktopEntries.byId("quantum-vps") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === "Quantum Learn")
                 return DesktopEntries.byId("quantum-learn") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === root.hqTitle)

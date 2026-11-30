@@ -74,6 +74,14 @@ hl.window_rule({
     move  = "12 42",
 })
 
+-- Quantum VPS: header riêng -> mở full vùng làm việc (như Quantum Learn)
+hl.window_rule({
+    name  = "quantum-vps-full",
+    match = { class = "^org\\.quickshell$", title = "^Quantum VPS$", modal = false },
+    size  = "(monitor_w-24) (monitor_h-54)",
+    move  = "12 42",
+})
+
 -- «Acerca de este equipo»: ventana pequeña, 2/5 del ancho de la pantalla
 hl.window_rule({
     name  = "size-about",
