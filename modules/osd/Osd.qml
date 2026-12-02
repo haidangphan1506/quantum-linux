@@ -74,6 +74,7 @@ PanelWindow {
         height: 64
         radius: height / 2
         color: Theme.glassPanel
+        Glass {}
         opacity: Math.min(1, win.progress * 1.5)
         scale: 0.8 + 0.2 * win.progress
         transform: Translate { y: (1 - win.progress) * 36 }

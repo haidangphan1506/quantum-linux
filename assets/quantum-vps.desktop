@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Quantum VPS
+Name[vi]=Quantum VPS
+GenericName=VPS dashboard
+Comment=Manage VPS services, Docker and system monitoring
+Comment[vi]=Quản lý VPS, service, Docker và giám sát hệ thống
+Exec=quantum-vps
+Icon=quantum-vps
+Terminal=false
+Type=Application
+Categories=System;Monitor;Network;
+Keywords=vps;server;ssh;systemd;docker;monitor;
+StartupWMClass=org.quickshell

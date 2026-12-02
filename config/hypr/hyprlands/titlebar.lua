@@ -117,6 +117,13 @@ hl.window_rule({
     ["hyprbars:no_bar"] = true,
 })
 
+-- Quantum VPS (apps/vpsdash): tự vẽ header có nút đỏ/vàng/xanh -> không thêm thanh hyprbars
+hl.window_rule({
+    name  = "own-header-quantum-vps",
+    match = { class = "^org\\.quickshell$", title = "^Quantum VPS$" },
+    ["hyprbars:no_bar"] = true,
+})
+
 -- Ajustes del Sistema (modules/personalize) ve nut do/vang/xanh trong barra lateral -> sin hyprbars.
 -- Titulo segun idioma (es/en/vi). Sin barra: y sube 15px para seguir centrada (rules.lua: quickshell-3-4).
 hl.window_rule({

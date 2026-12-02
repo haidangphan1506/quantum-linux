@@ -136,6 +136,7 @@ PanelWindow {
                         anchors.fill: parent
                         radius: width * 0.32
                         color: Theme.glassPanel
+                        Glass {}
                         border.width: 1
                         border.color: Theme.alpha("white", item.selected ? 0.3 : 0.1)
 

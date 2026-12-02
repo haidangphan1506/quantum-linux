@@ -71,6 +71,7 @@ ShellRoot {
             About {}
             SessionMenu {}
             RebootPrompt {}
+            InstallPopup {}
             Screensaver {}
             Overview {}
             Switcher {}

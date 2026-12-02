@@ -30,6 +30,16 @@ function cael_clip(k)
     hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = k }))
 end
 
+-- Ghim cua so len tren cac cua so khac (hien tren moi workspace). Cua so tiled se duoc chuyen sang floating truoc.
+-- Bam lai de bo ghim. Keo cua so: SUPER + giu chuot trai (hoac keo thanh tieu de).
+function cael_toggle_pin()
+    local w = hl.get_active_window()
+    if not w then return end
+    if not w.floating then hl.dispatch(hl.dsp.window.float({ action = "enable" })) end
+    hl.dispatch(hl.dsp.window.pin({ action = "toggle" }))
+    pcall(function() hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" })) end)
+end
+
 -- Each entry: { key = "<bind string>", action = <hl.dsp dispatcher>, opts = <optional hl.bind opts> }
 -- Consumed by hyprlands/keybinds.lua, which just loops over this list and calls hl.bind.
 vars.keybinds = {
@@ -41,6 +51,8 @@ vars.keybinds = {
     -- Copy/paste kieu macOS: cael_clip() gui CTRL+C/V (CTRL+SHIFT+C/V trong terminal)
     { key = mainMod .. " + C", action = function() cael_clip("c") end },   -- SUPER+C: copy
     { key = mainMod .. " + V", action = function() cael_clip("v") end },   -- SUPER+V: paste
+    -- SUPER+SHIFT+C: gui CTRL+C that thang toi cua so dang focus (terminal: ngat tien trinh dang chay, SIGINT)
+    { key = mainMod .. " + SHIFT + C", action = function() hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "c" })) end },
     { key = mainMod .. " + X", action = hl.dsp.window.close() },           -- SUPER+X: dong rieng cua so dang focus (kill se giet ca tien trinh, dong het cua so Brave)
     { key = mainMod .. " + M", action = hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'") },
     { key = mainMod .. " + E", action = hl.dsp.exec_cmd(vars.fileManager) },
@@ -63,6 +75,11 @@ vars.keybinds = {
     { key = "ALT + ALT_R", action = function()
         if cael_sw_open then cael_sw_open = false; hl.dispatch(quantum("switcher commit")) end
     end, opts = { release = true, non_consuming = true } },
+    -- SUPER+~ (grave): chuyen giua cac cua so cung app dang mo (SHIFT = nguoc lai), xem cael_cycle_app trong minimize.lua
+    { key = mainMod .. " + grave",         action = function() if cael_cycle_app then cael_cycle_app(1) end end },
+    { key = mainMod .. " + SHIFT + grave", action = function() if cael_cycle_app then cael_cycle_app(-1) end end },
+    -- SUPER+T: ghim / bo ghim cua so dang focus (luon nam tren cac cua so khac)
+    { key = mainMod .. " + T", action = function() cael_toggle_pin() end },
     { key = mainMod .. " + P", action = hl.dsp.window.pseudo() },
     { key = mainMod .. " + J", action = hl.dsp.layout("togglesplit") }, -- dwindle only
 
@@ -77,11 +94,17 @@ vars.keybinds = {
     { key = mainMod .. " + I",         action = quantum("shell personalize") },    -- Personalizar
     { key = mainMod .. " + SHIFT + V", action = quantum("shell clipboard") },      -- Lich su clipboard
 
-    -- Move focus with mainMod + arrow keys
-    { key = mainMod .. " + left",  action = hl.dsp.focus({ direction = "left" }) },
-    { key = mainMod .. " + right", action = hl.dsp.focus({ direction = "right" }) },
-    { key = mainMod .. " + up",    action = hl.dsp.focus({ direction = "up" }) },
-    { key = mainMod .. " + down",  action = hl.dsp.focus({ direction = "down" }) },
+    -- SUPER + mui ten: chia doi cua so (trai/phai/tren/duoi; bam 2 phim -> goc 1/4), xem hyprlands/snap.lua.
+    -- SUPER + SHIFT + mui ten: doi cho cua so hien tai voi cua so o huong do (hyprlands/snap.lua)
+    { key = mainMod .. " + SHIFT + left",  action = function() cael_swap("left") end },
+    { key = mainMod .. " + SHIFT + right", action = function() cael_swap("right") end },
+    { key = mainMod .. " + SHIFT + up",    action = function() cael_swap("up") end },
+    { key = mainMod .. " + SHIFT + down",  action = function() cael_swap("down") end },
+    -- (Chuyen focus giua cac cua so dung ALT + A/S/D/W ben duoi.)
+    { key = mainMod .. " + left",  action = function() cael_snap("left") end },
+    { key = mainMod .. " + right", action = function() cael_snap("right") end },
+    { key = mainMod .. " + up",    action = function() cael_snap("up") end },
+    { key = mainMod .. " + down",  action = function() cael_snap("down") end },
 
     -- ALT + A/S/D/W: focus window left/down/right/up
     { key = "ALT + A", action = hl.dsp.focus({ direction = "left" }) },
@@ -109,6 +132,10 @@ vars.keybinds = {
     -- Move/resize windows with mainMod + LMB/RMB and dragging
     { key = mainMod .. " + mouse:272", action = hl.dsp.window.drag(),   opts = { mouse = true } },
     { key = mainMod .. " + mouse:273", action = hl.dsp.window.resize(), opts = { mouse = true } },
+    -- Keo cua so toi sat canh/goc man hinh roi tha -> tu chia doi / 1/4 (hyprlands/snap.lua).
+    -- Khong dung phim phu de bat ca keo thanh tieu de; non_consuming de chuot van den app.
+    { key = "mouse:272", action = function() cael_snap_press() end,   opts = { non_consuming = true } },
+    { key = "mouse:272", action = function() cael_snap_release() end, opts = { release = true, non_consuming = true } },
 
     -- Screenshot (popup thong bao Open/Save sau khi chup, xem README caelestia-cli)
     { key = "Print",         action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-region.sh --full") },

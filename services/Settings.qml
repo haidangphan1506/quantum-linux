@@ -248,6 +248,7 @@ Singleton {
                 property string wallpaper: "quantum:live"
                 property string iconTheme: "papirus"     // papirus | tela | fluent | whitesur | colloid | candy
                 property real panelOpacity: 0.86
+                property bool liquid: true               // vidrio líquido en todo el shell (paneles, barra, menús, Dock)
                 property bool blur: true
                 property real textScale: 1.0
                 property bool darkerBars: false          // colores más oscuros en barra y Dock
@@ -320,6 +321,7 @@ Singleton {
                 // veces que se abrió cada app: { "<id>": { n: veces, t: última vez (ms) } } → «Más usadas»
                 property var usage: ({})
                 property var login: []                   // apps que se abren al iniciar sesión (General → Elementos de inicio)
+                property var order: []                   // orden de las apps en el launchpad (ids); lo que no está aquí va al final, A→Z
             }
             property JsonObject notifications: JsonObject {
                 property bool dnd: false
@@ -330,6 +332,7 @@ Singleton {
                 // apps fijadas en la barra de tareas (ids de .desktop)
                 property var pinned: ["quantum-files", "firefox", "kitty", "quantum-center", "quantum-personalize"]
                 property string position: "bottom"       // bottom | top | left | right
+                property string style: "liquid"         // liquid | classic: aspecto del dock (liquid = vidrio líquido estilo macOS)
                 property string minimizeEffect: "genie"  // genie | scale: cómo se minimiza y restaura una ventana (minimize.lua + GenieFx)
                 property bool floating: true
                 property string align: "center"          // center | left
