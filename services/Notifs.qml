@@ -43,7 +43,8 @@ Singleton {
             const muted = (Settings.notifications.muted ?? []).includes(app);
             if ((!root.dnd && !muted) || n.urgency === NotificationUrgency.Critical) {
                 root.popups = [n, ...root.popups].slice(0, 5);
-                Sounds.play("notification");
+                // los avisos de Quantum (errores, descargas) ya suenan con su propio sonido
+                if (app !== "Quantum") Sounds.play("notification");
             }
             n.closed.connect(() => root.dismissPopup(n));
         }

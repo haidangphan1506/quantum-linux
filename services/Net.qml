@@ -248,6 +248,8 @@ Singleton {
         // Si la red pide contraseña, la dejamos lista para reintentar.
         if (net && securityKind(net) === "psk")
             pendingSsid = ssid;
+        Sounds.play("error-network");
+        if (!Shell.controlCenterOpen) Sounds.toast(I18n.t("Wi-Fi"), status, "network-error");
     }
 
     // ------------------------------------------------------------------

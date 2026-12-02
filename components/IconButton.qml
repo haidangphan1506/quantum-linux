@@ -35,4 +35,6 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: e => e.button === Qt.RightButton ? root.rightClicked() : root.clicked()
     }
+
+    HoverTip { target: root; hovered: area.containsMouse; text: root.tooltip }
 }

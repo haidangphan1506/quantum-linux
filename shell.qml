@@ -34,6 +34,9 @@ ShellRoot {
     // Ajustes del Sistema → Hyprland (mouse, trackpad, teclado, Night Shift, escala…)
     readonly property bool hyprApply: HyprApply.inputLua !== ""
 
+    // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
+    Component.onCompleted: Health.check();
+
     Splash {
         desktopReady: desktop.item !== null
         onSessionStarted: {

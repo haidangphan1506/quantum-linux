@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""PreToolUse hook — chính sách quyền: chỉ HỎI khi `git push` hoặc lệnh xoá, mọi thứ còn lại tự cho phép."""
-import json, re, shlex, sys
+"""PreToolUse hook — chỉ hỏi xác nhận với `git push` và `rm -rf`; mọi thứ khác không hỏi.
+`git add/commit` vẫn bị chặn trừ khi prompt yêu cầu (git-allow.py).
+"""
+import json, os, re, shlex, sys, tempfile
 
 data = json.load(sys.stdin)
 tool = data.get("tool_name", "")
@@ -17,6 +19,27 @@ PREFIXES = {"sudo", "doas", "command", "builtin", "env", "nice", "ionice", "time
 DELETE_CMDS = {"rm", "rmdir", "unlink", "shred", "trash", "trash-put", "trash-rm", "gio-trash"}
 SQL_DELETE = re.compile(r"\b(drop\s+(table|database|schema|index|view)|truncate\s+(table\s+)?\w|delete\s+from|flushall|flushdb)\b", re.I)
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+SEPARATORS = set("();|&")
+
+def user_allowed():
+    sid = re.sub(r"[^\w-]", "", data.get("session_id") or "nosession")
+    try:
+        with open(os.path.join(tempfile.gettempdir(), f"claude-git-allow-{sid}.json")) as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+def has(args, *flags):
+    return any(a in flags or any(a.startswith(f + "=") for f in flags if f.startswith("--")) for a in args)
+
+def classify(sub, args, allowed):
+    """Trả về (decision, reason) với decision ∈ deny/ask/allow/None."""
+    if sub == "push":
+        return "ask", "git push — cần xác nhận."
+    if sub in GATED and sub not in allowed:
+        return "deny", (f"git {sub} bị chặn mặc định. Chỉ chạy khi bạn yêu cầu rõ trong prompt "
+                        f"(vd: 'commit', 'git add').")
+    return None, ""
 
 def find_risk(cmd, depth=0):
     """Trả về mô tả nếu lệnh là git push / lệnh xoá, ngược lại None."""
@@ -89,8 +112,13 @@ def find_risk(cmd, depth=0):
     return None
 
 if tool == "Bash":
-    risk = find_risk(inp.get("command", ""))
-    if risk:
-        out("ask", f"{risk} — cần xác nhận. (.claude/hooks/guard.py)")
+    cmd = inp.get("command", "")
+    results, only_git = analyze(cmd, user_allowed())
+    for want in ("deny", "ask"):
+        for dd, why in results:
+            if dd == want:
+                out(dd, why + " (.claude/hooks/guard.py)")
+    if re.search(r"(^|[\s;&|(])rm\s+(-[a-zA-Z]*\s+)*(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+(-\S+\s+)*--force|--force\s+(-\S+\s+)*--recursive)", cmd):
+        out("ask", "rm -rf — cần xác nhận.")
 
 out("allow", "Cho phép (chỉ git push / lệnh xoá mới hỏi).")

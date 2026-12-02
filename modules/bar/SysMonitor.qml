@@ -28,6 +28,14 @@ MouseArea {
     Component.onCompleted: SysInfo.barUsers++
     Component.onDestruction: SysInfo.barUsers--
 
+    HoverTip {
+        target: root
+        hovered: root.containsMouse && !panel.visible
+        text: "CPU " + Math.round(SysInfo.cpu * 100) + "% · RAM " + Math.round(SysInfo.ram * 100) + "%"
+            + (SysInfo.temp > 0 ? " · " + I18n.t("Temperatura") + " " + Math.round(SysInfo.temp) + "°C" : "")
+            + " · " + I18n.t("Clic: detalle del sistema")
+    }
+
     // %RAM của một app (top) → dung lượng: MB dưới 1 GB, GB từ 1 GB trở lên
     function fmtProcMem(pct: real): string {
         const gb = pct / 100 * SysInfo.ramTotalGb;
