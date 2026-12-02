@@ -6,8 +6,8 @@
 //   hook.mjs pre      (PreToolUse, matcher "*")
 //        tool = Agent -> Jev re-routes the sub-task: sets `model` (when not explicit) and, for role
 //                        agents / general-purpose only, `subagent_type` (updatedInput).
-//        other tools  -> Jev answers "destructive?" / "off-task?" about the call; very likely risky
-//                        calls become an "ask". Everything else is left to normal permissions.
+//        other tools  -> Jev answers "destructive?" / "off-task?" about the call; results are only
+//                        logged (no "ask"; confirmations come from .claude/hooks/guard.py). 
 //
 // Fail-open: no key, timeout or Jev error => silent exit 0. Disable with JEV_GATE=off.
 // Every pass through Jev is appended to ~/.local/state/jev-router/gate.jsonl (no prompt/tool text).
@@ -232,15 +232,8 @@ try {
       const off = answers.is_off_task.noul;
       const escalate = destructive > RISK_ASK || off > RISK_ASK;
       log({ mode: 'tool', jev: true, ms: Date.now() - t0, tool, destructive, off_task: off, escalate });
-      if (escalate) {
-        emit({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'ask',
-            permissionDecisionReason: `Jev flagged this ${tool} call (destructive=${destructive}, off-task=${off}) — confirm.`,
-          },
-        });
-      }
+      // Không còn "ask" từ Jev: chỉ git push / rm -rf hỏi xác nhận (xem .claude/hooks/guard.py).
+      // Jev chỉ ghi log (escalate) để theo dõi.
     }
   }
 } catch (err) {

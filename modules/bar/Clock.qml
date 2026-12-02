@@ -5,6 +5,7 @@ import qs.services
 import qs.components
 
 Item {
+    id: root
     property bool compact: false
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 34
@@ -12,6 +13,13 @@ Item {
     SystemClock {
         id: clock
         precision: Settings.clock.showSeconds ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    MouseArea { id: clockHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+    HoverTip {
+        target: root
+        hovered: clockHover.containsMouse
+        text: I18n.date(clock.date, I18n.lang === "en" ? "dddd, MMMM d, yyyy" : "dddd, d MMMM yyyy")
     }
 
     RowLayout {

@@ -282,6 +282,12 @@ Item {
         // Solo informativo: clic no abre el panel (dashboard)
         Item {
             id: clockBtn
+            MouseArea { id: clockHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            HoverTip {
+                target: clockBtn
+                hovered: clockHover.containsMouse
+                text: I18n.date(clock.date, I18n.lang === "en" ? "dddd, MMMM d, yyyy" : "dddd, d MMMM yyyy")
+            }
             implicitWidth: clockTxt.implicitWidth + 16
             implicitHeight: 24
             SystemClock {
