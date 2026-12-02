@@ -1,4 +1,8 @@
 {
+  "permissions": {
+    "allow": ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch"],
+    "ask": ["Bash(git push:*)", "Bash(rm -rf:*)", "Bash(rm -fr:*)"]
+  },
   "hooks": {
     "UserPromptSubmit": [
       {

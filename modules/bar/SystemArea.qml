@@ -16,6 +16,7 @@ RowLayout {
     Tray { window: root.window; visible: Settings.dock.showTray }
     // actualizaciones disponibles
     Rectangle {
+        id: updPill
         visible: Updates.count > 0 && Settings.dock.showUpdates
         implicitWidth: updRow.implicitWidth + 18
         implicitHeight: 34
@@ -36,9 +37,11 @@ RowLayout {
             cursorShape: Qt.PointingHandCursor
             onClicked: Updates.update()
         }
+        HoverTip { target: updPill; hovered: updArea.containsMouse; text: I18n.t("Actualizaciones disponibles") + ": " + Updates.count + " · " + I18n.t("clic para actualizar") }
     }
     // «Más tarde» en el aviso de reinicio: queda este botón para reiniciar cuando quieras
     Rectangle {
+        id: rbPill
         visible: Updates.rebootNeeded && !Updates.rebootAsk
         implicitWidth: rbRow.implicitWidth + 22
         implicitHeight: 34
@@ -59,6 +62,7 @@ RowLayout {
             cursorShape: Qt.PointingHandCursor
             onClicked: Updates.rebootAsk = true
         }
+        HoverTip { target: rbPill; hovered: rbArea.containsMouse; text: I18n.t("Reinicio pendiente para aplicar las actualizaciones") }
     }
     Loader {
         active: Settings.layout.topBar.showNetSpeed
@@ -74,10 +78,12 @@ RowLayout {
     Clock { compact: root.compact }
     IconButton {
         icon: Notifs.count > 0 ? "notifications_unread" : Settings.notifications.dnd ? "notifications_off" : "notifications"
+        tooltip: I18n.t("Notificaciones") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") + (Settings.notifications.dnd ? " · " + I18n.t("No molestar activado") : "")
         onClicked: Shell.toggleControlCenter()
     }
     IconButton {
         icon: "power_settings_new"
+        tooltip: I18n.t("Apagar o cerrar sesión")
         onClicked: Shell.toggleSession()
     }
 }

@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
-"""PreToolUse hook — chính sách git + bảo vệ file env.
-
-Git (Bash), mỗi lệnh `git ...` được phân loại:
-  deny  : add / commit / push — chặn mặc định, chỉ chạy khi prompt của người dùng yêu cầu (git-allow.py)
-  ask   : lệnh phá huỷ / ghi đè lịch sử / đổi working tree khó hoàn tác — luôn hỏi xác nhận
-  allow : lệnh chỉ đọc — tự cho phép (chỉ khi cả câu lệnh toàn là git chỉ đọc, không redirect)
-  (khác): để luồng quyền mặc định của Claude Code xử lý
-Env: Bash đụng tới .env* hoặc Edit/Write file env => hỏi.
+"""PreToolUse hook — chỉ hỏi xác nhận với `git push` và `rm -rf`; mọi thứ khác không hỏi.
+`git add/commit` vẫn bị chặn trừ khi prompt yêu cầu (git-allow.py).
 """
 import json, os, re, shlex, sys, tempfile
 
@@ -47,82 +41,11 @@ def has(args, *flags):
 
 def classify(sub, args, allowed):
     """Trả về (decision, reason) với decision ∈ deny/ask/allow/None."""
-    if sub in GATED:
-        if sub not in allowed:
-            return "deny", (f"git {sub} bị chặn mặc định. Chỉ chạy khi bạn yêu cầu rõ trong prompt "
-                            f"(vd: 'commit', 'push', 'git add').")
-        if sub == "commit" and has(args, "--amend"):
-            return "ask", "git commit --amend viết lại commit trước đó — cần xác nhận."
-        if sub in ("commit", "push") and has(args, "--no-verify", "-n") and sub == "push" or \
-           sub == "commit" and has(args, "--no-verify"):
-            return "ask", f"git {sub} --no-verify bỏ qua hook — cần xác nhận."
-        if sub == "push" and (has(args, "-f", "--force", "--force-with-lease", "--force-if-includes",
-                                   "--delete", "-d", "--mirror") or any(a[:1] in "+:" and len(a) > 1 for a in args)):
-            return "ask", "git push --force/--delete/--mirror ghi đè hoặc xoá trên remote — cần xác nhận."
-        return None, ""
-    if sub in READONLY:
-        return "allow", ""
-    if sub in ALWAYS_ASK:
-        return "ask", f"git {sub} đổi lịch sử/working tree — cần xác nhận."
-    a0 = args[0] if args else ""
-    if sub == "reset":
-        if has(args, "--hard", "--merge", "--keep"):
-            return "ask", "git reset --hard mất thay đổi chưa commit — cần xác nhận."
-    elif sub == "clean":
-        if not has(args, "-n", "--dry-run"):
-            return "ask", "git clean xoá file untracked — cần xác nhận."
-        return "allow", ""
-    elif sub == "restore":
-        if not (has(args, "--staged") and not has(args, "--worktree", "-W")):
-            return "ask", "git restore ghi đè file trong working tree — cần xác nhận."
-    elif sub in ("checkout", "switch"):
-        if has(args, "--", "-f", "--force", "-B", "-C", "--discard-changes", ".") :
-            return "ask", f"git {sub} có thể bỏ thay đổi chưa commit — cần xác nhận."
-    elif sub == "branch":
-        if has(args, "-D", "-d", "--delete", "-M", "-m", "-f", "--force", "--move"):
-            return "ask", "git branch xoá/đổi tên/ghi đè nhánh — cần xác nhận."
-        safe = {"-a", "-r", "-v", "-vv", "--list", "-l", "--show-current", "--all", "--remotes"}
-        if all(x in safe or x.startswith(("--merged", "--no-merged", "--contains", "--sort", "--format")) for x in args):
-            return "allow", ""
-    elif sub == "tag":
-        if has(args, "-d", "--delete"):
-            return "ask", "git tag -d xoá tag — cần xác nhận."
-        if not args or a0 in ("-l", "--list", "-n"):
-            return "allow", ""
-    elif sub == "stash":
-        if a0 in ("drop", "clear"):
-            return "ask", f"git stash {a0} xoá stash — cần xác nhận."
-        if a0 in ("list", "show"):
-            return "allow", ""
-    elif sub == "remote":
-        if a0 in ("remove", "rm", "set-url", "rename", "prune"):
-            return "ask", f"git remote {a0} đổi cấu hình remote — cần xác nhận."
-        if not args or a0 in ("-v", "show", "get-url"):
-            return "allow", ""
-    elif sub == "config":
-        if has(args, "--global", "--system") and not has(args, "--get", "--get-all", "--list", "-l"):
-            return "ask", "git config --global/--system đổi cấu hình toàn máy — cần xác nhận."
-        if has(args, "--get", "--get-all", "--list", "-l", "--show-origin"):
-            return "allow", ""
-    elif sub == "worktree":
-        if a0 in ("remove", "prune"):
-            return "ask", f"git worktree {a0} — cần xác nhận."
-        if a0 == "list":
-            return "allow", ""
-    elif sub == "reflog":
-        if a0 in ("expire", "delete"):
-            return "ask", f"git reflog {a0} xoá lịch sử — cần xác nhận."
-        return "allow", ""
-    elif sub == "gc":
-        if has(args, "--prune=now", "--aggressive"):
-            return "ask", "git gc --prune xoá object — cần xác nhận."
-    elif sub == "update-ref":
-        if has(args, "-d"):
-            return "ask", "git update-ref -d xoá ref — cần xác nhận."
-    elif sub == "submodule":
-        if a0 in ("status", "summary"):
-            return "allow", ""
-        return "ask", "git submodule đổi submodule — cần xác nhận."
+    if sub == "push":
+        return "ask", "git push — cần xác nhận."
+    if sub in GATED and sub not in allowed:
+        return "deny", (f"git {sub} bị chặn mặc định. Chỉ chạy khi bạn yêu cầu rõ trong prompt "
+                        f"(vd: 'commit', 'git add').")
     return None, ""
 
 def analyze(cmd, allowed, depth=0):
@@ -179,17 +102,10 @@ if tool == "Bash":
     cmd = inp.get("command", "")
     results, only_git = analyze(cmd, user_allowed())
     for want in ("deny", "ask"):
-        for d, why in results:
-            if d == want:
-                out(d, why + " (.claude/hooks/guard.py)")
-    if re.search(r"(^|[\s/='\"])\.env(\.\w+)*(\s|$|['\"])|\S+\.env(\s|$|['\"])", cmd):
-        out("ask", "Lệnh này động tới file env — cần bạn xác nhận.")
-    if results and only_git and all(d == "allow" for d, _ in results):
-        out("allow", "Lệnh git chỉ đọc.")
-
-elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-    path = inp.get("file_path") or inp.get("notebook_path") or ""
-    if ENV_FILE.search(path):
-        out("ask", f"Sửa file env ({os.path.basename(path)}) — cần bạn xác nhận.")
+        for dd, why in results:
+            if dd == want:
+                out(dd, why + " (.claude/hooks/guard.py)")
+    if re.search(r"(^|[\s;&|(])rm\s+(-[a-zA-Z]*\s+)*(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+(-\S+\s+)*--force|--force\s+(-\S+\s+)*--recursive)", cmd):
+        out("ask", "rm -rf — cần xác nhận.")
 
 sys.exit(0)

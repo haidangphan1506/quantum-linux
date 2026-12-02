@@ -36,6 +36,8 @@ Scope {
     property string sortKey: "cpu"
     property bool sortDesc: true
     property string query: ""
+    property int crashes: 0          // caídas seguidas del collector (sin datos entre medias)
+    property bool recovering: false  // reiniciado tras una caída: el siguiente dato confirma que volvió
     property int selPid: -1
     property var d: null
     readonly property int histLen: 90
@@ -174,16 +176,48 @@ Scope {
 
     Process {
         id: collector
-        running: Shell.activityOpen
+        running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
         stdinEnabled: true
         command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
         stdout: SplitParser {
-            onRead: line => { try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); } }
+            onRead: line => {
+                try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
+                // volvió a dar datos tras reiniciarse: avisar y borrar el contador de caídas
+                if (app.recovering) {
+                    app.recovering = false;
+                    app.crashes = 0;
+                    Sounds.play("recovered");
+                    Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Volvió a funcionar."), "dialog-information");
+                }
+            }
         }
         onStarted: write("interval 2\n")
-        onExited: if (Shell.activityOpen) restart.start()
+        onExited: {
+            if (!Shell.activityOpen) { app.crashes = 0; app.recovering = false; return; }
+            app.crashes++;
+            Sounds.play("error-service");
+            if (app.crashes <= 3) {
+                // se cayó: aviso y reinicio automático (1,5 s)
+                app.recovering = true;
+                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Se detuvo. Reiniciando…"), "dialog-warning");
+                restart.start();
+            } else {
+                // tres caídas seguidas: no insistir; se reintenta al volver a abrirlo
+                app.recovering = false;
+                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("No se puede recuperar. Ábrelo de nuevo."), "dialog-error");
+                app.crashes = 0;
+            }
+        }
     }
     Timer { id: restart; interval: 1500; onTriggered: collector.running = Shell.activityOpen }
+    Connections {
+        target: Shell
+        function onActivityOpenChanged(): void {
+            app.crashes = 0;
+            app.recovering = false;
+            collector.running = Shell.activityOpen;
+        }
+    }
     function send(cmd: string): void { if (collector.running) collector.write(cmd + "\n"); }
 
     // ------------------------------------------------------------------ ventana
