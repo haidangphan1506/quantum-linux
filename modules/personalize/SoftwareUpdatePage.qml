@@ -37,6 +37,8 @@ ColumnLayout {
         }
     }
 
+    InstallProgress { Layout.fillWidth: true }
+
     Group {
         visible: Updates.list.length > 0
         title: I18n.t("Paquetes")

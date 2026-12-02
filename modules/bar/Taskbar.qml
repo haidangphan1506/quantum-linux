@@ -24,6 +24,15 @@ GridLayout {
     rowSpacing: 2
     columnSpacing: 2
     function buttonAt(i: int): Item { return rep.itemAt(i); }
+    // tamaño de un botón sin ampliar, y centro de un botón en la fila sin ampliar: la ampliación se mide
+    // contra estas posiciones fijas (no contra la posición ya ampliada), así no se realimenta al crecer
+    readonly property real baseSize: Math.round(50 * Theme.dockScale)
+    function baseCenter(i: int): real {
+        const gs = Wm.groups;
+        let p = i * (baseSize + (vertical ? rowSpacing : columnSpacing));
+        for (let k = 1; k <= i; k++) if (gs[k] && !gs[k].pinned && gs[k - 1].pinned) p += 12;   // divisor entre fijadas y abiertas
+        return p + baseSize / 2;
+    }
     // elementos de la fila: botones de apps + divisor y minimizadas (GridLayout necesita el conteo)
     readonly property int itemCount: Math.max(1, rep.count + (minRep.count > 0 ? minRep.count + 1 : 0))
     // posición del mouse a lo largo de la barra, en coordenadas de esta fila (para la magnificación según la distancia)
@@ -182,6 +191,22 @@ GridLayout {
             }
             Timer { id: launchTimer; interval: 8000; onTriggered: btn.launching = false }
 
+            // magnificación continua: cuanto más cerca del mouse, más grande (suavizado de Hermite),
+            // así el icono crece y se achica mientras el mouse pasa de una app a otra.
+            // Se mide desde la posición sin ampliar (+ lo que se desplaza al reordenar).
+            readonly property real near: {
+                const c = root.baseCenter(index) + shift.along;
+                const d = Math.abs(c - root.pointerRow);
+                const t = Math.max(0, 1 - d / (Math.round(130 * Theme.dockScale)));
+                return t * t * (3 - 2 * t);
+            }
+            // la celda también crece: los vecinos se apartan para dejar sitio, como en el dock de macOS
+            // (no se amplía mientras se arrastra, para que la fila no se mueva bajo el mouse)
+            property real cell: root.baseSize * (1 + ((Settings.dock.magnify && root.dragFrom < 0) ? Settings.dock.magnifyAmount * near : 0))
+            Behavior on cell { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+            Layout.preferredWidth: root.vertical ? -1 : cell
+            Layout.preferredHeight: root.vertical ? cell : -1
+
             AppIcon {
                 id: icon
                 anchors.centerIn: parent
@@ -207,17 +232,8 @@ GridLayout {
                     NumberAnimation { to: 0; duration: 200; easing.type: Easing.OutBounce }
                     PauseAnimation { duration: 500 }
                 }
-                // magnificación continua: cuanto más cerca del mouse, más grande (suavizado de Hermite),
-                // así el icono crece y se achica mientras el mouse pasa de una app a otra
-                readonly property real near: {
-                    // incluye el desplazamiento del arrastre: el icono arrastrado sigue grande bajo el mouse
-                    const c = root.vertical ? btn.y + shift.y + btn.height / 2 : btn.x + shift.x + btn.width / 2;
-                    const d = Math.abs(c - root.pointerRow);
-                    const t = Math.max(0, 1 - d / (Math.round(130 * Theme.dockScale)));
-                    return t * t * (3 - 2 * t);
-                }
                 transformOrigin: root.dock.edgeOrigin
-                scale: (1 + (Settings.dock.magnify ? Settings.dock.magnifyAmount : 0) * near) * (btn.pressed && !btn.dragging ? 0.92 : 1)
+                scale: (1 + (Settings.dock.magnify ? Settings.dock.magnifyAmount : 0) * btn.near) * (btn.pressed && !btn.dragging ? 0.92 : 1)
                 Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
             }
 

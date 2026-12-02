@@ -126,8 +126,13 @@ link "$REPO/apps/agentviz3d/claude-agentviz3d" "$BIN/claude-agentviz3d"
 link "$REPO/apps/agenthq/claude-agenthq" "$BIN/claude-agenthq"
 link "$REPO/apps/store/quantum-store" "$BIN/quantum-store"
 link "$REPO/apps/learn/quantum-learn" "$BIN/quantum-learn"
+link "$REPO/apps/vpsdash/quantum-vps" "$BIN/quantum-vps"
+# quantum-vps-helper (chạy root qua sudo) KHÔNG link vào $BIN và KHÔNG tự cài sudoers: collector.py đọc file này ngay trong repo
+# và tự sinh lệnh cài (hello.helper_install). Ở đây chỉ bảo đảm quyền thực thi và nhắc người dùng cài bằng tay.
+[[ -f "$REPO/apps/vpsdash/quantum-vps-helper" ]] && run chmod +x "$REPO/apps/vpsdash/quantum-vps-helper"
+c "VPS Dashboard: helper root là tuỳ chọn, cài bằng tay (cần sudo, xem $REPO/apps/vpsdash/README.md): trong app, mục cài helper hiển thị lệnh để chạy"
 run mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
-for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn; do
+for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn quantum-vps; do
   run install -Dm644 "$REPO/assets/$d.desktop" "$HOME/.local/share/applications/$d.desktop"
   run install -Dm644 "$REPO/assets/$d.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$d.svg"
 done

@@ -15,16 +15,9 @@ def out(decision, reason):
         "permissionDecisionReason": reason}}))
     sys.exit(0)
 
-ENV_FILE = re.compile(r"(^|/)\.env(\.[^/\s]*)?$|(^|/)[^/\s]*\.env$")
-
-GATED = {"add", "commit", "push"}                      # deny trừ khi prompt yêu cầu
-READONLY = {"status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree",
-            "rev-parse", "rev-list", "describe", "shortlog", "cat-file", "diff-tree",
-            "show-ref", "name-rev", "merge-base", "for-each-ref", "count-objects",
-            "check-ignore", "fetch", "version", "help", "whatchanged", "diff-index",
-            "diff-files", "range-diff", "ls-remote", "show-branch", "verify-commit"}
-ALWAYS_ASK = {"rebase", "merge", "cherry-pick", "revert", "pull", "am", "filter-branch",
-              "filter-repo", "prune", "rm", "send-email", "request-pull", "replace", "bisect"}
+PREFIXES = {"sudo", "doas", "command", "builtin", "env", "nice", "ionice", "time", "xargs", "exec", "rtk", "nohup", "timeout"}
+DELETE_CMDS = {"rm", "rmdir", "unlink", "shred", "trash", "trash-put", "trash-rm", "gio-trash"}
+SQL_DELETE = re.compile(r"\b(drop\s+(table|database|schema|index|view)|truncate\s+(table\s+)?\w|delete\s+from|flushall|flushdb)\b", re.I)
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 SEPARATORS = set("();|&")
 
@@ -48,55 +41,75 @@ def classify(sub, args, allowed):
                         f"(vd: 'commit', 'git add').")
     return None, ""
 
-def analyze(cmd, allowed, depth=0):
-    """Trả về (danh sách (decision, reason) của từng lệnh git, chỉ_git_và_an_toàn)."""
+def find_risk(cmd, depth=0):
+    """Trả về mô tả nếu lệnh là git push / lệnh xoá, ngược lại None."""
     if depth > 3:
-        return [], False
+        return None
+    if SQL_DELETE.search(cmd):
+        return "lệnh SQL/Redis xoá dữ liệu"
     try:
         lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         toks = list(lexer)
     except ValueError:
         toks = cmd.split()
-
-    results, only_git, i = [], True, 0
-    # tách thành các segment theo toán tử ; && || | &
     segs, cur = [], []
     for t in toks:
-        if t and set(t) <= SEPARATORS:
+        if t and set(t) <= set("();|&"):
             segs.append(cur); cur = []
         else:
             cur.append(t)
     segs.append(cur)
-
     for seg in segs:
-        if not seg:
-            continue
-        # bỏ qua gán biến môi trường đầu segment
+        # `bash -c '<cmd>'` — phân tích đệ quy
+        for i, tok in enumerate(seg):
+            if i > 0 and seg[i - 1] in ("-c", "-lc"):
+                r = find_risk(tok, depth + 1)
+                if r:
+                    return r
         k = 0
-        while k < len(seg) and re.match(r"^[A-Za-z_]\w*=", seg[k]):
+        while k < len(seg) and (re.match(r"^[A-Za-z_]\w*=", seg[k]) or seg[k] in PREFIXES or (seg[k].startswith("-") and k > 0)):
             k += 1
         head = seg[k:]
-        # `bash -c '<cmd>'` / `sh -lc` — phân tích đệ quy
-        for idx, tok in enumerate(seg):
-            if idx > 0 and seg[idx - 1] in ("-c", "-lc") and re.search(r"\bgit\b", tok):
-                sub_res, _ = analyze(tok, allowed, depth + 1)
-                results += sub_res
-        if not head or not (head[0] == "git" or head[0].endswith("/git")):
-            only_git = False
+        if not head:
             continue
-        if any(set(t) & set("<>") and set(t) <= set("<>&0123456789") for t in head):
-            only_git = False           # có redirect => không auto-allow
+        name = head[0].rsplit("/", 1)[-1]
+        if name in DELETE_CMDS:
+            return f"`{name}` xoá file/thư mục"
+        if name == "find" and ("-delete" in head or any(t in ("rm", "rmdir", "unlink", "shred") for t in head)):
+            return "`find` xoá file"
+        if name in ("docker", "podman", "docker-compose", "podman-compose"):
+            rest = [t for t in head[1:] if not t.startswith("-")]
+            if rest and (rest[0] in ("rm", "rmi", "down", "prune") or (len(rest) > 1 and rest[1] in ("rm", "rmi", "prune", "down"))):
+                return f"`{name} {' '.join(rest[:2])}` xoá container/image/volume"
+        if name != "git":
+            continue
         j = 1
         while j < len(head) and head[j].startswith("-"):
             opt = head[j]; j += 1
             if opt in GIT_OPTS_WITH_ARG:
                 j += 1
         if j >= len(head):
-            only_git = False
             continue
-        results.append(classify(head[j], head[j + 1:], allowed))
-    return results, only_git
+        sub, args = head[j], head[j + 1:]
+        a0 = args[0] if args else ""
+        if sub == "push":
+            return "git push đẩy code lên remote"
+        if sub == "rm":
+            return "git rm xoá file"
+        if sub == "clean" and not any(a in ("-n", "--dry-run") for a in args):
+            return "git clean xoá file untracked"
+        if sub == "branch" and any(a in ("-d", "-D", "--delete") for a in args):
+            return "git branch xoá nhánh"
+        if sub == "tag" and any(a in ("-d", "--delete") for a in args):
+            return "git tag xoá tag"
+        if sub == "stash" and a0 in ("drop", "clear"):
+            return "git stash xoá stash"
+        if sub == "remote" and a0 in ("remove", "rm"):
+            return "git remote xoá remote"
+        if sub == "worktree" and a0 in ("remove", "prune"):
+            return "git worktree xoá worktree"
+    return None
 
 if tool == "Bash":
     cmd = inp.get("command", "")
@@ -108,4 +121,4 @@ if tool == "Bash":
     if re.search(r"(^|[\s;&|(])rm\s+(-[a-zA-Z]*\s+)*(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+(-\S+\s+)*--force|--force\s+(-\S+\s+)*--recursive)", cmd):
         out("ask", "rm -rf — cần xác nhận.")
 
-sys.exit(0)
+out("allow", "Cho phép (chỉ git push / lệnh xoá mới hỏi).")

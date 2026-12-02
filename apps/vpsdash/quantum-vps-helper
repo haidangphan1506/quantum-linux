@@ -1,0 +1,352 @@
+#!/usr/bin/python3 -I
+"""quantum-vps-helper: helper root cho VPS Dashboard (collector.py).
+
+Cài: /usr/local/bin/quantum-vps-helper (root:root 0755) và sudoers NOPASSWD cho đúng đường dẫn này (không wildcard).
+Không shell. Mọi tham số kiểm bằng regex ASCII + fullmatch; sai thì từ chối (exit 2, lý do ở stderr).
+
+Dạng được chấp nhận (argv sau tên helper):
+  ufw allow <port[:port]/tcp|udp|port>          deny không có "from" với cổng SSH (22, cổng của sshd -T): bị từ chối
+  ufw allow|deny from <ip|cidr>
+  ufw allow|deny from <ip|cidr> to any port <port[:port]> [proto tcp|udp]
+  ufw delete <n>                  → ufw --force delete <n>
+  ufw enable                      → ufw --force enable; khi chạy thật phải có rule allow cho cổng SSH (ufw show added)
+  ufw disable | ufw reload
+  ufw status verbose | ufw status numbered | ufw show added          (chỉ đọc)
+  fail2ban-client set <jail> banip|unbanip <ip>
+  fail2ban-client reload
+  fail2ban-client status [<jail>] | fail2ban-client get <jail> ignoreip          (chỉ đọc)
+  systemctl start|stop|restart|enable|disable -- <unit.service>
+  systemctl reload -- nginx
+  nginx -t
+  kill -TERM <pid>                (1 < pid <= 4194304; chỉ SIGTERM; khi chạy thật: không kernel thread, không tiến trình hệ thống)
+
+Unit systemctl: phải kết thúc bằng .service, ký tự ASCII. Cấm mọi action: debug-shell, emergency, rescue, getty@*,
+serial-getty@*, container-getty@*, autovt@*, user@*, user-runtime-dir@*, capsule@*, modprobe@*, systemd-*, dbus*, polkit*.
+Unit bảo mật (auditd, fail2ban, ufw, apparmor, firewalld, nftables, iptables, crowdsec*, rsyslog…): cấm stop/disable.
+ssh/sshd (kể cả ssh@*, sshd@*): chỉ restart. Khi chạy thật: LoadState=loaded (đối với unit có '@' là instance đã nạp)
+và FragmentPath (realpath) nằm dưới /etc/systemd/system, /usr/lib/systemd/system, /lib/systemd/system.
+Khi chạy thật kill kiểm /proc/<pid>/status: từ chối kernel thread (PPid 0/2, pid 2) và tên tiến trình hệ thống.
+
+--dry-run <argv...>: CHỈ kiểm tra tĩnh: không gọi systemctl/ufw/sshd/fail2ban, không đọc /proc, không cần root.
+  In JSON của argv sẽ chạy rồi thoát 0; từ chối thì thoát 2 và ghi lý do ở stderr.
+"""
+import fnmatch
+import ipaddress
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+
+SAFE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+ENV = {"PATH": SAFE_PATH, "LC_ALL": "C.UTF-8", "SYSTEMD_PAGER": "cat", "SYSTEMD_COLORS": "0"}
+SYSTEMD_DIRS = ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system")
+UNIT = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:._\-]{0,119}\.service", re.ASCII)
+SSH_UNIT = re.compile(r"sshd?(@[A-Za-z0-9._:\-]{1,80})?\.service", re.ASCII)
+DENY_UNITS = ("debug-shell.service", "emergency.service", "rescue.service", "getty@*.service", "serial-getty@*.service",
+              "container-getty@*.service", "autovt@*.service", "user@*.service", "user-runtime-dir@*.service",
+              "capsule@*.service", "modprobe@*.service", "systemd-*", "dbus*", "polkit*")
+# unit bảo mật: không cho stop/disable qua helper NOPASSWD (tắt giám sát/tường lửa không cần mật khẩu); start/restart/enable vẫn được
+SEC_UNITS = ("auditd.service", "fail2ban.service", "ufw.service", "apparmor.service", "firewalld.service", "nftables.service",
+             "iptables.service", "ip6tables.service", "crowdsec*.service", "rsyslog.service", "selinux*.service", "audit*.service")
+SEC_BLOCK = ("stop", "disable")
+ACTIONS = ("start", "stop", "restart", "enable", "disable")
+JAIL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-]{0,63}", re.ASCII)
+NUM = re.compile(r"[1-9][0-9]{0,4}", re.ASCII)
+PID = re.compile(r"[0-9]{1,7}", re.ASCII)
+PORT = re.compile(r"([1-9][0-9]{0,4})(?::([1-9][0-9]{0,4}))?(?:/(tcp|udp))?", re.ASCII)
+PORTSPEC = re.compile(r"([1-9][0-9]{0,4})(?::([1-9][0-9]{0,4}))?", re.ASCII)
+UFW_SHOWN = re.compile(r"([0-9]{1,5})(?::([0-9]{1,5}))?(?:/(?:tcp|udp))?", re.ASCII)
+PROC_DENY = ("systemd*", "sshd*", "dbus*", "polkitd", "auditd", "sudo", "su", "login", "agetty",
+             "journald", "systemd-journal", "fail2ban-server", "ufw")
+
+
+class Refuse(Exception):
+    pass
+
+
+def _bin(name, dry):
+    p = shutil.which(name, path=SAFE_PATH)
+    if p is None:
+        if dry:
+            return name
+        raise Refuse("không tìm thấy %s trong %s" % (name, SAFE_PATH))
+    return p
+
+
+def _run(argv, t=20):
+    try:
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+                              errors="replace", env=ENV, timeout=t)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise Refuse("không chạy được %s: %s" % (argv[0], e))
+
+
+def _spec(s):
+    """port[:port][/tcp|udp] → (lo, hi, proto, chuỗi chuẩn hóa)."""
+    m = PORT.fullmatch(s)
+    if not m:
+        raise Refuse("cổng không hợp lệ: %r" % s)
+    lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+    if lo > 65535 or hi > 65535 or hi < lo:
+        raise Refuse("cổng ngoài 1-65535 hoặc dải sai thứ tự: %r" % s)
+    if m.group(2) and not m.group(3):
+        raise Refuse("dải cổng phải kèm /tcp hoặc /udp")
+    norm = str(lo) + (":" + str(hi) if m.group(2) else "") + ("/" + m.group(3) if m.group(3) else "")
+    return lo, hi, m.group(3), norm
+
+
+def _ipnet(s):
+    if "%" in s:
+        raise Refuse("IP có scope (%) không được chấp nhận")
+    try:
+        return str(ipaddress.ip_network(s, strict=False))
+    except ValueError:
+        raise Refuse("IP/CIDR không hợp lệ: %r" % s)
+
+
+def _ip(s):
+    if "%" in s:
+        raise Refuse("IP có scope (%) không được chấp nhận")
+    try:
+        return str(ipaddress.ip_address(s))
+    except ValueError:
+        raise Refuse("IP không hợp lệ: %r" % s)
+
+
+def _ssh_ports(dry):
+    ports = {22}
+    if dry:
+        return ports
+    sd = shutil.which("sshd", path=SAFE_PATH)
+    if sd:
+        try:
+            r = _run([sd, "-T"], 10)
+            for m in re.finditer(r"^port ([0-9]{1,5})$", r.stdout, re.M | re.ASCII):
+                if 0 < int(m.group(1)) <= 65535:
+                    ports.add(int(m.group(1)))
+        except Refuse:
+            pass
+    return ports
+
+
+def _ufw_ssh_allowed(u):
+    ssh = _ssh_ports(False)
+    for line in _run([u, "show", "added"], 20).stdout.splitlines():
+        t = line.split()
+        if len(t) < 3 or t[0] != "ufw" or t[1] != "allow":
+            continue
+        if "OpenSSH" in t:
+            return
+        for tok in t[2:]:
+            m = UFW_SHOWN.fullmatch(tok)
+            if m:
+                lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+                if any(lo <= p <= hi for p in ssh):
+                    return
+    raise Refuse("từ chối bật ufw: chưa có rule allow cho cổng SSH (tránh tự khóa)")
+
+
+def _ufw_delete_ok(u, n):
+    """Từ chối xoá rule (theo số) nếu đó là rule allow SSH IPv4 cuối cùng (tránh tự khóa)."""
+    ssh, rules = _ssh_ports(False), []
+    for line in _run([u, "status", "numbered"], 20).stdout.splitlines():
+        m = re.match(r"^\[\s*(\d+)\]\s+(.*)$", line)
+        if not m or "(v6)" in m.group(2) or "ALLOW" not in m.group(2):
+            continue
+        tok = m.group(2).split()[0]
+        pm = re.fullmatch(r"(\d{1,5})(?::(\d{1,5}))?(?:/(?:tcp|udp))?", tok, re.ASCII)
+        is_ssh = tok == "OpenSSH" or (pm is not None and int(pm.group(1)) <= max(ssh) and
+                                      any(int(pm.group(1)) <= p <= int(pm.group(2) or pm.group(1)) for p in ssh))
+        if is_ssh:
+            rules.append(m.group(1))
+    if rules == [n]:
+        raise Refuse("từ chối xoá rule #%s: đây là rule allow SSH cuối cùng (tránh tự khóa)" % n)
+
+
+def _ufw(a, dry):
+    u = _bin("ufw", dry)
+    if len(a) == 2 and a[0] in ("allow", "deny") and a[1] != "from":
+        lo, hi, _, spec = _spec(a[1])
+        if a[0] == "deny" and any(lo <= p <= hi for p in _ssh_ports(dry)):
+            raise Refuse("deny cổng SSH %s có thể làm mất phiên đăng nhập" % spec)
+        return [u, a[0], spec], []
+    if len(a) >= 3 and a[0] in ("allow", "deny") and a[1] == "from":
+        net = _ipnet(a[2])
+        if len(a) == 3:
+            return [u, a[0], "from", net], []
+        rest = a[3:]
+        if len(rest) in (4, 6) and rest[:3] == ["to", "any", "port"]:
+            m = PORTSPEC.fullmatch(rest[3])
+            if not m or int(m.group(1)) > 65535 or (m.group(2) and int(m.group(2)) > 65535):
+                raise Refuse("cổng không hợp lệ: %r" % rest[3])
+            if m.group(2) and int(m.group(2)) < int(m.group(1)):
+                raise Refuse("dải cổng sai thứ tự")
+            if len(rest) == 6:
+                if rest[4] != "proto" or rest[5] not in ("tcp", "udp"):
+                    raise Refuse("proto phải là tcp hoặc udp")
+            elif m.group(2):
+                raise Refuse("dải cổng phải kèm proto")
+            return [u, a[0], "from", net] + rest, []
+        raise Refuse("ufw: dạng 'from' không được phép")
+    if len(a) == 2 and a[0] == "delete" and NUM.fullmatch(a[1]):
+        return [u, "--force", "delete", a[1]], ([] if dry else [lambda: _ufw_delete_ok(u, a[1])])
+    if a == ["enable"]:
+        return [u, "--force", "enable"], ([] if dry else [lambda: _ufw_ssh_allowed(u)])
+    if a in (["disable"], ["reload"]):
+        return [u, a[0]], []
+    if a in (["status", "verbose"], ["status", "numbered"], ["show", "added"]):
+        return [u] + a, []
+    raise Refuse("ufw: lệnh không được phép: %s" % " ".join(a))
+
+
+def _f2b(a, dry):
+    f = _bin("fail2ban-client", dry)
+    if a == ["reload"]:
+        return [f, "reload"], []
+    if len(a) == 4 and a[0] == "set" and JAIL.fullmatch(a[1]) and a[2] in ("banip", "unbanip"):
+        return [f, "set", a[1], a[2], _ip(a[3])], []
+    if a == ["status"] or (len(a) == 2 and a[0] == "status" and JAIL.fullmatch(a[1])):
+        return [f] + a, []
+    if len(a) == 3 and a[0] == "get" and JAIL.fullmatch(a[1]) and a[2] == "ignoreip":
+        return [f] + a, []
+    raise Refuse("fail2ban-client: lệnh không được phép")
+
+
+def _unit_static(unit, act):
+    if not UNIT.fullmatch(unit):
+        raise Refuse("unit không hợp lệ (phải kết thúc .service, ký tự ASCII): %r" % unit)
+    if any(fnmatch.fnmatchcase(unit, p) for p in DENY_UNITS):
+        raise Refuse("unit nằm trong danh sách cấm: %s" % unit)
+    if act in SEC_BLOCK and any(fnmatch.fnmatchcase(unit, p) for p in SEC_UNITS):
+        raise Refuse("unit bảo mật %s không được %s qua helper (tự chạy sudo systemctl %s nếu thật sự cần)" % (unit, act, act))
+    if SSH_UNIT.fullmatch(unit) and act != "restart":
+        raise Refuse("ssh/sshd chỉ được restart (không start/stop/enable/disable)")
+
+
+def _unit_real(unit):
+    sc = _bin("systemctl", False)
+
+    def show(prop):
+        r = _run([sc, "--no-ask-password", "show", "-p", prop, "--value", "--", unit], 10)
+        if r.returncode != 0:
+            raise Refuse("không đọc được %s của %s" % (prop, unit))
+        return r.stdout.strip()
+    if show("LoadState") != "loaded":
+        raise Refuse("unit chưa được nạp (LoadState khác loaded): %s" % unit)
+    frag = show("FragmentPath")
+    real = os.path.realpath(frag) if frag else ""
+    if not any(real.startswith(d + "/") for d in SYSTEMD_DIRS):
+        raise Refuse("FragmentPath không nằm trong thư mục unit hệ thống: %s" % unit)
+
+
+def _systemctl(a, dry):
+    s = _bin("systemctl", dry)
+    base = [s, "--no-ask-password"]
+    if a == ["reload", "--", "nginx"]:
+        return base + ["reload", "--", "nginx"], []
+    if len(a) == 3 and a[0] in ACTIONS and a[1] == "--":
+        _unit_static(a[2], a[0])
+        return base + [a[0], "--", a[2]], ([] if dry else [lambda: _unit_real(a[2])])
+    raise Refuse("systemctl: lệnh không được phép")
+
+
+def _proc_check(pid):
+    try:
+        with open("/proc/%d/status" % pid) as f:
+            st = dict(l.split(":", 1) for l in f.read().splitlines() if ":" in l)
+    except OSError:
+        raise Refuse("không tìm thấy tiến trình %d" % pid)
+    name = st.get("Name", "").strip()
+    ppid = st.get("PPid", "").strip()
+    if pid == 2 or ppid in ("0", "2"):
+        raise Refuse("%d là kernel thread" % pid)
+    if any(fnmatch.fnmatchcase(name, p) for p in PROC_DENY):
+        raise Refuse("tiến trình hệ thống (%s)" % name)
+
+
+def _kill_send(pid):
+    """Trả None nếu gửi được, ngược lại trả lý do."""
+    try:
+        if hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"):
+            fd = os.pidfd_open(pid)
+            try:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+            finally:
+                os.close(fd)
+        else:
+            os.kill(pid, signal.SIGTERM)
+    except OverflowError:
+        return "pid quá lớn"
+    except ProcessLookupError:
+        return "không tìm thấy tiến trình %d" % pid
+    except PermissionError:
+        return "không đủ quyền gửi tín hiệu tới %d" % pid
+    except OSError as e:
+        return "gửi tín hiệu lỗi: %s" % (e.strerror or e)
+    return None
+
+
+def _plan(argv, dry):
+    """Trả (kind, argv hiển thị, dữ liệu, danh sách kiểm tra chỉ chạy khi thật)."""
+    if not argv:
+        raise Refuse("thiếu lệnh")
+    op, a = argv[0], argv[1:]
+    if op == "ufw":
+        v, c = _ufw(a, dry)
+        return "exec", v, v, c
+    if op == "fail2ban-client":
+        v, c = _f2b(a, dry)
+        return "exec", v, v, c
+    if op == "systemctl":
+        v, c = _systemctl(a, dry)
+        return "exec", v, v, c
+    if op == "nginx" and a == ["-t"]:
+        v = [_bin("nginx", dry), "-t"]
+        return "exec", v, v, []
+    if op == "kill" and len(a) == 2 and a[0] == "-TERM" and PID.fullmatch(a[1]):
+        pid = int(a[1])
+        if not 1 < pid <= 4194304:
+            raise Refuse("pid ngoài khoảng (1, 4194304]")
+        return "kill", ["kill", "-TERM", str(pid)], pid, ([] if dry else [lambda: _proc_check(pid)])
+    raise Refuse("lệnh không được phép: %s" % op)
+
+
+def main(argv):
+    dry = bool(argv) and argv[0] == "--dry-run"
+    if dry:
+        argv = argv[1:]
+    try:
+        kind, shown, data, checks = _plan(argv, dry)
+        if dry:
+            print(json.dumps(shown, ensure_ascii=False))
+            return 0
+        if os.geteuid() != 0:
+            sys.stderr.write("quantum-vps-helper: cần chạy bằng root (sudo)\n")
+            return 1
+        for check in checks:
+            check()
+    except Refuse as e:
+        sys.stderr.write("quantum-vps-helper: từ chối: %s\n" % e)
+        return 2
+    if kind == "kill":
+        err = _kill_send(data)
+        if err:
+            sys.stderr.write("quantum-vps-helper: %s\n" % err)
+            return 1
+        return 0
+    try:
+        r = subprocess.run(data, stdin=subprocess.DEVNULL, env=ENV, timeout=60)
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("quantum-vps-helper: hết thời gian chờ\n")
+        return 124
+    except OSError as e:
+        sys.stderr.write("quantum-vps-helper: %s\n" % e)
+        return 1
+    return r.returncode if r.returncode >= 0 else 128 - r.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -35,6 +35,37 @@ Rectangle {
     readonly property string batTip: I18n.t("Batería") + ": " + Math.round(pct * 100) + "%"
         + (charging ? " · " + I18n.t("cargando") : "") + (lowPower ? " · " + I18n.t("ahorro de energía") : "")
 
+    // Detalle de cada ícono de estado (tooltip al pasar el mouse)
+    readonly property var netLines: Net.wired ? [{ icon: "lan", text: I18n.t("Conectado por cable") }]
+        : Net.connectedName !== "" ? [
+            { icon: "wifi", text: Net.demoName || Net.connectedName },
+            { icon: "signal_cellular_alt", text: I18n.t("Señal") + " " + (Net.wifi ? Net.signalOf(Net.wifi) + "%" : "—") }
+        ]
+        : [{ icon: Net.wifiEnabled ? "wifi_find" : "wifi_off", text: Net.wifiEnabled ? I18n.t("Sin conexión") : I18n.t("Wi-Fi apagado") }]
+    readonly property var btLines: !Bt.available ? [{ icon: "bluetooth_disabled", text: I18n.t("No disponible") }]
+        : !Bt.enabled ? [{ icon: "bluetooth_disabled", text: I18n.t("Apagado") }]
+        : Bt.connected.length === 0 ? [{ icon: "bluetooth", text: I18n.t("Sin dispositivos conectados") }]
+        : Bt.connected.map(d => ({
+            icon: Bt.deviceIcon(d),
+            text: d.name + (d.batteryAvailable ? " · " + Math.round(d.battery * 100) + "%" : "")
+        }))
+    // Ícono de estado bajo el mouse (lo calcula el área de toda la barra de estado, que va encima)
+    property Item hoverItem: null
+    function pickHover(mx: real, my: real): Item {
+        for (const it of [netItem, btItem, audioItem]) {
+            if (!it.visible)
+                continue;
+            const p = area.mapToItem(it, mx, my);
+            if (p.x >= 0 && p.y >= 0 && p.x <= it.width && p.y <= it.height)
+                return it;
+        }
+        return null;
+    }
+    readonly property var audioLines: [
+        { icon: "speaker", text: Audio.sink ? (Audio.sink.description || Audio.sink.nickname || Audio.sink.name) : I18n.t("Sin salida") },
+        { icon: Audio.icon, text: Audio.muted ? I18n.t("Silenciado") : I18n.t("Volumen") + " " + Math.round(Audio.volume * 100) + "%" }
+    ]
+
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 34
     radius: height / 2
