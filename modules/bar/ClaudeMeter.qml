@@ -20,6 +20,12 @@ MouseArea {
     cursorShape: Qt.PointingHandCursor
     onClicked: panel.visible ? panel.close() : panel.open()
 
+    HoverTip {
+        target: root
+        hovered: root.containsMouse && !panel.visible
+        text: I18n.t("Uso de Claude Code: contexto y límites de 5 h y 7 días · clic para el detalle")
+    }
+
     // el sondeo solo corre mientras la barra (o el popup) lo muestra
     Binding { target: ClaudeUsage; property: "active"; value: root.visible }
 

@@ -64,6 +64,7 @@ Singleton {
                 const inst = Object.assign({}, root.installed); inst[pk.id] = true; root.installed = inst;
                 Settings.set("appearance", "iconTheme", pk.id);
             } else if (pk) {
+                Sounds.play("warning");
                 Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", "dialog-warning", I18n.t("No se pudieron descargar los íconos ") + pk.name,
                                          I18n.t("Revisa tu internet e inténtalo de nuevo en Personalizar → Colores y fondo.")]);
             }

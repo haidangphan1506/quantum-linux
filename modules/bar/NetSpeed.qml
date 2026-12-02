@@ -17,6 +17,12 @@ MouseArea {
     Component.onCompleted: SysInfo.barUsers++
     Component.onDestruction: SysInfo.barUsers--
 
+    HoverTip {
+        target: root
+        hovered: root.containsMouse
+        text: I18n.t("Velocidad de red") + ": ↓ " + root.fmt(SysInfo.netDown) + " · ↑ " + root.fmt(SysInfo.netUp) + " · " + I18n.t("Clic: ancho de banda")
+    }
+
     // bytes/s → texto corto de ancho casi fijo: «850 K/s», «1.2 M/s», «12 M/s»
     function fmt(b: real): string {
         if (b >= 10485760) return Math.round(b / 1048576) + " M/s";

@@ -3,9 +3,11 @@
 //
 //   hook.mjs prompt   (UserPromptSubmit) -> Jev picks {subagent, model} for the prompt and hands it to
 //                                           Claude as context; the prompt is remembered for later calls.
-//   hook.mjs pre      (PreToolUse, matcher "Agent") -> Jev re-routes the sub-task: sets `model` (when not
-//                        explicit) and, for role agents / general-purpose only, `subagent_type`
-//                        (updatedInput). It never asks/denies: only `git push` prompts (see hooks/guard.py).
+//   hook.mjs pre      (PreToolUse, matcher "*")
+//        tool = Agent -> Jev re-routes the sub-task: sets `model` (when not explicit) and, for role
+//                        agents / general-purpose only, `subagent_type` (updatedInput).
+//        other tools  -> Jev answers "destructive?" / "off-task?" about the call; results are only
+//                        logged (no "ask"; confirmations come from .claude/hooks/guard.py). 
 //
 // Fail-open: no key, timeout or Jev error => silent exit 0. Disable with JEV_GATE=off.
 // Every pass through Jev is appended to ~/.local/state/jev-router/gate.jsonl (no prompt/tool text).
@@ -233,6 +235,20 @@ try {
           },
         });
       }
+    } else {
+      const answers = await ask(
+        { user_prompt: st.prompt || '(unknown)', tool_name: tool, tool_call: summarize(tool, ti) },
+        {
+          is_destructive: noul('Is this tool call destructive, irreversible, or does it change shared/remote state?'),
+          is_off_task: noul('Is this tool call clearly unrelated to what the user asked for?'),
+        },
+      );
+      const destructive = answers.is_destructive.noul;
+      const off = answers.is_off_task.noul;
+      const escalate = destructive > RISK_ASK || off > RISK_ASK;
+      log({ mode: 'tool', jev: true, ms: Date.now() - t0, tool, destructive, off_task: off, escalate });
+      // Không còn "ask" từ Jev: chỉ git push / rm -rf hỏi xác nhận (xem .claude/hooks/guard.py).
+      // Jev chỉ ghi log (escalate) để theo dõi.
     }
   }
 } catch (err) {

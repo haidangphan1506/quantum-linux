@@ -52,7 +52,9 @@ Singleton {
         onExited: { root.previewing = ""; root._startPending(); }
     }
 
-    // name: startup | volume | toggle-on | toggle-off | click | notification | lock | unlock | error | screenshot
+    // name: startup | volume | toggle-on | toggle-off | click | notification | lock | unlock | screenshot
+    //       error (contraseña mal) | error-network (red/Bluetooth falló) | error-service (un servicio se cayó)
+    //       warning (aviso sin romper nada) | recovered (un servicio volvió a funcionar)
     function play(name: string): void {
         if (!enabled && name !== "test") return;
         if (name === "test") name = "notification";
@@ -65,5 +67,11 @@ Singleton {
                                  file(Settings.sounds.pack, name)]);
     }
     property var _last: ({})
+
+    // Toast del sistema para un problema o una recuperación. Va como «Quantum»: Notifs no lo
+    // vuelve a hacer sonar (ya suena el sonido de error de arriba).
+    function toast(title: string, body: string, icon: string): void {
+        Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", icon || "dialog-information", title, body]);
+    }
 
 }

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.services
+import qs.components
 
 // Bandeja del sistema (Steam, Discord, etc.).
 RowLayout {
@@ -31,7 +32,12 @@ RowLayout {
             hoverEnabled: true
 
             onClicked: e => {
-                if (e.button === Qt.RightButton || modelData.onlyMenu) {
+                // Clic izquierdo: si hay una app instalada con el nombre del item (p. ej. prism → prism.desktop), la abre
+                const app = e.button !== Qt.RightButton ? Apps.entry(String(modelData.title ?? "").toLowerCase()) : null;
+                if (app) {
+                    // app.execute() no abre algunas apps (p. ej. AppImage): gtk-launch abre la app por su id de .desktop
+                    Quickshell.execDetached(["gtk-launch", app.id]);
+                } else if (e.button === Qt.RightButton || modelData.onlyMenu) {
                     const p = item.mapToItem(null, 0, item.height + 8);
                     modelData.display(root.window, p.x, p.y);
                 } else {
@@ -44,6 +50,8 @@ RowLayout {
                 radius: height / 2
                 color: item.containsMouse ? Theme.alpha(Theme.fg, 0.1) : "transparent"
             }
+
+            HoverTip { target: item; hovered: item.containsMouse; text: item.modelData.tooltipTitle || item.modelData.title || "" }
 
             IconImage {
                 anchors.centerIn: parent
