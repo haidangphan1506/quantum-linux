@@ -12,6 +12,8 @@ Item {
     property real fill: 0
     property color iconColor: Theme.fg
     property string tip: ""
+    // true mientras el mouse está sobre el ícono (para tooltips propios, p. ej. StatusTip)
+    readonly property bool hovered: hover.containsMouse
 
     implicitWidth: glyph.implicitWidth
     implicitHeight: glyph.implicitHeight
