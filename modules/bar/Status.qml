@@ -103,10 +103,17 @@ Rectangle {
             }
             HoverTip { target: netItem; hovered: netArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Red") + ": " + Net.label }
         }
+        // Bluetooth: al pasar el mouse, popover con cada dispositivo conectado y su batería
         StatIcon {
+            id: btIcon
             visible: Bt.enabled
             icon: Bt.icon
-            tip: Bt.connected.length > 0 ? I18n.t("Bluetooth conectado") : I18n.t("Bluetooth activo")
+            StatusTip {
+                target: btIcon
+                wanted: btIcon.hovered && !Shell.controlCenterOpen
+                title: I18n.t("Bluetooth")
+                lines: root.btLines
+            }
         }
         StatIcon {
             icon: Audio.icon
