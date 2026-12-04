@@ -45,7 +45,7 @@ Stdin: mỗi lệnh một dòng; dòng > 4096 ký tự → result ok=false "lệ
                                   drm/dcomp/dlogsince KHÔNG dùng fallback sudo chung: chỉ docker, khi lỗi quyền socket docker,
                                   thử lại một lần bằng sudo -n; podman không bao giờ sudo
   runtime: docker | podman | kiri | nerdctl
-  sec <ports|ufw|f2b|nginx>     → {"t":"sec","scope":…}
+  sec <ports|ufw|f2b|nginx|sessions> → {"t":"sec","scope":…}  (sessions: items [{user,tty,pid,client,since,shell:{pid,cmd,tty},self}])
   ufw rule <allow|deny> <port[:port][/tcp|udp]|any> <ip|cidr|any> | ufw delete <n> | ufw enable|disable|reload
   f2b ban|unban <jail> <ip> | f2b reload | nginx test|reload
   cfg <unit> / cfgread <unit> <n> / dcfg <rt> <ct> / dcfgread <rt> <ct> <n> / rv <id rN> …  (như trước)
@@ -56,8 +56,8 @@ Result: {"t":"result","ok":bool,"msg":…,"id":…}.
 
 Stat gồm: t, ts (epoch giây), cpu, cores, mem, disks, rx, tx (byte/s), dr, dw (byte/s), load, uptime, hist, procs và:
   services          chỉ gửi khi nội dung đổi, hoặc ≥15 s từ lần gửi trước. Không có key → QML phải MERGE, không thay cả stat.
-  docker            [{rt,id,name,image,state,status,project}] (chỉ gửi như services); project = nhãn com.docker.compose.project,
-                    "" nếu không có hoặc không khớp tên project hợp lệ
+  docker            [{rt,id,name,image,state,status,networks,project}] (chỉ gửi như services); networks = [tên network] container đang gắn vào,
+                    project = nhãn com.docker.compose.project, "" nếu không có hoặc không khớp tên project hợp lệ
   dstats            {name:{cpu(%),mem(byte),mem_pct(%),net,block}} từ docker/podman stats (~15 s)
   updates           {count,list[:50],mgr,ts,err}: lần đầu sau ~60 s, sau đó mỗi 30 phút; lỗi thì thử lại sau ~5 phút.
                     mgr: apt | dnf | pacman (checkupdates) | pacman-local (pacman -Qu, DB local có thể cũ) | "".
@@ -552,6 +552,17 @@ def _proj_label(labels):
     return v if isinstance(v, str) and PROJ.match(v) else ""
 
 
+def _nets(v):
+    """Tên network của container từ `ps --format json`: docker là chuỗi 'a,b', podman có thể là list. Trả list đã lọc rỗng."""
+    if isinstance(v, list):
+        items = v
+    elif isinstance(v, str):
+        items = v.split(",")
+    else:
+        items = []
+    return [x.strip() for x in items if isinstance(x, str) and x.strip()]
+
+
 def containers():
     """Container của mọi runtime có mặt trên máy; None nếu không có runtime nào."""
     found = [r for r in RUNTIMES if shutil.which(r)]
@@ -578,7 +589,7 @@ def containers():
             if not isinstance(j, dict):
                 continue
             out.append({"rt": rt, "id": j.get("ID", ""), "name": j.get("Names", ""), "image": j.get("Image", ""),
-                        "state": j.get("State", ""), "status": j.get("Status", ""),
+                        "state": j.get("State", ""), "status": j.get("Status", ""), "networks": _nets(j.get("Networks")),
                         "project": _proj_label({COMPOSE_PROJ: proj} if isinstance(proj, str) else j.get("Labels"))})
     return out
 
@@ -856,6 +867,91 @@ def ufw_rule(act, port, frm):
             args += ["to", "any", "port", num] + (["proto", proto] if proto else [])
     r = run(args, 30, hargs=["ufw"] + args[1:])   # đúng dạng helper chấp nhận
     return r.returncode == 0, (r.stdout + r.stderr).strip().split("\n")[0]
+
+
+def _proc_stat(pid):
+    """(ppid, tty_nr, starttime jiffies) từ /proc/<pid>/stat; None nếu không đọc được (tiến trình đã thoát, không có quyền)."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            raw = f.read().decode("utf-8", "replace")
+        f_ = raw[raw.rfind(")") + 2:].split()   # f_[0] = state (field 3)
+        return int(f_[1]), int(f_[4]), int(f_[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _tty_name(tty_nr):
+    """tty_nr (dev_t) → 'pts/N' | 'ttyN' | '' ."""
+    major, minor = (tty_nr >> 8) & 0xFFF, (tty_nr & 0xFF) | ((tty_nr >> 12) & 0xFFF00)
+    if 136 <= major <= 143:
+        return "pts/%d" % minor
+    if major == 4:
+        return "tty%d" % minor
+    return ""
+
+
+SSH_SESSION = re.compile(r"^sshd: ([a-z_][a-z0-9_.\-]{0,31})@(pts/[0-9]{1,6}|notty)$", re.ASCII)
+
+
+def sec_sessions():
+    """Phiên SSH đang đăng nhập vào máy này: tiến trình 'sshd: user@pts/N' (hoặc @notty, ví dụ phiên không cấp TTY),
+    kèm PID sshd của phiên, shell/lệnh con (PID + tên tiến trình), TTY, địa chỉ client, giờ bắt đầu.
+    Chỉ đọc: /proc, ss -tnp. Phiên đang chạy collector này được đánh dấu self."""
+    procs, kids, cmds = {}, {}, {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        pid = int(d)
+        st = _proc_stat(pid)
+        if st is None:
+            continue
+        procs[pid] = st
+        kids.setdefault(st[0], []).append(pid)
+        try:
+            with open("/proc/%d/cmdline" % pid, "rb") as f:
+                cmds[pid] = f.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+        except OSError:
+            cmds[pid] = ""
+    # client (ip:port) của từng tiến trình giữ socket TCP đã nối — chỉ cần với các pid sshd
+    peer = {}
+    if which("ss"):
+        for l in sh(["ss", "-tnpH", "state", "established"], 10).splitlines():
+            p = l.split()
+            if len(p) < 5:
+                continue
+            for m in re.finditer(r'pid=([0-9]+)', l):
+                peer.setdefault(int(m.group(1)), p[3])   # cột Peer Address:Port
+    # tổ tiên của collector này (phiên SSH đang chạy nó)
+    mine, cur, seen = set(), os.getpid(), 0
+    while cur > 1 and seen < 64:
+        mine.add(cur)
+        st = procs.get(cur)
+        if st is None:
+            break
+        cur, seen = st[0], seen + 1
+    try:
+        btime = next(int(l.split()[1]) for l in read("/proc/stat").splitlines() if l.startswith("btime "))
+    except (StopIteration, ValueError, IndexError):
+        btime = 0
+    hz = os.sysconf("SC_CLK_TCK")
+    items = []
+    for pid, cmd in cmds.items():
+        m = SSH_SESSION.match(cmd)
+        if not m:
+            continue
+        user, tty = m.group(1), m.group(2)
+        ch = [c for c in kids.get(pid, []) if not cmds.get(c, "").startswith("sshd:")]
+        shell = None
+        if ch:
+            c = min(ch)   # shell đăng nhập / lệnh đầu tiên của phiên
+            sc = procs.get(c)
+            shell = {"pid": c, "cmd": mask_line(cmds.get(c, ""))[:160] or "?", "tty": _tty_name(sc[1]) if sc else ""}
+        st = procs[pid][2] if pid in procs else 0
+        items.append({"user": user, "tty": "" if tty == "notty" else tty, "pid": pid,
+                      "client": peer.get(pid, ""), "since": (btime + st // hz) if btime and st else 0,
+                      "shell": shell, "self": pid in mine})
+    items.sort(key=lambda x: (x["since"], x["pid"]))
+    return {"items": items, "err": "" if (which("ss") or peer) else "thiếu lệnh ss (client không xác định)"}
 
 
 def run(args, t=60, hargs=None):
@@ -1258,8 +1354,8 @@ def command(line):
     elif a[0] == "dlogs" and len(a) == 3 and a[1] in RUNTIMES and CONT.match(a[2]):
         r = run([a[1], "logs", "--tail", "150", "--", a[2]], 15)
         emit({"t": "logs", "id": a[2], "text": r.stdout + r.stderr})
-    elif a[0] == "sec" and len(a) == 2 and a[1] in ("ports", "ufw", "f2b", "nginx"):
-        d = {"ports": sec_ports, "ufw": sec_ufw, "f2b": sec_f2b, "nginx": sec_nginx}[a[1]]()
+    elif a[0] == "sec" and len(a) == 2 and a[1] in ("ports", "ufw", "f2b", "nginx", "sessions"):
+        d = {"ports": sec_ports, "ufw": sec_ufw, "f2b": sec_f2b, "nginx": sec_nginx, "sessions": sec_sessions}[a[1]]()
         d.update({"t": "sec", "scope": a[1], "at": time.time()})
         emit(d)
     elif a[0] == "ufw" and len(a) == 5 and a[1] == "rule":

@@ -250,9 +250,10 @@ ShellRoot {
     // ------------------------------------------------------------------ bảo mật / web (ufw, fail2ban, nginx, cổng mở)
     property var sec: ({})              // { ports|ufw|f2b|nginx: payload của collector }
     readonly property var tools: info.tools ?? ({})
-    readonly property bool isSec: page === "ports" || page === "ufw" || page === "f2b" || page === "nginx"
+    readonly property bool isSec: page === "ports" || page === "ufw" || page === "f2b" || page === "nginx" || page === "sessions"
     readonly property bool listPage: page === "services" || page === "docker" || page === "procs"
     readonly property var secPorts: sec.ports ?? null
+    readonly property var secSess: sec.sessions ?? null
     readonly property var secUfw: sec.ufw ?? null
     readonly property var secF2b: sec.f2b ?? null
     readonly property var secNg: sec.nginx ?? null
@@ -982,7 +983,7 @@ ShellRoot {
     readonly property var dockAll: st?.docker ?? []
     readonly property var dockList: {
         const q = query.toLowerCase();
-        const r = dockAll.filter(c => (tab === "all" || c.rt === tab) && (dockState === "all" || (dockState === "running") === (c.state === "running")) && (!q || c.name.toLowerCase().includes(q) || c.image.toLowerCase().includes(q)));
+        const r = dockAll.filter(c => (tab === "all" || c.rt === tab) && (dockState === "all" || (dockState === "running") === (c.state === "running")) && (!q || c.name.toLowerCase().includes(q) || c.image.toLowerCase().includes(q) || (c.networks ?? []).some(n => n.toLowerCase().includes(q))));
         return r.sort((a, b) => (sortKey === "state" ? (a.state === "running" ? 0 : 1) - (b.state === "running" ? 0 : 1) : 0) || a.name.localeCompare(b.name));
     }
     readonly property var procList: {
@@ -1004,7 +1005,7 @@ ShellRoot {
     }
     readonly property int shownCount: page === "services" ? svcList.length : page === "docker" ? dockList.length : procList.length
     readonly property string pageTitle: ({ overview: tr("Tổng quan", "Overview"), fleet: tr("Các máy", "All machines"), services: tr("Service hệ thống", "System services"), docker: tr("Service container", "Container services"), procs: tr("Tiến trình", "Processes"),
-        ports: tr("Cổng đang mở", "Listening ports"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx" })[page]
+        ports: tr("Cổng đang mở", "Listening ports"), sessions: tr("Phiên SSH", "SSH sessions"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx" })[page]
 
     IpcHandler {
         target: "vps"
@@ -1095,6 +1096,7 @@ ShellRoot {
 
                         Item { implicitHeight: 6 }
                         Txt { text: "SECURITY & WEB"; size: 10; bold: true; color: app.muted; Layout.leftMargin: 8; Layout.bottomMargin: 6 }
+                        NavItem { icon: "terminal"; label: app.tr("Phiên SSH", "SSH sessions"); active: app.page === "sessions"; onClicked: app.page = "sessions" }
                         NavItem { icon: "lan"; label: app.tr("Cổng đang mở", "Open ports"); active: app.page === "ports"; onClicked: app.page = "ports" }
                         NavItem { icon: "local_fire_department"; label: "Firewall (ufw)"; visible: !!app.tools.ufw; active: app.page === "ufw"; onClicked: app.page = "ufw" }
                         NavItem { icon: "shield"; label: "Fail2ban"; visible: !!app.tools.fail2ban; active: app.page === "f2b"; onClicked: app.page = "f2b" }
@@ -1543,7 +1545,7 @@ ShellRoot {
                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: app.line }
                             RowLayout {
                                 anchors.fill: parent; anchors.leftMargin: 20; anchors.rightMargin: 20; spacing: 8
-                                FilterBox { id: filterBox; hint: (app.page === "services" ? app.tr("Tìm theo tên, mô tả…", "Search by name, description…") : app.page === "docker" ? app.tr("Tìm container, image…", "Search container, image…") : app.tr("Tên, user hoặc PID…", "Name, user or PID…")) + "  (Ctrl+F)" }
+                                FilterBox { id: filterBox; hint: (app.page === "services" ? app.tr("Tìm theo tên, mô tả…", "Search by name, description…") : app.page === "docker" ? app.tr("Tìm container, image, mạng…", "Search container, image, network…") : app.tr("Tên, user hoặc PID…", "Name, user or PID…")) + "  (Ctrl+F)" }
                                 Btn { icon: "swap_vert"; tip: app.tr("Bấm để đổi tiêu chí sắp xếp", "Click to change sort order"); text: app.tr("Sắp xếp: ", "Sort: ") + app.sortLabel(app.sortKey); onClicked: app.cycleSort() }
                                 Row {
                                     visible: app.page === "docker"; spacing: 4
@@ -1610,6 +1612,7 @@ ShellRoot {
                                 HCell { icon: "terminal"; text: "Runtime"; w: 100 }
                                 HCell { icon: "bolt"; text: app.tr("Trạng thái", "Status"); w: 140 }
                                 HCell { icon: "layers"; text: "Image" }
+                                HCell { icon: "lan"; text: app.tr("Mạng", "Network"); w: 200 }
                                 HCell { icon: "schedule"; text: app.tr("Thời gian", "Uptime"); w: 170 }
                                 HCell { icon: "speed"; text: "CPU · RAM"; w: 170; visible: app.hasDstats }
                                 HCell { icon: "swap_vert"; text: app.tr("Mạng · Đĩa", "Net · Disk"); w: 170; visible: app.hasDstats }
@@ -1631,6 +1634,7 @@ ShellRoot {
                                         Txt { id: rtl; anchors.centerIn: parent; text: modelData.rt; size: 11; color: app.muted } } }
                                     Cell { w: 140; Pill { text: row.pa ? app.pendLabel(row.pa) : app.cap(modelData.state); tone: row.pa ? "busy" : app.dockTone(modelData) } }
                                     Cell { Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.image; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
+                                    Cell { w: 200; Txt { anchors.verticalCenter: parent.verticalCenter; text: (modelData.networks ?? []).length > 0 ? modelData.networks.join(", ") : "—"; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
                                     Cell { w: 170; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.status; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
                                     Cell { w: 170; visible: app.hasDstats; Txt { anchors.verticalCenter: parent.verticalCenter; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16
                                         readonly property var ds: modelData.state === "running" ? app.dstats[modelData.name] : undefined
@@ -1705,6 +1709,43 @@ ShellRoot {
                         ColumnLayout {
                             id: secCol
                             x: 24; y: 20; width: parent.width - 48; spacing: 14
+
+                            // ===== Phiên SSH đang đăng nhập
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 14; visible: app.page === "sessions"
+                                readonly property var items: app.secSess?.items ?? []
+                                SecHeader {
+                                    icon: "terminal"; title: app.tr("Phiên SSH đang đăng nhập", "Active SSH sessions")
+                                    sub: parent.items.length + app.tr(" phiên · PID là tiến trình sshd của phiên · pts = terminal", " sessions · PID is the session's sshd process · pts = terminal")
+                                    stateText: parent.items.length > 0 ? String(parent.items.length) : ""; state: "good"
+                                }
+                                Loading { visible: app.secSess === null }
+                                TableCard {
+                                    visible: app.secSess !== null
+                                    THead {
+                                        HCell { icon: "person"; text: "User"; w: 170 }
+                                        HCell { icon: "terminal"; text: "Terminal"; w: 110 }
+                                        HCell { icon: "tag"; text: app.tr("PID (sshd)", "PID (sshd)"); w: 110 }
+                                        HCell { icon: "dns"; text: "Client"; w: 210 }
+                                        HCell { icon: "memory"; text: app.tr("Shell / lệnh (PID)", "Shell / command (PID)") }
+                                        HCell { icon: "schedule"; text: app.tr("Bắt đầu", "Started"); w: 130; last: true }
+                                    }
+                                    Repeater {
+                                        model: app.secSess?.items ?? []
+                                        delegate: TRow {
+                                            required property var modelData
+                                            Cell { w: 170; RowLayout { anchors.verticalCenter: parent.verticalCenter; spacing: 8; width: parent.width - 16
+                                                Txt { text: modelData.user; size: 13; bold: true; elide: Text.ElideRight; Layout.maximumWidth: 110 }
+                                                Pill { visible: modelData.self; text: app.tr("Dashboard này", "This dashboard"); tone: "good" } } }
+                                            Cell { w: 110; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.tty !== "" ? modelData.tty : "notty"; size: 12; color: app.muted } }
+                                            Cell { w: 110; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.pid; size: 13; bold: true } }
+                                            Cell { w: 210; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.client !== "" ? modelData.client : "—"; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
+                                            Cell { Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.shell ? modelData.shell.cmd + "  (" + modelData.shell.pid + (modelData.shell.tty !== "" ? ", " + modelData.shell.tty : "") + ")" : "—"; size: 12; color: modelData.shell ? app.fg : app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
+                                            Cell { w: 130; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.since > 0 ? Qt.formatDateTime(new Date(modelData.since * 1000), "dd/MM HH:mm:ss") : "—"; size: 12; color: app.muted } }
+                                        }
+                                    }
+                                }
+                            }
 
                             // ===== Cổng đang mở
                             ColumnLayout {

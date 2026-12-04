@@ -235,20 +235,6 @@ try {
           },
         });
       }
-    } else {
-      const answers = await ask(
-        { user_prompt: st.prompt || '(unknown)', tool_name: tool, tool_call: summarize(tool, ti) },
-        {
-          is_destructive: noul('Is this tool call destructive, irreversible, or does it change shared/remote state?'),
-          is_off_task: noul('Is this tool call clearly unrelated to what the user asked for?'),
-        },
-      );
-      const destructive = answers.is_destructive.noul;
-      const off = answers.is_off_task.noul;
-      const escalate = destructive > RISK_ASK || off > RISK_ASK;
-      log({ mode: 'tool', jev: true, ms: Date.now() - t0, tool, destructive, off_task: off, escalate });
-      // Không còn "ask" từ Jev: chỉ git push / rm -rf hỏi xác nhận (xem .claude/hooks/guard.py).
-      // Jev chỉ ghi log (escalate) để theo dõi.
     }
   }
 } catch (err) {
