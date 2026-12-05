@@ -35,7 +35,8 @@ ColumnLayout {
         }
         IconButton {
             icon: "refresh"
-            onClicked: Net.startScan()
+            active: Net.scanning
+            onClicked: Net.refresh()
         }
         IconButton {
             visible: !root.embedded
@@ -360,7 +361,7 @@ ColumnLayout {
 
         IconButton {
             icon: "settings"
-            onClicked: Quickshell.execDetached(["nm-connection-editor"])
+            onClicked: Shell.personalizePage("wifi")
         }
         Txt {
             Layout.fillWidth: true
