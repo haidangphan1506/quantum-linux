@@ -32,24 +32,6 @@ Rectangle {
     color: flat ? "transparent" : active ? Theme.alpha(Theme.fg, 0.12) : area.containsMouse ? Theme.alpha(Theme.fg, 0.07) : "transparent"
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-    // Vidrio líquido: al pasar el mouse aparece una cápsula de cristal detrás del icono (como macOS)
-    Rectangle {
-        z: -1
-        visible: Theme.liquid && Settings.dock.style !== "classic"
-        opacity: Theme.liquid && Settings.dock.style !== "classic" && area.containsMouse && !root.dragging ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-        anchors.fill: parent
-        anchors.margins: 2
-        radius: Math.min(width, height) / 2
-        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(1, 1, 1, 0.3)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.25 : 0.7)
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.12 : 0.4) }
-            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-        }
-    }
-
     Item {
         id: holder
         anchors.fill: parent

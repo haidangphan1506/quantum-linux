@@ -39,7 +39,8 @@ Singleton {
     property var cpuHistory: []     // últimos 30 valores (0..1)
     property var ramHistory: []
     property var tempHistory: []    // °C
-    property var procs: []          // [{ name, cpu, mem }] (solo con `detail`)
+    property var procs: []          // [{ name, cpu, mem }] (solo con `detail`): los 5 que más CPU usan
+    property var apps: []           // [{ name, cpu, mem, count }]: suma de todos los procesos de cada programa (solo con `detail`)
 
     // GPU (AMD, sysfs: gpu_busy_percent); gpuOk = false si no hay datos
     property bool gpuOk: false
@@ -272,15 +273,24 @@ Singleton {
     Process {
         id: ps
         // top con dos muestras: la segunda es el uso actual (ps da el promedio desde que arrancó)
-        command: ["sh", "-c", "top -bn2 -d0.6 -o %CPU -w 300 | awk '/^top -/{f++} f==2 && $1 ~ /^[0-9]+$/ {print $12\"|\"$9\"|\"$10; if(++n==5) exit}'"]
+        command: ["sh", "-c", "top -bn2 -d0.6 -o %CPU -w 300 | awk '/^top -/{f++} f==2 && $1 ~ /^[0-9]+$/ {print $12\"|\"$9\"|\"$10}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 // %CPU de top es por núcleo: se divide para que sume como el total
                 const n = Math.max(1, root.cores);
-                root.procs = text.trim().split("\n").filter(x => x).map(l => {
+                const all = text.trim().split("\n").filter(x => x).map(l => {
                     const p = l.split("|");
                     return { name: p[0], cpu: Number(p[1].replace(",", ".")) / n, mem: Number(p[2].replace(",", ".")) };
                 });
+                root.procs = all.slice(0, 5);
+                // Totales por programa: todos los procesos con el mismo nombre (p. ej. brave) suman juntos
+                const byName = new Map();
+                for (const p of all) {
+                    const a = byName.get(p.name) ?? { name: p.name, cpu: 0, mem: 0, count: 0 };
+                    a.cpu += p.cpu; a.mem += p.mem; a.count++;
+                    byName.set(p.name, a);
+                }
+                root.apps = [...byName.values()].sort((a, b) => b.cpu - a.cpu || b.mem - a.mem).slice(0, 5);
             }
         }
     }
