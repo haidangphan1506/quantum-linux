@@ -32,9 +32,9 @@ ColumnLayout {
             onClicked: Bt.toggle()
         }
         IconButton {
-            icon: Bt.discovering ? "bluetooth_searching" : "refresh"
+            icon: "refresh"
             active: Bt.discovering
-            onClicked: Bt.discovering ? Bt.stopScan() : Bt.startScan()
+            onClicked: Bt.refresh()
         }
     }
 

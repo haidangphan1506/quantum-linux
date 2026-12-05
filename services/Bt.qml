@@ -52,6 +52,15 @@ Singleton {
             adapter.discovering = false;
     }
 
+    // Botón «actualizar»: reinicia la búsqueda para volver a listar dispositivos cercanos.
+    function refresh(): void {
+        if (!adapter || !adapter.enabled)
+            return;
+        adapter.discovering = false;
+        restartScanTimer.restart();
+    }
+    Timer { id: restartScanTimer; interval: 300; onTriggered: root.startScan() }
+
     function setStatus(text: string, error: bool): void {
         status = text;
         statusError = error;
