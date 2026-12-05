@@ -30,7 +30,7 @@ Scope {
     // ------------------------------------------------------------------ estado
     readonly property var tabs: [
         { id: "cpu", title: "CPU" }, { id: "mem", title: "Memory" }, { id: "energy", title: "Energy" },
-        { id: "disk", title: "Disk" }, { id: "net", title: "Network" }
+        { id: "disk", title: "Disk" }, { id: "net", title: "Network" }, { id: "brave", title: "Brave" }
     ]
     property string tab: "cpu"
     property string sortKey: "cpu"
@@ -38,7 +38,15 @@ Scope {
     property string query: ""
     property int crashes: 0          // caídas seguidas del collector (sin datos entre medias)
     property bool recovering: false  // reiniciado tras una caída: el siguiente dato confirma que volvió
-    property int selPid: -1
+    property string selKey: ""   // "p:<pid>" proceso o "g:<app>" grupo
+    property bool grouped: true   // agrupar procesos por aplicación
+    property var expanded: ({})   // grupos desplegados (nombre de grupo -> bool)
+    property var pending: null    // confirmación pendiente: {force, rkey, title, lines, pids}
+    property var menu: null      // menú contextual abierto: {rkey, x, y}
+    property var tabLabels: ({})  // pid -> nombre de pestaña o extensión de Brave
+    property var tabList: []      // pestañas abiertas en Brave: {title, url}
+    property string listStatus: ""
+    property string mapStatus: ""
     property var d: null
     readonly property int histLen: 90
     property var hUser: []
@@ -70,6 +78,7 @@ Scope {
             { k: "wrTotal", t: "Bytes Written", w: 110, f: "bytes" }, { k: "rdTotal", t: "Bytes Read", w: 110, f: "bytes" },
             { k: "wr", t: "Writes/s", w: 90, f: "rate" }, { k: "rd", t: "Reads/s", w: 90, f: "rate" },
             { k: "pid", t: "PID", w: 70, f: "int" }, { k: "user", t: "User", w: 100, f: "str" }],
+        brave: [],
         net: [
             { k: "threads", t: "Threads", w: 80, f: "int" }, { k: "state", t: "State", w: 70, f: "str" },
             { k: "pid", t: "PID", w: 80, f: "int" }, { k: "user", t: "User", w: 110, f: "str" }]
@@ -113,7 +122,7 @@ Scope {
     // el historial de disco y de red es distinto: se reinicia al cambiar de pestaña
     onTabChanged: {
         hA = []; hB = [];
-        const first = columns[tab][0].k;
+        const first = columns[tab].length ? columns[tab][0].k : "name";
         sortKey = first === "wrTotal" ? "wrTotal" : (first === "threads" ? "pid" : first);
         sortDesc = !(sortKey === "pid");
         if (d) { refreshRows(); refreshStats(); }
@@ -121,33 +130,160 @@ Scope {
     onSortKeyChanged: if (d) refreshRows()
     onSortDescChanged: if (d) refreshRows()
     onQueryChanged: if (d) refreshRows()
+    onGroupedChanged: { selKey = ""; if (d) refreshRows(); }
 
     ListModel { id: rows }
+
+    // fila del modelo: procesos y cabeceras de grupo comparten las mismas claves
+    // nombre de la pestaña o extensión que ejecuta un proceso, con su tipo delante
+    function labelOf(p: var): string {
+        if (!p || p.pid === undefined) return "";
+        const t = tabLabels[p.pid];
+        if (t) return (p.kind ? p.kind + " · " : "") + t;
+        return p.kind || "";
+    }
+    function applyTabs(line: string): void {
+        let r = null;
+        try { r = JSON.parse(line); } catch (e) { return; }
+        tabLabels = r && r.ok ? r.labels : {};
+        mapStatus = r && r.ok ? "mapped " + Object.keys(tabLabels).length + " processes" : "map failed: " + (r ? r.error : "");
+        if (d) refreshRows();
+    }
+    function applyList(line: string): void {
+        let r = null;
+        try { r = JSON.parse(line); } catch (e) { return; }
+        tabList = r && r.ok ? r.tabs : [];
+        listStatus = r && r.ok ? tabList.length + " tabs open"
+                               : "Brave debug port unavailable (start Brave with --remote-debugging-port=9222)";
+        if (d) refreshStats();
+    }
+    function mapTabs(): void {
+        if (tabsMapProc.running) return;
+        mapStatus = "mapping…";
+        tabsMapProc.running = true;
+    }
+
+    function rowOf(p: var, indent: int, isGroup: bool, gcount: int, open: bool): var {
+        return {
+            rkey: (isGroup ? "g:" + p.name : "p:" + p.pid),
+            pid: p.pid, name: p.name, user: p.user, app: p.app,
+            cpu: p.cpu, mem: p.mem, threads: p.threads, state: p.state,
+            rd: p.rd, wr: p.wr, rdTotal: p.rdTotal, wrTotal: p.wrTotal,
+            isGroup: isGroup, gcount: gcount, open: open, indent: indent, shell: !!p.shell, ptype: isGroup ? "" : app.labelOf(p)
+        };
+    }
+    // totales de un grupo (pid = la más baja, para ordenar)
+    function aggregate(g: string, ps: var): var {
+        const s = { pid: Infinity, name: g, app: g, user: ps[0].user, state: "", shell: false,
+                    threads: 0, cpu: 0, mem: 0, rd: 0, wr: 0, rdTotal: 0, wrTotal: 0 };
+        for (const p of ps) {
+            s.pid = Math.min(s.pid, p.pid);
+            if (p.shell) s.shell = true;
+            if (p.user !== s.user) s.user = "—";
+            s.threads += p.threads; s.cpu += p.cpu; s.mem += p.mem;
+            s.rd += p.rd; s.wr += p.wr; s.rdTotal += p.rdTotal; s.wrTotal += p.wrTotal;
+        }
+        return s;
+    }
+    function toggleGroup(g: string): void {
+        expanded[g] = !expanded[g];
+        if (d) refreshRows();
+    }
+    // objetivo de una fila: proceso o grupo; protegido si incluye procesos del propio shell
+    function targetOf(rkey: string): var {
+        if (rkey.startsWith("g:")) {
+            const g = rkey.slice(2);
+            const ps = d ? d.procs.filter(p => (p.app || p.name) === g) : [];
+            return { label: g, count: ps.length, protected: ps.some(p => p.shell),
+                     pids: ps.filter(p => !p.shell).map(p => p.pid),
+                     names: ps.map(p => p.name + "  (PID " + p.pid + ")") };
+        }
+        const p = d ? d.procs.find(x => "p:" + x.pid === rkey) : null;
+        if (!p) return { label: "", count: 0, protected: true, pids: [], names: [] };
+        return { label: p.name, count: 1, protected: !!p.shell, pids: [p.pid],
+                 names: [p.name + "  (PID " + p.pid + ")"] };
+    }
+    // pide confirmación antes de enviar la señal (nunca para procesos protegidos)
+    function requestKill(force: bool, rkey: string): void {
+        menu = null;
+        if (rkey === "") return;
+        const t = targetOf(rkey);
+        if (t.protected || t.pids.length === 0) return;
+        const n = t.pids.length, isGroup = rkey.startsWith("g:");
+        const what = isGroup
+            ? n + (n === 1 ? " process" : " processes") + " of “" + t.label + "”"
+            : "“" + t.label + "”";
+        pending = {
+            force: force, rkey: rkey,
+            title: (force ? "Force quit " : "Terminate ") + what + "?",
+            lines: t.names.slice(0, 10).join("\n") + (n > 10 ? "\n… and " + (n - 10) + " more" : ""),
+            pids: t.pids
+        };
+    }
+    function confirmKill(): void {
+        if (!pending) return;
+        send((pending.force ? "kill " : "term ") + pending.pids.join(","));
+        pending = null;
+    }
+    function openMenu(rkey: string, x: real, y: real): void {
+        selKey = rkey;
+        menu = { rkey: rkey, x: x, y: y };
+    }
 
     function refreshRows(): void {
         const q = query.trim().toLowerCase();
         let list = d.procs;
         if (q)
-            list = list.filter(p => p.name.toLowerCase().includes(q) || String(p.pid) === q || p.user.toLowerCase().includes(q));
+            list = list.filter(p => p.name.toLowerCase().includes(q) || String(p.pid) === q
+                                 || p.user.toLowerCase().includes(q) || p.app.toLowerCase().includes(q));
         const k = sortKey, dir = sortDesc ? -1 : 1;
-        list = list.slice().sort((a, b) => {
+        const cmp = (a, b) => {
             const x = a[k], y = b[k];
             const r = typeof x === "string" ? x.localeCompare(y) : x - y;
             return r !== 0 ? dir * r : a.pid - b.pid;
-        });
-        // actualiza en sitio para conservar el scroll
-        for (let i = 0; i < list.length; i++) {
-            if (i < rows.count) rows.set(i, list[i]);
-            else rows.append(list[i]);
+        };
+        const out = [];
+        if (!grouped) {
+            for (const p of list.slice().sort(cmp)) out.push(rowOf(p, 0, false, 0, false));
+        } else {
+            // agrupa por app; sin app solo agrupa los procesos que comparten nombre
+            const map = new Map();
+            for (const p of list) {
+                const g = p.app || p.name;
+                if (!map.has(g)) map.set(g, []);
+                map.get(g).push(p);
+            }
+            const entries = [];
+            for (const [g, ps] of map) {
+                if (ps.length === 1 && !ps[0].app) entries.push({ agg: ps[0], ps: null });
+                else entries.push({ agg: aggregate(g, ps), ps: ps });
+            }
+            entries.sort((a, b) => cmp(a.agg, b.agg));
+            for (const e of entries) {
+                if (!e.ps) { out.push(rowOf(e.agg, 0, false, 0, false)); continue; }
+                const open = q !== "" || !!expanded[e.agg.name];   // al buscar se despliegan todos
+                out.push(rowOf(e.agg, 0, true, e.ps.length, open));
+                if (open)
+                    for (const p of e.ps.slice().sort(cmp)) out.push(rowOf(p, 1, false, 0, false));
+            }
         }
-        if (rows.count > list.length)
-            rows.remove(list.length, rows.count - list.length);
+        // actualiza en sitio para conservar el scroll
+        for (let i = 0; i < out.length; i++) {
+            if (i < rows.count) rows.set(i, out[i]);
+            else rows.append(out[i]);
+        }
+        if (rows.count > out.length)
+            rows.remove(out.length, rows.count - out.length);
     }
 
     function refreshStats(): void {
         const s = d;
         const f1 = v => v.toFixed(2) + "%";
         switch (tab) {
+        case "brave":
+            stats = [["Tabs open:", tabList.length, app.cUser],
+                     ["Brave processes:", d ? d.procs.filter(p => p.app === "Brave").length : 0, ""]];
+            break;
         case "cpu":
             stats = [["System:", f1(s.cpu.system), app.cSys], ["User:", f1(s.cpu.user), app.cUser], ["Idle:", f1(s.cpu.idle), ""],
                      ["Threads:", s.nthreads, ""], ["Processes:", s.nproc, ""]];
@@ -209,6 +345,27 @@ Scope {
             }
         }
     }
+    // pestañas de Brave: lista desde /json/list cada 15 s con la ventana abierta (no abre nada)
+    Process {
+        id: tabsListProc
+        running: false
+        command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/browser_tabs.py", "list"]
+        stdout: SplitParser { onRead: line => app.applyList(line) }
+    }
+    // análisis tab -> proceso: solo al pulsar «Map tabs» (abre una pestaña temporal y la cierra)
+    Process {
+        id: tabsMapProc
+        running: false
+        command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/browser_tabs.py", "map"]
+        stdout: SplitParser { onRead: line => app.applyTabs(line) }
+    }
+    Timer {
+        interval: 15000
+        repeat: true
+        running: Shell.activityOpen
+        triggeredOnStart: true
+        onTriggered: if (!tabsListProc.running) tabsListProc.running = true
+    }
     Timer { id: restart; interval: 1500; onTriggered: collector.running = Shell.activityOpen }
     Connections {
         target: Shell
@@ -255,7 +412,7 @@ Scope {
                     Rectangle {
                         implicitWidth: 34; implicitHeight: 28; radius: 6
                         color: stopArea.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent"
-                        opacity: app.selPid > 0 ? 1 : 0.4
+                        opacity: app.selKey !== "" ? 1 : 0.4
                         Text {
                             anchors.centerIn: parent
                             text: "cancel"
@@ -265,15 +422,15 @@ Scope {
                         MouseArea {
                             id: stopArea
                             anchors.fill: parent; hoverEnabled: true
-                            cursorShape: app.selPid > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: if (app.selPid > 0) app.send((mouse.modifiers & Qt.ShiftModifier ? "kill " : "term ") + app.selPid)
+                            cursorShape: app.selKey !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: app.requestKill(!!(mouse.modifiers & Qt.ShiftModifier), app.selKey)
                         }
                     }
 
                     ColumnLayout {
                         spacing: 0
                         Text { text: "Activity Monitor"; color: app.fg; font.family: app.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Text { text: "All Processes"; color: app.muted; font.family: app.uiFont; font.pixelSize: 11 }
+                        Text { text: app.grouped ? "Grouped by Application" : "All Processes"; color: app.muted; font.family: app.uiFont; font.pixelSize: 11 }
                     }
 
                     Item { Layout.fillWidth: true }
@@ -309,6 +466,25 @@ Scope {
 
                     Item { Layout.fillWidth: true }
 
+                    // agrupar por aplicación
+                    Rectangle {
+                        implicitWidth: 34; implicitHeight: 28; radius: 6
+                        color: app.grouped ? (app.dark ? "#636366" : "#ffffff")
+                                           : (groupArea.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent")
+                        Text {
+                            anchors.centerIn: parent
+                            text: "apps"
+                            font.family: app.iconFont; font.pixelSize: 20
+                            color: app.fg
+                        }
+                        MouseArea {
+                            id: groupArea
+                            anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: app.grouped = !app.grouped
+                        }
+                    }
+
                     // búsqueda
                     Rectangle {
                         implicitWidth: 190; implicitHeight: 26; radius: 7
@@ -341,6 +517,7 @@ Scope {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 24
+                visible: app.tab !== "brave"
                 color: app.content
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: app.line }
                 Row {
@@ -360,9 +537,79 @@ Scope {
                 }
             }
 
+            // ---------------------------------------------------------- pestañas de Brave
+            Rectangle {
+                visible: app.tab === "brave"
+                Layout.fillWidth: true
+                implicitHeight: 40
+                color: app.content
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: app.line }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14; anchors.rightMargin: 14
+                    spacing: 10
+                    Text {
+                        Layout.fillWidth: true
+                        text: app.listStatus + (app.mapStatus !== "" ? "  ·  " + app.mapStatus : "")
+                        elide: Text.ElideRight
+                        color: app.muted; font.family: app.uiFont; font.pixelSize: 11
+                    }
+                    Rectangle {
+                        implicitWidth: 180; implicitHeight: 26; radius: 6
+                        color: mapArea.containsMouse ? app.accent : (app.dark ? "#2c2c2e" : "#e5e5ea")
+                        Text {
+                            anchors.centerIn: parent
+                            text: tabsMapProc.running ? "Mapping…" : "Map tabs to processes"
+                            font.family: app.uiFont; font.pixelSize: 11
+                            color: mapArea.containsMouse ? "white" : app.fg
+                        }
+                        MouseArea {
+                            id: mapArea
+                            anchors.fill: parent; hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: app.mapTabs()
+                        }
+                    }
+                }
+            }
+            ListView {
+                id: tabView
+                visible: app.tab === "brave"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: app.tabList
+                boundsBehavior: Flickable.StopAtBounds
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    width: tabView.width
+                    height: 38
+                    color: index % 2 ? app.altRow : app.content
+                    Column {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 12; anchors.rightMargin: 12
+                        Text {
+                            width: parent.width
+                            text: modelData.title
+                            elide: Text.ElideRight
+                            color: app.fg; font.family: app.uiFont; font.pixelSize: 12
+                        }
+                        Text {
+                            width: parent.width
+                            text: modelData.url
+                            elide: Text.ElideRight
+                            color: app.muted; font.family: app.uiFont; font.pixelSize: 10
+                        }
+                    }
+                }
+            }
+
             // ---------------------------------------------------------- filas
             ListView {
                 id: list
+                visible: app.tab !== "brave"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -376,23 +623,81 @@ Scope {
                     required property int index
                     required property int pid
                     required property string name
+                    required property string rkey
+                    required property bool isGroup
+                    required property int gcount
+                    required property bool open
+                    required property int indent
+                    required property bool shell
+                    required property string ptype
                     required property var model
-                    readonly property bool sel: app.selPid === pid
+                    readonly property bool sel: app.selKey === rkey
                     width: list.width
                     height: 22
-                    color: sel ? app.accent : (index % 2 ? app.altRow : app.content)
+                    color: sel ? app.accent : (isGroup ? (app.dark ? "#2a2a2c" : "#e6e6ea") : (index % 2 ? app.altRow : app.content))
+
+                    // fondo: va primero para que el triángulo de grupo reciba su propio clic
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: mouse => {
+                            app.selKey = row.rkey;
+                            if (mouse.button === Qt.RightButton) {
+                                const p = row.mapToItem(list.parent, mouse.x, mouse.y);
+                                app.openMenu(row.rkey, p.x, p.y);
+                            }
+                        }
+                    }
 
                     Row {
                         anchors.fill: parent
                         Item {
                             width: Math.max(180, row.width - app.fixedW); height: row.height
-                            Text {
-                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 6
-                                verticalAlignment: Text.AlignVCenter
-                                text: row.name
-                                elide: Text.ElideRight
-                                font.family: app.uiFont; font.pixelSize: 12
-                                color: row.sel ? "white" : app.fg
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10 + row.indent * 18
+                                anchors.rightMargin: 6
+                                spacing: 4
+                                Text {
+                                    visible: row.isGroup
+                                    text: row.open ? "expand_more" : "chevron_right"
+                                    font.family: app.iconFont; font.pixelSize: 16
+                                    color: row.sel ? "white" : app.muted
+                                    MouseArea {
+                                        anchors.fill: parent; anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: app.toggleGroup(row.name)
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: row.name
+                                    elide: Text.ElideRight
+                                    font.family: app.uiFont; font.pixelSize: 12
+                                    font.weight: row.isGroup ? Font.DemiBold : Font.Normal
+                                    color: row.sel ? "white" : app.fg
+                                }
+                                Text {
+                                    visible: row.ptype !== ""
+                                    text: row.ptype
+                                    Layout.maximumWidth: 340
+                                    elide: Text.ElideRight
+                                    font.family: app.uiFont; font.pixelSize: 10
+                                    color: row.sel ? "white" : app.muted
+                                }
+                                Text {
+                                    visible: row.shell
+                                    text: "lock"
+                                    font.family: app.iconFont; font.pixelSize: 14
+                                    color: row.sel ? "white" : app.muted
+                                }
+                                Text {
+                                    visible: row.isGroup
+                                    text: row.gcount
+                                    font.family: app.uiFont; font.pixelSize: 11
+                                    color: row.sel ? "white" : app.muted
+                                }
                             }
                         }
                         Repeater {
@@ -404,7 +709,7 @@ Scope {
                                     anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 10
                                     verticalAlignment: Text.AlignVCenter
                                     horizontalAlignment: parent.modelData.f === "str" ? Text.AlignLeft : Text.AlignRight
-                                    text: app.fmt(row.model[parent.modelData.k], parent.modelData.f)
+                                    text: (row.isGroup && parent.modelData.k === "pid") ? "" : app.fmt(row.model[parent.modelData.k], parent.modelData.f)
                                     elide: Text.ElideRight
                                     font.family: app.uiFont; font.pixelSize: 12
                                     font.features: { "tnum": 1 }
@@ -413,7 +718,6 @@ Scope {
                             }
                         }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: app.selPid = row.pid }
                 }
             }
 
@@ -462,10 +766,11 @@ Scope {
                         Layout.fillHeight: true
                         spacing: 4
                         Text {
-                            text: ({ cpu: "CPU LOAD", mem: "MEMORY PRESSURE", energy: "CPU LOAD", disk: "DISK ACTIVITY", net: "NETWORK DATA" })[app.tab]
+                            text: ({ cpu: "CPU LOAD", mem: "MEMORY PRESSURE", energy: "CPU LOAD", disk: "DISK ACTIVITY", net: "NETWORK DATA", brave: "" })[app.tab]
                             color: app.muted; font.family: app.uiFont; font.pixelSize: 10; font.weight: Font.DemiBold
                         }
                         Rectangle {
+                            visible: app.tab !== "brave"
                             Layout.fillWidth: true; Layout.fillHeight: true
                             radius: 6
                             color: app.content
@@ -479,6 +784,166 @@ Scope {
                                 colorA: app.tab === "mem" ? app.cGreen : (app.tab === "cpu" || app.tab === "energy" ? app.cSys : app.cUser)
                                 colorB: app.tab === "cpu" || app.tab === "energy" ? app.cUser : app.cSys
                                 fixedMax: app.tab === "mem" || app.tab === "cpu" || app.tab === "energy" ? 100 : 0
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // capa de menú contextual y diálogo de confirmación (encima de la lista)
+        Item {
+            id: overlay
+            anchors.fill: parent
+            z: 10
+            visible: app.menu !== null || app.pending !== null
+
+            // clic fuera: cierra el menú; con el diálogo abierto no deja pasar nada
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onClicked: if (app.pending === null) app.menu = null
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: app.pending !== null ? Qt.rgba(0, 0, 0, 0.35) : "transparent"
+            }
+
+            // menú contextual
+            Rectangle {
+                id: menuBox
+                readonly property var t: app.menu ? app.targetOf(app.menu.rkey) : null
+                visible: app.menu !== null && app.pending === null
+                x: app.menu ? Math.max(0, Math.min(app.menu.x, overlay.width - width - 6)) : 0
+                y: app.menu ? Math.max(0, Math.min(app.menu.y, overlay.height - height - 6)) : 0
+                width: 240
+                height: menuCol.implicitHeight + 12
+                radius: 8
+                color: app.bar
+                border.width: 1; border.color: app.line
+
+                Column {
+                    id: menuCol
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 6
+                    spacing: 2
+                    Text {
+                        visible: menuBox.t !== null
+                        leftPadding: 10; topPadding: 4; bottomPadding: 4
+                        text: menuBox.t ? menuBox.t.label + (menuBox.t.count > 1 ? "  ·  " + menuBox.t.count + " processes" : "") : ""
+                        width: 228; elide: Text.ElideRight
+                        font.family: app.uiFont; font.pixelSize: 11; font.weight: Font.DemiBold
+                        color: app.muted
+                    }
+                    Repeater {
+                        model: [
+                            { label: "Terminate", force: false, danger: false },
+                            { label: "Force Quit", force: true, danger: true }
+                        ]
+                        Rectangle {
+                            required property var modelData
+                            readonly property bool ok: !!menuBox.t && !menuBox.t.protected
+                            width: 228; height: 26; radius: 5
+                            color: ma.containsMouse && ok ? app.accent : "transparent"
+                            opacity: ok ? 1 : 0.4
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left; anchors.leftMargin: 10
+                                text: parent.modelData.label
+                                font.family: app.uiFont; font.pixelSize: 12
+                                color: ma.containsMouse && parent.ok ? "white" : (parent.modelData.danger ? app.cSys : app.fg)
+                            }
+                            MouseArea {
+                                id: ma
+                                anchors.fill: parent; hoverEnabled: true
+                                cursorShape: parent.ok ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: if (parent.ok) app.requestKill(parent.modelData.force, app.menu.rkey)
+                            }
+                        }
+                    }
+                    Text {
+                        visible: !!menuBox.t && menuBox.t.protected
+                        leftPadding: 10; topPadding: 4
+                        width: 228; wrapMode: Text.Wrap
+                        text: "Protected: part of the running shell"
+                        font.family: app.uiFont; font.pixelSize: 11
+                        color: app.muted
+                    }
+                }
+            }
+
+            // diálogo de confirmación
+            Rectangle {
+                id: dialog
+                visible: app.pending !== null
+                anchors.centerIn: parent
+                width: 440
+                height: dlgCol.implicitHeight + 36
+                radius: 12
+                color: app.bar
+                border.width: 1; border.color: app.line
+
+                ColumnLayout {
+                    id: dlgCol
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 18
+                    spacing: 10
+                    Text {
+                        Layout.fillWidth: true
+                        text: app.pending ? app.pending.title : ""
+                        wrapMode: Text.Wrap
+                        color: app.fg; font.family: app.uiFont; font.pixelSize: 14; font.weight: Font.DemiBold
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: app.pending ? app.pending.lines : ""
+                        wrapMode: Text.WrapAnywhere
+                        color: app.muted; font.family: app.uiFont; font.pixelSize: 11
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: app.pending !== null && app.pending.force
+                        text: "Force quitting can lose unsaved data."
+                        wrapMode: Text.Wrap
+                        color: app.cSys; font.family: app.uiFont; font.pixelSize: 12
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            implicitWidth: Math.max(96, cl.implicitWidth + 28); implicitHeight: 28; radius: 6
+                            color: cma.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent"
+                            border.width: 1; border.color: app.line
+                            Text {
+                                id: cl
+                                anchors.centerIn: parent
+                                text: "Cancel"
+                                font.family: app.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold
+                                color: app.fg
+                            }
+                            MouseArea {
+                                id: cma
+                                anchors.fill: parent; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: app.pending = null
+                            }
+                        }
+                        Rectangle {
+                            readonly property bool force: !!(app.pending && app.pending.force)
+                            implicitWidth: Math.max(96, tl.implicitWidth + 28); implicitHeight: 28; radius: 6
+                            color: force ? app.cSys : app.accent
+                            Text {
+                                id: tl
+                                anchors.centerIn: parent
+                                text: parent.force ? "Force Quit" : "Terminate"
+                                font.family: app.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold
+                                color: "white"
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: app.confirmKill()
                             }
                         }
                     }
