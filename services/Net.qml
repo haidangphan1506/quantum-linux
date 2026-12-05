@@ -137,6 +137,25 @@ Singleton {
     function stopScanLater(): void { stopScanTimer.restart(); }
     Timer { id: stopScanTimer; interval: 4000; onTriggered: root.stopScan() }
 
+    // Botón «actualizar»: pide un escaneo nuevo a NetworkManager y reinicia el escáner
+    // (si ya estaba encendido, startScan() no haría nada).
+    function refresh(): void {
+        if (demo) {
+            demoNetworks = [];
+            demoProc.exec(["cat", demoPath]);
+            return;
+        }
+        const dev = wifiDevice;
+        if (!dev || !wifiEnabled)
+            return;
+        Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"]);
+        stopScanTimer.stop();
+        dev.scannerEnabled = false;
+        scanning = false;
+        restartScanTimer.restart();
+    }
+    Timer { id: restartScanTimer; interval: 300; onTriggered: root.startScan() }
+
     // ------------------------------------------------------------------
     // Conexión
     // ------------------------------------------------------------------
