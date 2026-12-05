@@ -19,6 +19,8 @@ PopupWindow {
 
     visible: false
     anchor.item: target
+    // si el ícono está junto al borde de la pantalla, el popover se desliza hacia dentro
+    anchor.adjustment: PopupAdjustment.SlideX
     anchor.rect.x: (target.width - implicitWidth) / 2
     anchor.rect.y: target.height + 8
     implicitWidth: 240
