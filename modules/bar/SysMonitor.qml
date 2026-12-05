@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.services
 import qs.components
 
@@ -34,6 +35,29 @@ MouseArea {
         text: "CPU " + Math.round(SysInfo.cpu * 100) + "% · RAM " + Math.round(SysInfo.ram * 100) + "%"
             + (SysInfo.temp > 0 ? " · " + I18n.t("Temperatura") + " " + Math.round(SysInfo.temp) + "°C" : "")
             + " · " + I18n.t("Clic: detalle del sistema")
+    }
+
+    function shown(): bool {
+        let i = root;
+        while (i) { if (!i.visible) return false; i = i.parent; }
+        return true;
+    }
+
+    // Pruebas: qs -c caelestia ipc call sysmon open|close|toggle|status (solo en la primera pantalla)
+    IpcHandler {
+        target: "sysmon"
+        // solo la instancia que se ve (la barra flotante o la pegada, no ambas) registra el handler
+        enabled: root.shown() && root.barWindow !== null && root.barWindow.screen === Quickshell.screens[0]
+        function open(): void { panel.pinned = true; panel.visible = true; }
+        function close(): void { panel.pinned = false; panel.close(); }
+        function toggle(): void { if (panel.visible) panel.close(); else panel.open(); }
+        function status(): string {
+            return JSON.stringify({
+                visible: panel.visible,
+                apps: SysInfo.apps.map(a => a.name + " x" + a.count + " cpu=" + a.cpu.toFixed(1) + " mem=" + a.mem.toFixed(1)),
+                procs: SysInfo.procs.map(p => p.name)
+            });
+        }
     }
 
     // %RAM của một app (top) → dung lượng: MB dưới 1 GB, GB từ 1 GB trở lên
@@ -356,6 +380,21 @@ MouseArea {
                         InfoRow { icon: "speed"; label: I18n.t("Carga (1/5/15 min)"); value: SysInfo.load }
                     }
                 }
+
+                // Apps: suma de todos los procesos de cada programa (p. ej. todos los de Brave)
+                Txt { text: I18n.t("Apps que más consumen"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
+                Repeater {
+                    model: SysInfo.apps
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Txt { Layout.fillWidth: true; text: modelData.name + (modelData.count > 1 ? "  ×" + modelData.count : ""); font.pixelSize: 13; elide: Text.ElideRight }
+                        Txt { text: modelData.cpu.toFixed(1) + "%"; font.pixelSize: 12; font.features: { "tnum": 1 }; color: Theme.macBlue; Layout.minimumWidth: 44; horizontalAlignment: Text.AlignRight }
+                        Txt { text: root.fmtProcMem(modelData.mem); font.pixelSize: 12; font.features: { "tnum": 1 }; color: Theme.fgMuted; Layout.minimumWidth: 70; horizontalAlignment: Text.AlignRight }
+                    }
+                }
+                Txt { visible: SysInfo.apps.length === 0; text: I18n.t("Midiendo…"); font.pixelSize: 12; color: Theme.fgMuted }
 
                 // Procesos
                 Txt { text: I18n.t("Procesos que más consumen"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
