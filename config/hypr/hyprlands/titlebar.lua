@@ -124,6 +124,13 @@ hl.window_rule({
     ["hyprbars:no_bar"] = true,
 })
 
+-- DeepSeek Harness (apps/dsh): tự vẽ header có nút đóng -> không thêm thanh hyprbars
+hl.window_rule({
+    name  = "own-header-quantum-dsh",
+    match = { class = "^org\\.quickshell$", title = "^DeepSeek Harness$" },
+    ["hyprbars:no_bar"] = true,
+})
+
 -- Ajustes del Sistema (modules/personalize) ve nut do/vang/xanh trong barra lateral -> sin hyprbars.
 -- Titulo segun idioma (es/en/vi). Sin barra: y sube 15px para seguir centrada (rules.lua: quickshell-3-4).
 hl.window_rule({
