@@ -56,12 +56,25 @@ Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem 
 | `modules/` | từng thành phần giao diện (bar, dock, lock, launcher [clipboard + Spotlight], launchpad, overview, personalize…) |
 | `services/` | singleton: Settings, Theme, Audio, Net, Bt, Wm (cửa sổ), Updates, Weather, I18n… |
 | `components/` | widget dùng chung |
-| `apps/` | app Quickshell độc lập (`agentoffice`, `agentviz`, `agentviz3d`, `agenthq` — văn phòng 3D quản lý agent/task/token, chạy `claude-agenthq`) |
+| `apps/` | app Quickshell độc lập (`agentoffice`, `agentviz`, `agentviz3d`, `agenthq` — văn phòng 3D quản lý agent/task/token, chạy `claude-agenthq`; `dsh` — bảng điều khiển DeepSeek Harness, chạy `quantum-dsh`) |
 | `config/` | cấu hình chép vào `~/.config`: `hypr/` (Lua + hàm `cael_*` trong `hyprlands/minimize.lua`), `fish/`, `Thunar/`, `pavucontrol.ini` |
 | `pam/` | cấu hình PAM cho màn hình khoá |
 | `scripts/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver |
 
 Cấu hình người dùng lưu ở `~/.config/quantum/settings.json`, màu ở `~/.local/state/quantum/colors.json`.
+
+### DeepSeek Harness (`quantum-dsh`)
+
+`apps/dsh` là bảng điều khiển cho **DeepSeek Harness** (`dsh`, cài riêng bằng `npm i -g @deepseek-ai/dsh` —
+`install.sh` không cài hộ): cho biết server `dsh web` đang chạy hay chưa, cổng/PID, nhật ký và thư mục làm việc.
+
+- **Khởi động & mở** chạy `dsh web` ở chế độ nền (`setsid`, `--no-open`) rồi mở đúng URL có launch token
+  (`http://127.0.0.1:3080/?token=…`) in ra trong nhật ký;
+  **Dừng** tắt server (bấm hai lần để xác nhận). Đóng cửa sổ app **không** tắt server.
+- Trạng thái xác định theo cổng nên app nhận ra cả server bạn tự chạy trong terminal; `dshctl.py` lo phần này.
+- Cấu hình: `~/.config/quantum/dsh.json` (`workspace`, `port`, `dsh`, `log`); nhật ký: `~/.local/state/quantum/dsh-web.log`.
+- Mở: icon **DeepSeek Harness** trong Launchpad/Spotlight, hoặc `quantum-dsh` (`quantum-dsh --open` mở thẳng Web UI).
+- IPC: `qs -p apps/dsh/shell.qml ipc call dsh open|start|stop|close|status`.
 
 ## Review source — các điểm cần biết
 

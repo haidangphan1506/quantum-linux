@@ -82,6 +82,14 @@ hl.window_rule({
     move  = "12 42",
 })
 
+-- DeepSeek Harness (apps/dsh): bảng điều khiển nhỏ, kích thước cố định, giữa màn hình
+hl.window_rule({
+    name  = "quantum-dsh-size",
+    match = { class = "^org\\.quickshell$", title = "^DeepSeek Harness$", modal = false },
+    size  = "720 600",
+    move  = "(monitor_w*0.5-360) (monitor_h*0.5-300)",
+})
+
 -- «Acerca de este equipo»: ventana pequeña, 2/5 del ancho de la pantalla
 hl.window_rule({
     name  = "size-about",
