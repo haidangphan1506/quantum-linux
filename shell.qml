@@ -1,7 +1,10 @@
 //@ pragma UseQApplication
 // Íconos: QS_ICON_THEME (quantum-shell-start) si existe; si no, el pragma IconTheme (MacTahoe, igual que GTK).
 //@ pragma IconTheme MacTahoe
-//@ pragma DefaultEnv QSG_RENDER_LOOP=threaded
+// NO forzar QSG_RENDER_LOOP=threaded: con ese loop QtQuick llama a los image providers
+// (QIcon, QSvgHandler, QImageReader/QFactoryLoader) desde el render thread, y esas APIs
+// no son thread-safe. Era la causa de los segfault en libQt6Svg/libQt6Gui
+// (crash reports 2026-12-01, 2026-12-06, 2026-12-07 19:38 y 20:12).
 
 import QtQuick
 import Quickshell
