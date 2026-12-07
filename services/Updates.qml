@@ -130,7 +130,8 @@ Singleton {
                 if (root.count > 0 && root.count !== root.notifiedFor) {
                     root.notifiedFor = root.count;
                     const extra = root.quantumCount > 0 ? I18n.t(", con ") + root.quantumCount + I18n.t(" mejoras de Quantum") : "";
-                    Quickshell.execDetached(["notify-send", "-a", "Quantum Linux", "-i", "system-software-update",
+                    // ícono PNG propio (no uno SVG del tema): evita el crash de QtSvg
+                    Quickshell.execDetached(["notify-send", "-a", "Quantum Linux", "-i", Quickshell.shellDir + "/assets/system-software-update.png",
                                              I18n.t("Hay ") + root.count + I18n.t(" actualizaciones") + extra,
                                              I18n.t("Toca el ícono de actualizaciones en la barra para instalarlas.")]);
                 }
