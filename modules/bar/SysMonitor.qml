@@ -20,10 +20,12 @@ MouseArea {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    // clic: panel de detalle · clic derecho: Monitor de actividad
+    // clic: abre el panel de detalle FIJADO (no se cierra al hacer clic fuera) y, si ya
+    // está abierto, lo cierra · clic derecho: Monitor de actividad
     onClicked: e => {
         if (e.button === Qt.RightButton) { panel.close(); Shell.toggleActivity(); }
-        else panel.visible ? panel.close() : panel.open();
+        else if (panel.visible) panel.close();
+        else panel.pinAndShow();
     }
 
     Component.onCompleted: SysInfo.barUsers++
@@ -34,7 +36,7 @@ MouseArea {
         hovered: root.containsMouse && !panel.visible
         text: "CPU " + Math.round(SysInfo.cpu * 100) + "% · RAM " + Math.round(SysInfo.ram * 100) + "%"
             + (SysInfo.temp > 0 ? " · " + I18n.t("Temperatura") + " " + Math.round(SysInfo.temp) + "°C" : "")
-            + " · " + I18n.t("Clic: detalle del sistema")
+            + " · " + I18n.t("Clic: fijar el detalle del sistema")
     }
 
     function shown(): bool {
@@ -43,17 +45,21 @@ MouseArea {
         return true;
     }
 
-    // Pruebas: qs -c caelestia ipc call sysmon open|close|toggle|status (solo en la primera pantalla)
+    // Pruebas: qs -c caelestia ipc call sysmon open|close|toggle|pin|unpin|status (solo en la primera pantalla)
     IpcHandler {
         target: "sysmon"
         // solo la instancia que se ve (la barra flotante o la pegada, no ambas) registra el handler
         enabled: root.shown() && root.barWindow !== null && root.barWindow.screen === Quickshell.screens[0]
-        function open(): void { panel.pinned = true; panel.visible = true; }
+        function open(): void { panel.pinAndShow(); }
         function close(): void { panel.pinned = false; panel.close(); }
-        function toggle(): void { if (panel.visible) panel.close(); else panel.open(); }
+        function toggle(): void { if (panel.visible) panel.close(); else panel.pinAndShow(); }
+        function pin(): void { panel.pinned = true; panel.visible = true; }
+        function unpin(): void { panel.pinned = false; }
+        function togglePin(): void { panel.pinned = !panel.pinned; if (panel.pinned) panel.visible = true; }
         function status(): string {
             return JSON.stringify({
                 visible: panel.visible,
+                pinned: panel.pinned,
                 apps: SysInfo.apps.map(a => a.name + " x" + a.count + " cpu=" + a.cpu.toFixed(1) + " mem=" + a.mem.toFixed(1)),
                 procs: SysInfo.procs.map(p => p.name)
             });
@@ -74,7 +80,21 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: 5
-        color: panel.visible ? Theme.alpha(Theme.fg, 0.22) : root.containsMouse ? Theme.alpha(Theme.fg, 0.12) : "transparent"
+        // fijado: se marca más fuerte para que se note que el panel no se cerrará solo
+        color: panel.pinned ? Theme.alpha(Theme.fg, 0.30)
+             : panel.visible ? Theme.alpha(Theme.fg, 0.22)
+             : root.containsMouse ? Theme.alpha(Theme.fg, 0.12) : "transparent"
+    }
+
+    // Punto de "fijado" (no altera el ancho de la barra)
+    Rectangle {
+        visible: panel.pinned
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.rightMargin: 2
+        anchors.topMargin: 2
+        width: 5; height: 5; radius: 2.5
+        color: Theme.macBlue
     }
 
     RowLayout {
@@ -211,10 +231,24 @@ MouseArea {
         id: panel
 
         property real closedAt: 0
-        // Fijado: el panel no se cierra al hacer clic fuera (para vigilar el sistema); se cierra con el botón de la barra o desfijando
+        // Fijado: el panel no se cierra al hacer clic fuera (para vigilar el sistema); se cierra con el botón de la barra, con Esc o desfijando
         property bool pinned: false
+        // El grab de foco se pide mientras el panel está visible (así Esc siempre cierra).
+        // Al desfijar se vuelve a pedir para que el clic fuera cierre: estando fijado el grab
+        // pudo haberse soltado sin que el panel se cerrara.
+        property bool grabWanted: false
         function open(): void { if (Date.now() - closedAt > 200) visible = true; }
+        // abrir y fijar de una vez (clic en la zona de temperatura/CPU de la barra)
+        function pinAndShow(): void { pinned = true; visible = true; }
         function close(): void { pinned = false; if (visible) { visible = false; closedAt = Date.now(); } }
+
+        onVisibleChanged: grabWanted = visible
+        onPinnedChanged: {
+            if (!pinned && visible) {
+                grabWanted = false;
+                Qt.callLater(function() { if (panel.visible && !panel.pinned) panel.grabWanted = true; });
+            }
+        }
 
         anchor.item: root
         anchor.rect.x: root.width - implicitWidth
@@ -233,10 +267,12 @@ MouseArea {
 
         HyprlandFocusGrab {
             windows: root.barWindow ? [panel, root.barWindow] : [panel]
-            active: panel.visible && !panel.pinned
+            // se pide el foco también con el panel fijado: así Esc siempre lo cierra;
+            // el clic fuera solo cierra si no está fijado (ver onCleared)
+            active: panel.visible && panel.grabWanted
             // Al pulsar dentro del panel el compositor puede soltar el grab antes de entregar el clic:
             // se espera un instante para que el pin tenga ocasión de fijarlo
-            onCleared: clearTimer.restart()
+            onCleared: if (!panel.pinned) clearTimer.restart()
         }
 
         Rectangle {
@@ -244,7 +280,9 @@ MouseArea {
             radius: 12
             color: Theme.popover   // popover de macOS
             border.width: 1
-            border.color: Theme.popoverBorder
+            border.color: panel.pinned ? Theme.alpha(Theme.macBlue, 0.55) : Theme.popoverBorder
+            focus: true
+            Keys.onEscapePressed: panel.close()
 
             ColumnLayout {
                 id: col
