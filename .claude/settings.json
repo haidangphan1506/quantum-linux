@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "allow": ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch"],
+    "ask": ["Bash(git push:*)", "Bash(rm -rf:*)", "Bash(rm -fr:*)"]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" prompt",
+            "timeout": 12,
+            "statusMessage": "Jev: routing prompt..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"",
+            "timeout": 10,
+            "statusMessage": "Hỏi trước khi git push / xoá..."
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/jev-router/scripts/hook.mjs\" pre",
+            "timeout": 12,
+            "statusMessage": "Jev: routing subagent..."
+          }
+        ]
+      }
+    ]
+  }
+}

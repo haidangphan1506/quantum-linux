@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Chạy lệnh cài đặt (paru, pacman, install.sh...) và đưa tiến trình lên popup của Quantum.
+# Ví dụ:  quantum-install paru -S kitty      quantum-install ./install.sh --yes
+# Terminal vẫn hiện đầy đủ như cũ; popup Quantum hiện ngay khi lệnh bắt đầu.
+set -o pipefail
+[[ $# -gt 0 ]] || { echo "Dùng: quantum-install <lệnh> [tham số...]" >&2; exit 2; }
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CMD="$(printf '%q ' "$@")"
+# script: giả lập TTY để pacman/paru in thanh tải xuống; bộ lọc ghi tiến trình.
+script -qfec "$CMD" /dev/null | python3 -I "$DIR/scripts/install-progress.py"

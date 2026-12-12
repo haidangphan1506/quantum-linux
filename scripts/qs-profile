@@ -1,0 +1,39 @@
+#!/bin/sh
+# qs-profile: chuyen giua cac profile Quickshell.  1 = quantum (caelestia), 2 = MacShell
+#   qs-profile <so|ten>   chuyen profile (tat shell dang chay, bat shell moi)
+#   qs-profile start      bat profile da luu (dung cho autostart)
+#   qs-profile current    in profile hien tai
+PROFILES="caelestia MacShell"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/qs-profile"; mkdir -p "$STATE"
+PATH="$HOME/.local/bin:$PATH"
+cur() { cat "$STATE/current" 2>/dev/null || echo caelestia; }
+pick() { # so hoac ten -> ten config
+    i=1; for p in $PROFILES; do
+        [ "$1" = "$i" ] || [ "$1" = "$p" ] && { echo "$p"; return 0; }; i=$((i+1))
+    done; return 1
+}
+start() {
+    case "$1" in
+        MacShell)
+            if command -v macshell-start >/dev/null 2>&1; then setsid macshell-start MacShell >/dev/null 2>&1 &
+            else setsid qs -c MacShell -d >/dev/null 2>&1 &
+            fi ;;
+        *)        setsid sh -c 'command -v caelestia >/dev/null && caelestia shell -d || qs -c caelestia -d' >/dev/null 2>&1 & ;;
+    esac
+}
+stop_all() {
+    for p in $PROFILES; do
+        pkill -u "$(id -u)" -f "macshell-start $p" 2>/dev/null   # wrapper truoc, de no khong tu khoi dong lai
+        pkill -u "$(id -u)" -f "(^|/)(qs|quickshell)( .*)? (-c|--config) $p( |\$)" 2>/dev/null
+    done
+    n=0; while pgrep -u "$(id -u)" -f "(^|/)(qs|quickshell)( .*)? (-c|--config) ($(echo $PROFILES | tr ' ' '|'))( |\$)" >/dev/null && [ $n -lt 30 ]; do sleep 0.1; n=$((n+1)); done
+}
+case "${1:-current}" in
+    current) cur ;;
+    start)   start "$(cur)" ;;
+    *) t=$(pick "$1") || { echo "profile khong hop le: $1 (1=caelestia 2=MacShell)" >&2; exit 1; }
+       [ "$t" = "$(cur)" ] && pgrep -u "$(id -u)" -f "(-c|--config) $t( |\$)" >/dev/null && exit 0
+       echo "$t" > "$STATE/current"
+       stop_all; start "$t"
+       command -v notify-send >/dev/null && notify-send -t 2000 "Quickshell profile" "$t" ;;
+esac
