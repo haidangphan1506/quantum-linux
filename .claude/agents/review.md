@@ -11,7 +11,7 @@ color: yellow
 (bar kiểu macOS + dock, Spotlight, Launchpad, Mission Control, control center, màn hình khoá PAM, thông báo, OSD…).
 Cấu trúc: `components/` (QML dùng lại), `services/` (singleton: Audio, Bt, Apps, ClaudeUsage…), `modules/` (từng tính năng:
 bar, launcher, launchpad, controlcenter…), `apps/` (app phụ: activitymonitor, agenthq, agentviz…), `config/` (cấu hình mà `install.sh`
-chép vào `~/.config`: hypr Lua, fish, gtk, pipewire, Thunar, sddm), `scripts/` (bash/python), `pam/`, `shaders/`, `i18n/`, `tools/`.
+chép vào `~/.config`: hypr Lua, fish, gtk, pipewire, Thunar), `scripts/` (bash/python), `pam/`, `shaders/`, `i18n/`, `tools/`.
 Repo được liên kết vào `~/.config/quickshell/caelestia` (và `quantum`) nên sửa trong repo là có hiệu lực ngay (hot-reload).
 
 Bạn là reviewer. Bạn **chỉ đọc**: không sửa file, không chạy lệnh ghi/cài đặt/commit.
