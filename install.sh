@@ -9,7 +9,6 @@
 #   ./install.sh --no-hypr    không đụng tới ~/.config/hypr
 #   ./install.sh --no-extras  bỏ qua gói dev (docker, lazygit, bun, opencode...)
 #   ./install.sh --no-dotfiles không chép config fish/Thunar/pavucontrol/kitty
-#   ./install.sh --no-sddm    không cài theme đăng nhập SDDM kiểu macOS
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -19,7 +18,7 @@ BIN="$HOME/.local/bin"
 USER="${USER:-$(id -un)}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
-YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1 SDDM=1
+YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1
 for a in "$@"; do
   case "$a" in
     -y|--yes) YES=1 ;;
@@ -28,8 +27,7 @@ for a in "$@"; do
     --no-hypr) HYPR=0 ;;
     --no-extras) EXTRAS=0 ;;
     --no-dotfiles) DOTS=0 ;;
-    --no-sddm) SDDM=0 ;;
-    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Tuỳ chọn không hợp lệ: $a" >&2; exit 2 ;;
   esac
 done
@@ -266,19 +264,6 @@ if ((DOTS)); then
     c "Đặt fish làm shell mặc định"
     run sudo chsh -s /usr/bin/fish "$USER" || w "chsh thất bại - chạy tay: chsh -s /usr/bin/fish"
   fi
-fi
-
-# ---------- màn hình đăng nhập SDDM kiểu macOS ----------
-# Theme config/sddm/quantum-macos được đặt làm mặc định (/etc/sddm.conf.d/10-quantum.conf).
-if ((SDDM)); then
-  c "Theme đăng nhập SDDM kiểu macOS (quantum-macos)"
-  run "${PAC[@]}" sddm || w "Không cài được sddm"
-  # Ảnh nền lấy từ scripts/gen-macos-wallpaper.py (cần ffmpeg)
-  if [[ ! -f "$HOME/Pictures/Wallpapers/quantum-silk-dark.png" ]]; then
-    run python3 "$REPO/scripts/gen-macos-wallpaper.py" || w "Không tạo được ảnh nền (cần ffmpeg)"
-  fi
-  run sudo bash "$REPO/config/sddm/install-sddm-theme.sh" \
-    || w "Cài theme SDDM thất bại - chạy tay: sudo $REPO/config/sddm/install-sddm-theme.sh"
 fi
 
 # ---------- kiểm tra cuối ----------
