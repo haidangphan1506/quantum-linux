@@ -21,6 +21,13 @@ ColumnLayout {
     property var history: []          // [{ t: segundos, v: 0..100, s: estado }]
     property var sys: ({})            // ciclos, capacidad de diseño y carga limitada (sysfs)
 
+    // sysfs entrega µWh (o µAh): dividir entre 1e6 da Wh (o Ah)
+    function amt(raw: var): real { return Number(raw) / 1e6 || 0; }
+    function fmtAmt(raw: var): string {
+        const v = amt(raw);
+        return v > 0 ? v.toFixed(1) + " " + (page.sys.unit || "Wh") : "—";
+    }
+
     function hm(sec: real): string {
         if (!sec || sec <= 0) return "";
         const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
@@ -49,6 +56,7 @@ ColumnLayout {
 echo "cycles=$(cat $b/cycle_count 2>/dev/null)"
 echo "full=$(cat $b/energy_full 2>/dev/null || cat $b/charge_full 2>/dev/null)"
 echo "design=$(cat $b/energy_full_design 2>/dev/null || cat $b/charge_full_design 2>/dev/null)"
+echo "unit=$([ -e $b/energy_full ] && echo Wh || echo Ah)"
 c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | head -1)
 [ -n "$c" ] && echo "conservation=$(cat $c)" && echo "conservationPath=$c"`]
         stdout: StdioCollector {
@@ -105,6 +113,16 @@ c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | 
             title: I18n.t("Salud de la batería")
             help: health > 0 ? I18n.t("Capacidad máxima") + ": " + Math.round(health) + "%" : ""
             Txt { text: healthRow.health === 0 ? "—" : healthRow.health >= 80 ? I18n.t("Normal") : I18n.t("Servicio recomendado"); color: Theme.fgMuted }
+        }
+        OptionRow {
+            visible: page.amt(page.sys.full) > 0
+            title: I18n.t("Capacidad actual")
+            Txt { text: page.fmtAmt(page.sys.full); color: Theme.fgMuted }
+        }
+        OptionRow {
+            visible: page.amt(page.sys.design) > 0
+            title: I18n.t("Capacidad de diseño")
+            Txt { text: page.fmtAmt(page.sys.design); color: Theme.fgMuted }
         }
     }
 

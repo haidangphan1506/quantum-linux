@@ -45,6 +45,16 @@ kiểm tham số chặt, không qua shell. Cài tại `/usr/local/bin/quantum-vp
 Không có helper thì app quay về `sudo -n <lệnh gốc>`, cần cấu hình NOPASSWD riêng.
 Kiểm tĩnh không cần root: `apps/vpsdash/quantum-vps-helper --dry-run ufw status verbose`.
 
+## Âm thanh và sự kiện đăng nhập
+
+Trang "Âm thanh & sự kiện" (menu bên trái) bật/tắt và chọn âm cho từng sự kiện: vào VPS, đăng nhập SSH thành công,
+đăng nhập từ IP cho phép (ignoreip của fail2ban), đăng nhập thất bại, IP bị ban, gỡ ban. Trang cũng hiện nhật ký sự kiện gần đây.
+
+- Cài đặt lưu tại `~/.config/quantum/vps-alerts.json`. Âm phát bằng `pw-play` từ `assets/sounds` (bộ âm và âm lượng theo cài đặt Quantum).
+- Sự kiện đọc từ `journalctl` (sshd, ssh, fail2ban) và từ file log của fail2ban nếu có. User cần quyền đọc log:
+  thêm vào nhóm `systemd-journal` (hoặc `adm` với file log). Trang sẽ báo nếu nguồn nào không đọc được.
+- Chỉ nghe khi dashboard đang kết nối tới máy đó.
+
 ## Phím tắt
 
 - `Ctrl+B`: ẩn/hiện thanh bên.

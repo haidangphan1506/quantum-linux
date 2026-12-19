@@ -218,12 +218,13 @@ ShellRoot {
     function editing(): bool { const f = pageArea.Window.activeFocusItem; return !!f && f.readOnly === false && typeof f.cursorPosition === "number"; }
     function hotHost(i: int) { if (!editing()) pickHost(i); }
     readonly property string escTarget: confirmReq !== null ? "confirm" : cfgUnit !== "" ? "cfg" : logId !== "" ? "log"
-        : showPermNg && page === "nginx" ? "perm" : addOpen ? "add" : typed !== "" ? "search" : ""
+        : logPickOpen ? "pick" : showPermNg && page === "nginx" ? "perm" : addOpen ? "add" : typed !== "" ? "search" : ""
     function escTop() {
         const t = escTarget;
         if (t === "confirm") confirmReq = null;
         else if (t === "cfg") cfgUnit = "";
         else if (t === "log") logId = "";
+        else if (t === "pick") logPickOpen = false;
         else if (t === "perm") showPermNg = false;
         else if (t === "add") addOpen = false;
         else if (t === "search") { Qt.inputMethod.reset(); typed = ""; }
@@ -266,7 +267,8 @@ ShellRoot {
     function askConfirm(title: string, msg: string, label: string, line: string) { confirmReq = { title: title, msg: msg, label: label, line: line, warn: "" }; }
     // xác nhận xong: act cục bộ (vd xoá máy khỏi vps.json) hoặc gửi line tới collector
     function runConfirm(r) { if (!r) return; if (r.act === "rmhost") removeHost(r.arg); else send(r.line); }
-    function pollSec() { if (isSec && conn === "ok" && proc.running) proc.write("sec " + page + "\n"); }
+    readonly property var secScopes: ["ports", "ufw", "f2b", "nginx", "sessions"]   // phạm vi collector "sec" hỗ trợ (khớp collector.py)
+    function pollSec() { if (isSec && secScopes.indexOf(page) >= 0 && conn === "ok" && proc.running) proc.write("sec " + page + "\n"); }
     Timer { interval: 5000; repeat: true; triggeredOnStart: true; running: app.isSec && app.conn === "ok"; onTriggered: app.pollSec() }
     Timer { id: secSoon; interval: 500; onTriggered: app.pollSec() }
     function fixPage() {
@@ -439,7 +441,8 @@ ShellRoot {
         if (/\bunban\b/.test(s)) return "ok";
         if (s.includes("không đọc được") || s.includes("hết thời gian")) return "err";
         if (/\b(error|err|failed|failure|fatal|critical|crit|emerg|panic|denied|refused|abort(ed)?|segfault|exception|traceback|killed|oom|unable|cannot|can't|could not|no such)\b/.test(s)) return "err";
-        if (/\b(warn|warning|deprecated|retry(ing)?|timeout|timed out|invalid|unauthori[sz]ed|not found|ignored?|disconnect(ed)?|connection closed|too many|ban|found|notice|slow|stopping|stopped|reset)\b/.test(s)) return "warn";
+        if (/\bban(ned)?\b/.test(s)) return "err";     // fail2ban chặn IP: log lỗi
+        if (/\b(warn|warning|deprecated|retry(ing)?|timeout|timed out|invalid|unauthori[sz]ed|not found|ignored?|disconnect(ed)?|connection closed|too many|found|notice|slow|stopping|stopped|reset)\b/.test(s)) return "warn";
         if (hasLevel || /\b(started|success(ful(ly)?)?|accepted|ready|listening|finished|reached|reloaded|loaded|enabled|passed|done|completed?|unban|syntax is ok|ok|running|active)\b/.test(s)) return "ok";
         return "";
     }
@@ -523,6 +526,21 @@ ShellRoot {
     function clearPending(key: string) { const p = Object.assign({}, pending); delete p[key]; pending = p; }
     Timer { id: pendTimer; interval: 65000; onTriggered: app.pending = ({}) }
     Timer { id: logTimer; interval: 20000; onTriggered: if (app.logLoading) { app.logLoading = false; app.logText = app.tr("(hết thời gian chờ log)", "(timed out waiting for logs)"); } }
+    // ---- popup chọn log máy: SSH / fail2ban / nginx (đều đọc từ journalctl, mở bằng popup log bên dưới)
+    property bool logPickOpen: false
+    // cmd: "logs <unit>" (journal, theo dõi realtime) · "flog <nguồn>" (đọc file log, snapshot 200 dòng cuối)
+    readonly property var logSources: [
+        { icon: "vpn_key", title: "SSH", cmd: "logs " + (svcAll.some(s => s.unit === "ssh.service") ? "ssh" : "sshd"), sub: "journalctl --unit=ssh",
+          ok: svcAll.some(s => s.unit === "ssh.service" || s.unit === "sshd.service"), missing: tr("Không tìm thấy service ssh / sshd", "No ssh / sshd service found") },
+        { icon: "shield", title: "Fail2ban", cmd: "flog fail2ban", sub: tr("File log của fail2ban (logtarget)", "fail2ban log file (logtarget)"),
+          ok: !!tools.fail2ban, missing: tr("fail2ban chưa được cài", "fail2ban is not installed") },
+        { icon: "language", title: "Nginx · error", cmd: "flog nginx-error", sub: "/var/log/nginx/error.log",
+          ok: !!tools.nginx, missing: tr("nginx chưa được cài", "nginx is not installed") },
+        { icon: "language", title: "Nginx · access", cmd: "flog nginx-access", sub: "/var/log/nginx/access.log",
+          ok: !!tools.nginx, missing: tr("nginx chưa được cài", "nginx is not installed") }
+    ]
+    function openLog(cmd: string) { logPickOpen = false; send(cmd); }
+
     // ---- log theo dõi (live-follow): logsince (service) / dlogsince (container) định kỳ, nối dòng mới vào cuối buffer
     property string logKind: ""        // "svc" | "ct": nguồn log đang mở ("" = không theo dõi, ví dụ nginx test)
     property string logRt: ""          // runtime của container đang mở (docker | podman…)
@@ -537,7 +555,7 @@ ShellRoot {
         if (logId === "" || logKind === "" || logPaused || !proc.running || conn !== "ok") return;
         if (logWaiting && Date.now() - logReqAt < 25000) return;   // lượt trước chưa xong: không xếp thêm
         logWaiting = true; logReqAt = Date.now(); logReqInit = logCursor === "-";
-        proc.write((logKind === "ct" ? "dlogsince " + logRt + " " + logId : "logsince " + logId) + " " + logCursor + "\n");
+        proc.write((logKind === "ct" ? "dlogsince " + logRt + " " + logId : logKind === "flog" ? "flogsince " + logId : "logsince " + logId) + " " + logCursor + "\n");
     }
     // nối dòng mới vào cuối buffer (init: thay buffer), giữ tối đa logMaxLines dòng cuối
     function appendFollow(ls: var, init: bool): void {
@@ -564,6 +582,11 @@ ShellRoot {
             // mở log: theo dõi từ 200 mục cuối (logsince / dlogsince), các lần sau followTimer đọc tiếp từ cursor
             logId = key; logKind = p[0] === "dlogs" ? "ct" : "svc"; logRt = p[0] === "dlogs" ? p[1] : ""; logCursor = "-"; logPaused = false; logWaiting = false; logErr = "";
             logText = ""; logFilter = "all"; logTab = 0; reqSel = ""; logLoading = true; logTimer.restart();   // mở khung log ngay, hiện loading
+            followReq(); return;
+        } else if (p[0] === "flog") {
+            // log từ file (fail2ban / nginx): theo dõi realtime bằng flogsince, đọc phần mới của file mỗi 3 s
+            logId = key; logKind = "flog"; logRt = ""; logCursor = "-"; logPaused = false; logWaiting = false; logErr = "";
+            logText = ""; logFilter = "all"; logTab = 0; reqSel = ""; logLoading = true; logTimer.restart();
             followReq(); return;
         } else if (p[0] === "nginx" && p[1] === "test") {
             logId = key; logKind = ""; logText = ""; logFilter = "all"; logLoading = true; logTimer.restart();
@@ -699,7 +722,7 @@ ShellRoot {
     // đổi máy / bấm Làm mới: xoá sạch dữ liệu cũ rồi nối lại
     function reconnect() {
         st = null; info = ({}); logId = ""; logLoading = false; cfgUnit = ""; logKind = ""; logWaiting = false; logCursor = "-"; logText = ""; pending = ({}); sec = ({}); confirmReq = null; hideTip(); lastRecv = 0; reqAll = []; reqLoaded = false; reqSel = ""; logTab = 0;
-        histLong = []; timers = null; timersOff = false; timersAt = 0; helperInstall = ""; resetAlerts();
+        histLong = []; timers = null; timersOff = false; timersAt = 0; helperInstall = ""; resetAlerts(); evAnnounce = true; evSrc = ({});
         retryNow();
     }
     Timer { id: giveUp; interval: app.connectTimeout * 1000; onTriggered: if (app.conn !== "ok") app.conn = "error" }
@@ -790,7 +813,7 @@ ShellRoot {
                     // dòng stat có thể thiếu services/docker (chỉ gửi khi đổi): gộp vào st cũ
                     const hl = m.hist_long_add; delete m.hist_long_add;
                     app.st = Object.assign({}, app.st ?? {}, m); app.lastRecv = Date.now(); app.statSeq++;
-                    if (app.conn !== "ok") { app.conn = "ok"; app.attempt = 0; app.retryAt = 0; app.errLines = []; giveUp.stop(); retryTimer.stop(); attemptTimer.stop(); }
+                    if (app.conn !== "ok") { app.conn = "ok"; app.attempt = 0; app.retryAt = 0; app.errLines = []; giveUp.stop(); retryTimer.stop(); attemptTimer.stop(); app.onConnectedNow(); }
                     app.syncInterval();
                     if (hl && typeof hl === "object") app.addHistLong(hl);
                     app.checkAlerts(m);
@@ -801,11 +824,16 @@ ShellRoot {
                 else if (m.t === "logs") { if (m.id === app.logId) { app.logText = m.text || app.tr("(trống)", "(empty)"); app.logLoading = false; } }
                 else if (m.t === "logsince") { if (app.logKind === "svc" && m.unit === app.logId) app.followGot(m.lines ?? [], m.cursor, m.more === true, m.err ?? ""); }
                 else if (m.t === "dlogsince") { if (app.logKind === "ct" && m.id === app.logId) app.followGot(m.lines ?? [], m.since, m.more === true, m.err ?? ""); }
+                else if (m.t === "flogsince") { if (app.logKind === "flog" && m.id === app.logId) app.followGot(m.lines ?? [], m.pos, m.more === true, m.err ?? ""); }
                 else if (m.t === "reqscan") app.reqGot(m);
+                else if (m.t === "ev") app.onSecEvent(m);
+                else if (m.t === "evsrc") app.evSrcGot(m);
                 else if (m.t === "result") {
                     // lệnh timers lỗi: im lặng; collector cũ không có lệnh timers ("lệnh không hợp lệ: timers") thì không hỏi lại
                     if (!m.ok && m.id === "timers") { if (/^(lệnh không hợp lệ|unknown command|invalid command)/i.test(m.msg ?? "")) app.timersOff = true; return; }
-                    if (m.id) app.clearPending(m.id); if (app.isSec) secSoon.restart(); app.toast(m.msg || (m.ok ? "OK" : "Error"), !m.ok); }
+                    // lỗi của chính lệnh poll sec (trang đang mở): không hiện toast, không poll lại ngay (tránh vòng lặp 500 ms báo lỗi liên tục); poll 5 s sau vẫn thử lại
+                    if (!m.ok && /^phạm vi sec không hợp lệ/.test(m.msg ?? "")) return;   // lỗi của lệnh poll sec: không toast (poll 5 s sau thử lại)
+                    if (m.id) app.clearPending(m.id); if (app.isSec && m.ok) secSoon.restart(); app.toast(m.msg || (m.ok ? "OK" : "Error"), !m.ok); }
             }
         }
         stderr: SplitParser {
@@ -958,6 +986,114 @@ ShellRoot {
         }
     }
 
+    // ------------------------------------------------------------------ âm thanh & sự kiện đăng nhập / ban (collector: {"t":"ev"})
+    // Sự kiện đến từ máy đang kết nối (collector đọc journal sshd / fail2ban). Âm thanh phát ở máy này bằng pw-play;
+    // bộ âm và âm lượng lấy từ cài đặt âm thanh của Quantum. Cài đặt lưu ở ~/.config/quantum/vps-alerts.json.
+    readonly property var evDefs: [
+        { id: "connect", on: true, sound: "startup", icon: "cable", title: tr("Vào VPS", "Connected to VPS"),
+          sub: tr("Dashboard vừa kết nối được tới máy (không tính khi tự nối lại)", "The dashboard just connected to the machine (not on automatic reconnects)") },
+        { id: "login_ok", on: true, sound: "alarm", icon: "login", title: tr("Đăng nhập thành công từ IP lạ", "Successful login from an unknown IP"),
+          sub: tr("Phiên SSH mới từ IP không nằm trong ignoreip của fail2ban", "A new SSH session from an IP that is not in fail2ban's ignoreip") },
+        { id: "allowed", on: true, sound: "toggle-on", icon: "verified_user", title: tr("Đăng nhập từ IP cho phép", "Login from an allowed IP"),
+          sub: tr("Đăng nhập thành công từ IP trong ignoreip của fail2ban (thay cho âm trên)", "Successful login from an IP in fail2ban's ignoreip (replaces the sound above)") },
+        { id: "login_fail", on: true, sound: "error", icon: "gpp_bad", title: tr("Đăng nhập thất bại", "Failed login"),
+          sub: tr("Sai mật khẩu / key, hoặc user không tồn tại", "Wrong password or key, or unknown user") },
+        { id: "ban", on: true, sound: "warning", icon: "block", title: tr("IP bị ban", "IP banned"),
+          sub: tr("fail2ban vừa chặn một IP", "fail2ban just banned an IP") },
+        { id: "unban", on: false, sound: "recovered", icon: "lock_open", title: tr("Gỡ ban IP", "IP unbanned"),
+          sub: tr("fail2ban vừa gỡ chặn một IP", "fail2ban just unbanned an IP") }
+    ]
+    readonly property var evSoundNames: ["startup", "unlock", "toggle-on", "toggle-off", "notification", "warning", "error", "error-service", "error-network", "recovered", "click", "lock", "volume", "screenshot", "alarm"]
+    readonly property var evPacks: ["quantum", "cristal", "zen", "espacial", "minimo", "burbujas", "piano", "synthwave"]
+    readonly property string evPack: evPacks.includes(settings.sounds?.pack) ? settings.sounds.pack : "quantum"
+    readonly property string alertsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quantum/vps-alerts.json"
+    function evPrefsDefault(): var {
+        const ev = {};
+        for (const d of evDefs) ev[d.id] = { on: d.on, sound: d.sound };
+        return { enabled: true, notify: true, events: ev };
+    }
+    function evPrefsMerge(p: var): var {
+        const base = evPrefsDefault(), src = p?.events ?? {};
+        for (const k in base.events) {
+            const x = src[k];
+            if (!x || typeof x !== "object") continue;
+            if (typeof x.on === "boolean") base.events[k].on = x.on;
+            if (evSoundNames.includes(x.sound)) base.events[k].sound = x.sound;
+        }
+        if (typeof p?.enabled === "boolean") base.enabled = p.enabled;
+        if (typeof p?.notify === "boolean") base.notify = p.notify;
+        return base;
+    }
+    property var alertPrefs: evPrefsDefault()
+    FileView {
+        id: alertFile
+        path: app.alertsPath
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { app.alertPrefs = app.evPrefsMerge(JSON.parse(text())); } catch (e) { app.alertPrefs = app.evPrefsDefault(); } }
+        onLoadFailed: app.alertPrefs = app.evPrefsDefault()
+    }
+    // k = "" : cài đặt chung (enabled | notify); ngược lại: field (on | sound) của một sự kiện
+    function evPrefSet(k: string, field: string, v): void {
+        const p = JSON.parse(JSON.stringify(alertPrefs));
+        if (k === "") p[field] = v;
+        else if (p.events[k]) p.events[k][field] = v;
+        else return;
+        alertPrefs = p;
+        Quickshell.execDetached(["mkdir", "-p", "--", alertsPath.replace(/\/[^\/]*$/, "")]);
+        alertFile.setText(JSON.stringify(p, null, 2) + "\n");
+    }
+    function evCycle(k: string): void {
+        const i = evSoundNames.indexOf(alertPrefs.events[k]?.sound ?? "");
+        const nx = evSoundNames[(i + 1) % evSoundNames.length];
+        evPrefSet(k, "sound", nx);
+        evPlay(nx);
+    }
+    function evSoundFile(name: string): string { return dir + "/../../assets/sounds/" + (evPack === "quantum" ? "" : evPack + "/") + name + ".oga"; }
+    function evPlay(name: string): void {
+        if (!evSoundNames.includes(name)) return;
+        Quickshell.execDetached(["pw-play", "--volume", String(Math.max(0, Math.min(1, settings.sounds?.volume ?? 0.6))), evSoundFile(name)]);
+    }
+    property var evLast: ({})
+    function evSound(name: string): void {
+        if (!alertPrefs.enabled) return;
+        const now = Date.now();
+        if (now - (evLast[name] ?? 0) < 1500) return;       // sshd đoán mật khẩu liên tục: mỗi âm chỉ kêu tối đa một lần mỗi 1.5 s
+        evLast[name] = now;
+        evPlay(name);
+    }
+    property var evLog: []              // mới nhất trước, tối đa 200: { at (ms), host, k, ip, user, method, jail }
+    property var evSrc: ({})            // nguồn log của kết nối hiện tại: { journal | f2blog: { ok, err } }
+    property bool evAnnounce: true      // kết nối này do người dùng mở (đổi máy, làm mới): báo "Vào VPS" một lần
+    function evTitle(k: string): string { return evDefs.find(d => d.id === k)?.title ?? k; }
+    function evTone(k: string): string { return k === "login_fail" ? "warn" : k === "ban" ? "bad" : k === "allowed" ? "busy" : k === "unban" ? "muted" : "good"; }
+    function evBody(k: string, o: var): string {
+        if (k === "connect") return tr("Đã kết nối tới máy này", "Connected to this machine");
+        if (k === "ban" || k === "unban") return (o.ip ?? "") + " · jail " + (o.jail ?? "");
+        return (o.user ?? "") + " ← " + (o.ip ?? "") + (o.method ? " (" + o.method + ")" : "");
+    }
+    function evFire(k: string, o: var): void {
+        evLog = [Object.assign({ at: Date.now(), host: hostName(curHost), k: k }, o)].concat(evLog).slice(0, 200);
+        const ev = alertPrefs.events[k];
+        if (!ev || !ev.on) return;
+        evSound(ev.sound);
+        if (k !== "connect" && alertPrefs.notify && hasNotify)
+            Quickshell.execDetached(["notify-send", "-a", "Quantum VPS", "-u", k === "login_fail" || k === "ban" || k === "login_ok" ? "critical" : "normal",
+                "-h", "string:x-dunst-stack-tag:quantum-vps-ev|" + k, "--", notifyEsc(hostName(curHost) + ": " + evTitle(k)), notifyEsc(evBody(k, o))]);
+    }
+    // sự kiện từ collector: login_ok từ IP cho phép dùng mục "allowed" (âm riêng), còn lại giữ nguyên tên
+    function onSecEvent(m: var): void {
+        const k = m.k === "login_ok" ? (m.allowed === true ? "allowed" : "login_ok") : String(m.k);
+        if (!["login_ok", "allowed", "login_fail", "ban", "unban"].includes(k)) return;
+        evFire(k, { ip: String(m.ip ?? ""), user: String(m.user ?? ""), method: String(m.method ?? ""), jail: String(m.jail ?? "") });
+    }
+    function evSrcGot(m: var): void { const s = Object.assign({}, evSrc); s[String(m.src)] = { ok: m.ok === true, err: String(m.err ?? "") }; evSrc = s; }
+    function onConnectedNow(): void {
+        if (!evAnnounce) return;
+        evAnnounce = false;
+        if (curHost.host !== "local") evFire("connect", {});
+    }
+
     // ------------------------------------------------------------------ tiện ích
     function bytes(b: real): string {
         const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
@@ -969,6 +1105,8 @@ ShellRoot {
         return (d ? d + "d " : "") + h + "h " + m + "m";
     }
     function level(p: real): color { return p >= 90 ? danger : p >= 70 ? warn : good; }
+    // màu theo ngưỡng riêng (vd nhiệt độ °C: cam từ w, đỏ từ d); dưới w là xanh
+    function levelAt(v: real, w: real, d: real): color { return v >= d ? danger : v >= w ? warn : good; }
     function svcTone(s): string { return s.active === "failed" ? "bad" : s.active === "activating" || s.active === "deactivating" ? "busy" : s.active === "active" ? (s.sub === "running" ? "good" : "muted") : "muted"; }
     function svcLabel(s): string { return s.active === "active" ? cap(s.sub) : cap(s.active); }
     function dockTone(c): string { return c.state === "running" ? "good" : c.state === "restarting" ? "busy" : c.state === "dead" ? "bad" : "muted"; }
@@ -1005,7 +1143,7 @@ ShellRoot {
     }
     readonly property int shownCount: page === "services" ? svcList.length : page === "docker" ? dockList.length : procList.length
     readonly property string pageTitle: ({ overview: tr("Tổng quan", "Overview"), fleet: tr("Các máy", "All machines"), services: tr("Service hệ thống", "System services"), docker: tr("Service container", "Container services"), procs: tr("Tiến trình", "Processes"),
-        ports: tr("Cổng đang mở", "Listening ports"), sessions: tr("Phiên SSH", "SSH sessions"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx" })[page]
+        ports: tr("Cổng đang mở", "Listening ports"), sessions: tr("Phiên SSH", "SSH sessions"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx", alerts: tr("Âm thanh & sự kiện", "Sounds & events") })[page]
 
     IpcHandler {
         target: "vps"
@@ -1101,6 +1239,7 @@ ShellRoot {
                         NavItem { icon: "local_fire_department"; label: "Firewall (ufw)"; visible: !!app.tools.ufw; active: app.page === "ufw"; onClicked: app.page = "ufw" }
                         NavItem { icon: "shield"; label: "Fail2ban"; visible: !!app.tools.fail2ban; active: app.page === "f2b"; onClicked: app.page = "f2b" }
                         NavItem { icon: "language"; label: "Nginx"; visible: !!app.tools.nginx; active: app.page === "nginx"; onClicked: app.page = "nginx" }
+                        NavItem { icon: "notifications_active"; label: app.tr("Âm thanh & sự kiện", "Sounds & events"); active: app.page === "alerts"; onClicked: app.page = "alerts" }
 
                         Item { implicitHeight: 12 }
                         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: app.line }
@@ -1334,54 +1473,89 @@ ShellRoot {
                                         tip: (app.updates?.list ?? []).slice(0, 12).join(", ") + ((app.updates?.count ?? 0) > 12 ? "…" : "") }
                                 }
                                 Item { Layout.fillWidth: true }
-                                IconBtn { Layout.leftMargin: 4; icon: "download"; tip: app.tr("Xuất dữ liệu máy này ra JSON trong Downloads (đã che bí mật)", "Export this machine's data as JSON to Downloads (secrets masked)"); onClicked: app.exportFile() }
+                                IconBtn { Layout.leftMargin: 4; icon: "receipt_long"; tip: app.tr("Xem log SSH, fail2ban, nginx", "View SSH, fail2ban and nginx logs"); onClicked: app.logPickOpen = true }
+                                IconBtn { icon: "download";tip: app.tr("Xuất dữ liệu máy này ra JSON trong Downloads (đã che bí mật)", "Export this machine's data as JSON to Downloads (secrets masked)"); onClicked: app.exportFile() }
                                 IconBtn { icon: "content_copy"; tip: app.tr("Sao chép JSON của máy này (đã che bí mật)", "Copy this machine's JSON (secrets masked)"); onClicked: app.copyText(app.exportSnapshot(), app.tr("Đã sao chép JSON (đã che bí mật)", "Copied JSON (secrets masked)"), true) }
                                 Txt { visible: ov.width > 620; Layout.leftMargin: 8; text: "uptime " + app.dur(app.st?.uptime ?? 0) + "   ·   load " + (app.st?.load ?? []).join("  "); size: 12; color: app.muted }
                             }
-                            GridLayout {
-                                Layout.fillWidth: true; columns: 2; columnSpacing: 12; rowSpacing: 12
-                                ChartCard {
-                                    title: "CPU  ·  " + (app.info.cores ?? 0) + " cores"
-                                    value: (app.st?.cpu ?? 0).toFixed(0) + "%"; valueColor: app.level(app.st?.cpu ?? 0)
-                                    sub: "load " + (app.st?.load ?? []).join("  ")
-                                    ceil: 100; fmt: v => Math.round(v) + "%"
-                                    series: [{ label: "CPU", color: "#2f6bff", data: app.st?.hist.cpu ?? [] }]
+                            // thẻ tóm tắt VPS (kiểu widget): vòng đo CPU/RAM/ổ gốc, tải, mạng, nhãn dịch vụ
+                            Rectangle {
+                                id: sumCard
+                                readonly property var disk: (app.st?.disks ?? []).find(d => d.mp === "/") ?? (app.st?.disks ?? [])[0] ?? null
+                                readonly property real cpuPct: app.st?.cpu ?? 0
+                                readonly property real memPct: 100 * (app.st?.mem.used ?? 0) / Math.max(1, app.st?.mem.total ?? 1)
+                                readonly property real diskPct: disk ? 100 * disk.used / Math.max(1, disk.total) : 0
+                                readonly property int upDays: Math.floor((app.st?.uptime ?? 0) / 86400)
+                                readonly property var tags: [].concat(app.info.runtimes ?? [], Object.keys(app.tools).filter(k => app.tools[k]))
+                                Layout.fillWidth: true; radius: 12; color: app.card; border.width: 1; border.color: app.line
+                                implicitHeight: sumCol.implicitHeight + 32
+                                ColumnLayout {
+                                    id: sumCol
+                                    anchors.fill: parent; anchors.margins: 16; spacing: 16
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Sym { text: "dns"; size: 18; color: app.accent }
+                                        Txt { text: "VPS"; size: 13; bold: true; color: app.muted }
+                                        Txt { text: app.info.os ?? ""; size: 11; color: app.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        Rectangle {
+                                            implicitWidth: upTxt.implicitWidth + 24; implicitHeight: 24; radius: 12
+                                            readonly property color c: app.stale ? app.warn : app.good
+                                            color: Qt.rgba(c.r, c.g, c.b, 0.12)
+                                            Txt { id: upTxt; anchors.centerIn: parent; size: 11; color: parent.c
+                                                text: (app.stale ? app.tr("Dữ liệu cũ", "Stale") : "● " + app.tr("Trực tuyến", "Online")) + "  ·  " + sumCard.upDays + app.tr(" ngày", " days") }
+                                        }
+                                    }
+                                    // ba biểu đồ tròn: CPU, RAM, ổ gốc (kiểu widget như ảnh)
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 12
+                                        Ring { Layout.fillWidth: true; pct: sumCard.cpuPct; label: "CPU"
+                                            sub: app.st?.hw?.mhz ? (app.st.hw.mhz / 1000).toFixed(2) + " GHz" : (app.info.cores ?? 0) + " vCPU" }
+                                        Ring { Layout.fillWidth: true; pct: sumCard.memPct; label: "RAM"; sub: app.bytes(app.st?.mem.used ?? 0) + " / " + app.bytes(app.st?.mem.total ?? 1) }
+                                        Ring { Layout.fillWidth: true; visible: sumCard.disk !== null; pct: sumCard.diskPct; label: app.tr("Ổ gốc", "Root disk")
+                                            sub: sumCard.disk ? app.bytes(sumCard.disk.used) + " / " + app.bytes(sumCard.disk.total) : "" }
+                                    }
+                                    // thông số phần cứng: nhiệt độ, xung nhịp, quạt, GPU (thiếu cảm biến thì hiện «—»)
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 12
+                                        visible: app.st?.hw !== undefined
+                                        HwTile { label: app.tr("Nhiệt độ CPU", "CPU temp")
+                                            value: app.st?.hw?.temp != null ? app.st.hw.temp.toFixed(0) + " °C" : "—"
+                                            tone: app.levelAt(app.st?.hw?.temp ?? 0, 70, 85)
+                                            pct: app.st?.hw?.temp != null ? Math.min(100, app.st.hw.temp) : -1 }
+                                        HwTile { label: app.tr("Xung nhịp", "Clock")
+                                            value: app.st?.hw?.mhz ? (app.st.hw.mhz / 1000).toFixed(2) + " GHz" : "—"
+                                            sub: app.st?.hw?.mhzMax ? "max " + (app.st.hw.mhzMax / 1000).toFixed(2) + " GHz" : ""
+                                            tone: app.levelAt(app.st?.hw?.mhz && app.st?.hw?.mhzMax ? 100 * app.st.hw.mhz / app.st.hw.mhzMax : 0, 90, 98)   // sát xung tối đa = cảnh báo
+                                            pct: app.st?.hw?.mhz && app.st?.hw?.mhzMax ? Math.min(100, 100 * app.st.hw.mhz / app.st.hw.mhzMax) : -1 }
+                                        HwTile { label: app.tr("Quạt", "Fan")
+                                            value: app.st?.hw?.fan ? app.st.hw.fan + " RPM" : "—" }
+                                        HwTile { visible: app.st?.hw?.gpu != null; label: "GPU"
+                                            value: (app.st?.hw?.gpu?.util ?? 0).toFixed(0) + "%"
+                                            tone: app.levelAt(app.st?.hw?.gpu?.util ?? 0, 70, 90)
+                                            pct: app.st?.hw?.gpu?.util ?? -1
+                                            sub: [app.st?.hw?.gpu?.name ?? "", app.st?.hw?.gpu?.temp != null ? app.st.hw.gpu.temp.toFixed(0) + " °C" : "",
+                                                  app.st?.hw?.gpu?.vramTotal ? Math.round(app.st.hw.gpu.vramUsed) + "/" + Math.round(app.st.hw.gpu.vramTotal) + " MiB" : ""].filter(s => s !== "").join(" · ") }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 20
+                                        Txt { text: app.tr("Tải", "Load") + "  " + (app.st?.load ?? ["–"]).join("  "); size: 12; color: app.muted }
+                                        Item { Layout.fillWidth: true }
+                                        Txt { text: "↓ " + app.bytes(app.st?.rx ?? 0) + "/s   ↑ " + app.bytes(app.st?.tx ?? 0) + "/s"; size: 12; color: app.fg }
+                                    }
+                                    Flow {
+                                        Layout.fillWidth: true; spacing: 8
+                                        visible: sumCard.tags.length > 0
+                                        Repeater {
+                                            model: sumCard.tags
+                                            delegate: Rectangle {
+                                                required property string modelData
+                                                implicitWidth: tagTxt.implicitWidth + 20; implicitHeight: 24; radius: 12
+                                                color: app.dark ? "#222225" : "#ececee"
+                                                Txt { id: tagTxt; anchors.centerIn: parent; text: modelData; size: 11; color: app.fg }
+                                            }
+                                        }
+                                    }
                                 }
-                                ChartCard {
-                                    title: "RAM"
-                                    value: (100 * (app.st?.mem.used ?? 0) / (app.st?.mem.total ?? 1)).toFixed(0) + "%"
-                                    valueColor: app.level(100 * (app.st?.mem.used ?? 0) / (app.st?.mem.total ?? 1))
-                                    sub: app.bytes(app.st?.mem.used ?? 0) + " / " + app.bytes(app.st?.mem.total ?? 1) + "  ·  cache " + app.bytes(app.st?.mem.cached ?? 0)
-                                    ceil: 100; fmt: v => Math.round(v) + "%"
-                                    series: [{ label: "RAM", color: "#bf5af2", data: app.st?.hist.mem ?? [] }]
-                                }
-                                ChartCard {
-                                    title: app.tr("Ổ đĩa · đọc/ghi", "Disk I/O")
-                                    value: "↓ " + app.bytes(app.st?.dr ?? 0) + "/s"
-                                    sub: "↑ " + app.bytes(app.st?.dw ?? 0) + "/s " + app.tr("ghi", "write")
-                                    ceil: 0; fmt: v => app.bytes(v) + "/s"
-                                    series: [{ label: app.tr("Đọc", "Read"), color: "#30d158", data: app.st?.hist.dr ?? [] },
-                                             { label: app.tr("Ghi", "Write"), color: "#ff9f0a", data: app.st?.hist.dw ?? [] }]
-                                }
-                                ChartCard {
-                                    title: app.tr("Mạng", "Network")
-                                    value: "↓ " + app.bytes(app.st?.rx ?? 0) + "/s"
-                                    sub: "↑ " + app.bytes(app.st?.tx ?? 0) + "/s"
-                                    ceil: 0; fmt: v => app.bytes(v) + "/s"
-                                    series: [{ label: app.tr("Tải xuống", "Down"), color: "#64d2ff", data: app.st?.hist.rx ?? [] },
-                                             { label: app.tr("Tải lên", "Up"), color: "#ffd60a", data: app.st?.hist.tx ?? [] }]
-                                }
-                            }
-                            // lịch sử dài hạn (24 h, 1 điểm/phút): chỉ khi collector gửi hist_long_add / histlong
-                            ChartCard {
-                                visible: app.histLong.length >= 2
-                                title: app.tr("CPU · RAM theo thời gian (tối đa 24 giờ)", "CPU · RAM over time (up to 24 h)")
-                                value: (app.histLong[app.histLong.length - 1]?.cpu ?? 0).toFixed(0) + "%"; valueColor: app.level(app.histLong[app.histLong.length - 1]?.cpu ?? 0)
-                                sub: "RAM " + (app.histLong[app.histLong.length - 1]?.mem ?? 0).toFixed(0) + "%  ·  " + app.histLong.length + app.tr(" điểm, 1 điểm/phút", " points, 1 per minute")
-                                ceil: 100; fmt: v => Math.round(v) + "%"; span: Math.max(2, app.histLong.length); step: 60
-                                ago: app.agoText((app.histLong[app.histLong.length - 1]?.ts ?? 0) - (app.histLong[0]?.ts ?? 0))
-                                series: [{ label: "CPU", color: "#2f6bff", data: app.histLong.map(p => p.cpu ?? 0) },
-                                         { label: "RAM", color: "#bf5af2", data: app.histLong.map(p => p.mem ?? 0) }]
                             }
                             Rectangle {
                                 Layout.fillWidth: true; radius: 12; color: app.card; border.width: 1; border.color: app.line; implicitHeight: coreCol.implicitHeight + 28
@@ -1702,6 +1876,140 @@ ShellRoot {
                         }
                     }
 
+                    // ---------------- Âm thanh & sự kiện: bật/tắt, chọn âm cho từng sự kiện đăng nhập / ban; nguồn log; nhật ký gần đây
+                    Flickable {
+                        anchors.fill: parent; visible: app.page === "alerts"
+                        contentHeight: alCol.implicitHeight + 56; clip: true; boundsBehavior: Flickable.StopAtBounds
+                        ColumnLayout {
+                            id: alCol
+                            x: 24; y: 20; width: parent.width - 48; spacing: 14
+
+                            SecHeader {
+                                icon: "notifications_active"; title: app.tr("Âm thanh & sự kiện", "Sounds & events")
+                                sub: app.tr("Phát âm khi có đăng nhập, đăng nhập lỗi, IP bị ban… trên máy đang kết nối", "Plays a sound for logins, failed logins, bans… on the connected machine")
+                                stateText: app.alertPrefs.enabled ? app.tr("Đang bật", "On") : app.tr("Đã tắt", "Muted")
+                                state: app.alertPrefs.enabled ? "good" : "muted"
+                                Btn { icon: app.alertPrefs.enabled ? "volume_off" : "volume_up"; text: app.alertPrefs.enabled ? app.tr("Tắt âm", "Mute") : app.tr("Bật âm", "Unmute")
+                                    tip: app.tr("Tắt hoặc bật toàn bộ âm thanh cảnh báo của dashboard", "Mute or unmute all dashboard alert sounds")
+                                    onClicked: app.evPrefSet("", "enabled", !app.alertPrefs.enabled) }
+                                Btn { icon: "play_arrow"; text: app.tr("Thử âm", "Test"); tip: app.tr("Phát thử âm thông báo", "Play a test sound"); onClicked: app.evPlay("notification") }
+                            }
+
+                            TableCard {
+                                THead {
+                                    HCell { icon: "notifications"; text: app.tr("Sự kiện", "Event"); w: 360 }
+                                    HCell { icon: "music_note"; text: app.tr("Âm thanh (bấm để đổi, tự nghe thử)", "Sound (click to change, auto-preview)"); w: 280 }
+                                    HCell { icon: "power_settings_new"; text: app.tr("Bật", "On"); w: 80; last: true }
+                                }
+                                Repeater {
+                                    model: app.evDefs
+                                    delegate: Rectangle {
+                                        id: evRow
+                                        required property var modelData
+                                        readonly property var pref: app.alertPrefs.events[modelData.id] ?? ({ on: false, sound: "" })
+                                        Layout.fillWidth: true; implicitHeight: 60
+                                        color: evHov.hovered ? (app.dark ? "#18181a" : "#f0f0f3") : "transparent"
+                                        HoverHandler { id: evHov }
+                                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: app.line; opacity: 0.6 }
+                                        RowLayout {
+                                            anchors.fill: parent; anchors.leftMargin: 20; spacing: 0
+                                            RowLayout {
+                                                Layout.preferredWidth: 360; Layout.fillHeight: true; spacing: 12
+                                                Sym { text: evRow.modelData.icon; size: 20; color: evRow.pref.on ? app.accent : app.muted }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true; spacing: 2
+                                                    Txt { text: evRow.modelData.title; size: 13; bold: true; color: evRow.pref.on ? app.fg : app.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                                                    Txt { text: evRow.modelData.sub; size: 11; color: app.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+                                                }
+                                            }
+                                            Item {
+                                                Layout.preferredWidth: 280; Layout.fillHeight: true
+                                                Row {
+                                                    anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                                    Btn { text: evRow.pref.sound; icon: "music_note"; tip: app.tr("Bấm để đổi sang âm kế tiếp và nghe thử", "Click for the next sound and preview it"); onClicked: app.evCycle(evRow.modelData.id) }
+                                                    IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: "play_arrow"; tip: app.tr("Nghe thử âm này", "Preview this sound"); onClicked: app.evPlay(evRow.pref.sound) }
+                                                }
+                                            }
+                                            Item {
+                                                Layout.preferredWidth: 80; Layout.fillHeight: true
+                                                OnOff { anchors.verticalCenter: parent.verticalCenter; checked: evRow.pref.on; onToggled: app.evPrefSet(evRow.modelData.id, "on", !evRow.pref.on) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Txt {
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; size: 11; color: app.muted
+                                text: app.tr("Bộ âm: ", "Sound pack: ") + app.evPack + app.tr(" · âm lượng ", " · volume ") + Math.round((app.settings.sounds?.volume ?? 0.6) * 100) + "%"
+                                    + app.tr(" (lấy từ cài đặt âm thanh của Quantum). Âm chỉ phát khi dashboard đang kết nối tới máy; máy cục bộ không báo 'Vào VPS'.",
+                                             " (taken from the Quantum sound settings). Sounds play only while the dashboard is connected; the local machine does not announce 'Connected'.")
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true; implicitHeight: 56; radius: 12; color: app.card; border.width: 1; border.color: app.line
+                                RowLayout {
+                                    anchors.fill: parent; anchors.margins: 16; spacing: 12
+                                    Sym { text: "notifications"; size: 20; color: app.muted }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 2
+                                        Txt { text: app.tr("Hiện thông báo kèm âm thanh", "Show a notification with the sound"); size: 13; bold: true }
+                                        Txt { Layout.fillWidth: true; elide: Text.ElideRight; size: 11; color: app.muted
+                                            text: app.tr("notify-send; mỗi loại sự kiện chỉ giữ một thông báo", "notify-send; one notification per event type") + (app.hasNotify ? "" : app.tr(" · chưa có notify-send", " · notify-send not installed")) }
+                                    }
+                                    OnOff { checked: app.alertPrefs.notify; onToggled: app.evPrefSet("", "notify", !app.alertPrefs.notify) }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true; implicitHeight: srcCol.implicitHeight + 32; radius: 12; color: app.card; border.width: 1; border.color: app.line
+                                ColumnLayout {
+                                    id: srcCol
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16; spacing: 10
+                                    Txt { text: app.tr("Nguồn log của máy đang kết nối", "Log sources of the connected machine"); size: 13; bold: true }
+                                    Repeater {
+                                        model: [{ k: "journal", t: "sshd · fail2ban (journal)" }, { k: "f2blog", t: app.tr("fail2ban (file log)", "fail2ban (file log)") }]
+                                        delegate: RowLayout {
+                                            required property var modelData
+                                            readonly property var s: app.evSrc[modelData.k] ?? null
+                                            Layout.fillWidth: true; spacing: 12
+                                            Txt { text: modelData.t; size: 12; color: app.muted; Layout.preferredWidth: 220 }
+                                            Item { implicitWidth: sp.implicitWidth; implicitHeight: 24
+                                                Pill { id: sp; text: s === null ? app.tr("chưa có", "pending") : s.ok ? app.tr("đang theo dõi", "following") : app.tr("lỗi", "error"); tone: s === null ? "muted" : s.ok ? "good" : "bad" } }
+                                            Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; text: s?.err ?? ""; size: 11; color: app.muted }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Txt { text: app.tr("Nhật ký sự kiện gần đây", "Recent events"); size: 13; bold: true; Layout.topMargin: 6 }
+                            Txt {
+                                visible: app.evLog.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap
+                                text: app.tr("Chưa có sự kiện nào. Dashboard ghi lại sự kiện trong lúc đang kết nối tới máy.", "No events yet. The dashboard records events while it is connected to a machine.")
+                                color: app.muted; size: 12
+                            }
+                            TableCard {
+                                visible: app.evLog.length > 0
+                                THead {
+                                    HCell { icon: "schedule"; text: app.tr("Lúc", "Time"); w: 130 }
+                                    HCell { icon: "label"; text: app.tr("Sự kiện", "Event"); w: 200 }
+                                    HCell { icon: "dns"; text: app.tr("Máy", "Machine"); w: 170 }
+                                    HCell { icon: "info"; text: app.tr("Chi tiết", "Details"); last: true }
+                                }
+                                Repeater {
+                                    model: app.evLog
+                                    delegate: TRow {
+                                        required property var modelData
+                                        Cell { w: 130; Txt { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(new Date(modelData.at), "dd/MM HH:mm:ss"); size: 12; color: app.muted } }
+                                        Cell { w: 200; Item { implicitWidth: lp.implicitWidth; implicitHeight: 24; anchors.verticalCenter: parent.verticalCenter
+                                            Pill { id: lp; text: app.evTitle(modelData.k); tone: app.evTone(modelData.k) } } }
+                                        Cell { w: 170; Txt { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; text: modelData.host; size: 12; elide: Text.ElideRight } }
+                                        Cell { Txt { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; text: app.evBody(modelData.k, modelData); size: 12; color: app.muted; elide: Text.ElideRight } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // ---------------- Bảo mật / web: cổng mở, ufw, fail2ban, nginx
                     Flickable {
                         anchors.fill: parent; visible: app.st !== null && app.isSec; opacity: app.stale ? 0.5 : 1
@@ -1718,30 +2026,34 @@ ShellRoot {
                                     icon: "terminal"; title: app.tr("Phiên SSH đang đăng nhập", "Active SSH sessions")
                                     sub: parent.items.length + app.tr(" phiên · PID là tiến trình sshd của phiên · pts = terminal", " sessions · PID is the session's sshd process · pts = terminal")
                                     stateText: parent.items.length > 0 ? String(parent.items.length) : ""; state: "good"
+                                    Btn { visible: app.logSources[0].ok; icon: "receipt_long"; text: "Log"
+                                        tip: app.tr("Mở log sshd (đăng nhập, ngắt phiên) và theo dõi realtime", "Open sshd log (logins, disconnects) and follow it in real time")
+                                        onClicked: app.send(app.logSources[0].cmd) }
                                 }
                                 Loading { visible: app.secSess === null }
                                 TableCard {
                                     visible: app.secSess !== null
                                     THead {
-                                        HCell { icon: "person"; text: "User"; w: 170 }
-                                        HCell { icon: "terminal"; text: "Terminal"; w: 110 }
-                                        HCell { icon: "tag"; text: app.tr("PID (sshd)", "PID (sshd)"); w: 110 }
-                                        HCell { icon: "dns"; text: "Client"; w: 210 }
+                                        HCell { icon: "person"; text: "User"; w: 190 }
+                                        HCell { icon: "terminal"; text: "Terminal"; w: 100 }
+                                        HCell { icon: "tag"; text: app.tr("PID (sshd)", "PID (sshd)"); w: 100 }
+                                        HCell { icon: "dns"; text: "Client"; w: 190 }
                                         HCell { icon: "memory"; text: app.tr("Shell / lệnh (PID)", "Shell / command (PID)") }
-                                        HCell { icon: "schedule"; text: app.tr("Bắt đầu", "Started"); w: 130; last: true }
+                                        HCell { icon: "schedule"; text: app.tr("Bắt đầu", "Started"); w: 120; last: true }
                                     }
                                     Repeater {
                                         model: app.secSess?.items ?? []
                                         delegate: TRow {
                                             required property var modelData
-                                            Cell { w: 170; RowLayout { anchors.verticalCenter: parent.verticalCenter; spacing: 8; width: parent.width - 16
-                                                Txt { text: modelData.user; size: 13; bold: true; elide: Text.ElideRight; Layout.maximumWidth: 110 }
-                                                Pill { visible: modelData.self; text: app.tr("Dashboard này", "This dashboard"); tone: "good" } } }
-                                            Cell { w: 110; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.tty !== "" ? modelData.tty : "notty"; size: 12; color: app.muted } }
-                                            Cell { w: 110; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.pid; size: 13; bold: true } }
-                                            Cell { w: 210; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.client !== "" ? modelData.client : "—"; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
+                                            implicitHeight: 56
+                                            Cell { w: 190; Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; spacing: 4
+                                                Txt { width: parent.width; text: modelData.user; size: 13; bold: true; elide: Text.ElideRight }
+                                                Pill { visible: modelData.self; text: app.tr("Dashboard này", "This dashboard"); tone: "good"; anchors.verticalCenter: undefined } } }
+                                            Cell { w: 100; Txt { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 16; text: modelData.tty !== "" ? modelData.tty : "notty"; size: 12; color: app.muted; elide: Text.ElideRight } }
+                                            Cell { w: 100; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.pid; size: 13; bold: true } }
+                                            Cell { w: 190; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.client !== "" ? modelData.client : "—"; size: 12; color: app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
                                             Cell { Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.shell ? modelData.shell.cmd + "  (" + modelData.shell.pid + (modelData.shell.tty !== "" ? ", " + modelData.shell.tty : "") + ")" : "—"; size: 12; color: modelData.shell ? app.fg : app.muted; elide: Text.ElideRight; width: parent.width - 16 } }
-                                            Cell { w: 130; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.since > 0 ? Qt.formatDateTime(new Date(modelData.since * 1000), "dd/MM HH:mm:ss") : "—"; size: 12; color: app.muted } }
+                                            Cell { w: 120; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.since > 0 ? Qt.formatDateTime(new Date(modelData.since * 1000), "dd/MM HH:mm:ss") : "—"; size: 12; color: app.muted } }
                                         }
                                     }
                                 }
@@ -1868,11 +2180,29 @@ ShellRoot {
                                 id: f2bPage; Layout.fillWidth: true; spacing: 14; visible: app.page === "f2b"
                                 readonly property var f: app.secF2b ?? ({})
                                 readonly property var jails: f.jails ?? []
-                                readonly property var banned: jails.reduce((a, j) => a.concat(j.ips.map(ip => ({ ip: ip, jail: j.name }))), [])
+                                readonly property var banned: jails.reduce((a, j) => a.concat(j.ips.map(ip => ({ ip: ip, jail: j.name, until: (j.until ?? {})[ip] ?? "", count: (j.counts ?? {})[ip] ?? 0, at: (j.bans ?? {})[ip]?.start ?? "", dur: (j.bans ?? {})[ip]?.dur ?? 0 }))), [])
+                                // "2026-12-19 15:00:00" → "19/12/2026 15:00"; "perm" → vĩnh viễn; không rõ → —
+                                function untilText(v) {
+                                    if (!v) return "—";
+                                    if (v === "perm") return app.tr("Vĩnh viễn", "Permanent");
+                                    return v.slice(8, 10) + "/" + v.slice(5, 7) + "/" + v.slice(0, 4) + " " + v.slice(11, 16);
+                                }
+                                function atText(v) {
+                                    if (!v) return "—";
+                                    return v.slice(8, 10) + "/" + v.slice(5, 7) + "/" + v.slice(0, 4) + " " + v.slice(11, 16);
+                                }
+                                function durText(sec) {
+                                    if (!sec) return "—";
+                                    const units = [[604800, app.tr(" tuần", " wk")], [86400, app.tr(" ngày", " d")], [3600, app.tr(" giờ", " h")], [60, app.tr(" phút", " min")]];
+                                    for (const [u, name] of units)
+                                        if (sec >= u && sec % u === 0) return (sec / u) + name;
+                                    return sec + app.tr(" giây", " s");
+                                }
                                 SecHeader {
                                     icon: "shield"; title: "Fail2ban"
                                     sub: parent.f.perm ? parent.jails.length + " jail  ·  " + parent.banned.length + app.tr(" IP đang bị chặn", " IPs banned") : app.tr("Cần quyền sudo để đọc jail", "sudo needed to read jails")
                                     stateText: !app.secF2b ? "" : parent.f.unit === "active" ? "Active" : (parent.f.unit ?? ""); state: parent.f.unit === "active" ? "good" : "bad"
+                                    Btn { icon: "receipt_long"; text: "Log"; tip: app.tr("Mở log fail2ban và theo dõi realtime", "Open fail2ban log and follow it in real time"); onClicked: app.send("flog fail2ban") }
                                     Btn { visible: !!f2bPage.f.perm; icon: "sync"; busy: app.hasPending; text: "Reload"; tip: app.tr("Nạp lại cấu hình fail2ban", "Reload fail2ban"); onClicked: app.send("f2b reload") }
                                 }
                                 Loading { visible: app.secF2b === null }
@@ -1925,9 +2255,15 @@ ShellRoot {
                                     THead {
                                         HCell { icon: "block"; text: app.tr("IP đang bị chặn", "Banned IP") }
                                         HCell { icon: "shield"; text: "Jail"; w: 220 }
+                                        HCell { icon: "replay"; text: app.tr("Số lần bị ban", "Times banned"); w: 150 }
+                                        HCell { icon: "schedule"; text: app.tr("Bị ban lúc", "Banned at"); w: 150 }
+                                        HCell { text: app.tr("Thời lượng", "Duration"); w: 110 }
+                                        HCell { text: app.tr("Hết hạn", "Expires"); w: 170 }
                                         HCell { w: 110; last: true }
                                     }
                                     Txt { visible: parent.parent.parent.banned.length === 0; text: app.tr("Không có IP nào đang bị chặn.", "No IPs are currently banned."); color: app.muted; size: 13; leftPadding: 20; topPadding: 14; bottomPadding: 14 }
+                                    Txt { visible: !!f2bPage.f.dberr; Layout.fillWidth: true; wrapMode: Text.Wrap; leftPadding: 20; topPadding: 10; bottomPadding: 6; size: 11; color: app.warn
+                                        text: app.tr("Không đọc được số lần bị ban: ", "Could not read ban counts: ") + (f2bPage.f.dberr ?? "") }
                                     Repeater {
                                         model: parent.parent.parent.banned
                                         delegate: TRow {
@@ -1936,6 +2272,10 @@ ShellRoot {
                                             readonly property string pa: app.pending[modelData.ip] ?? ""
                                             Cell { Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.ip; size: 13; bold: true } }
                                             Cell { w: 220; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.jail; size: 12; color: app.muted } }
+                                            Cell { w: 150; Txt { anchors.verticalCenter: parent.verticalCenter; text: f2bPage.f.dberr ? "—" : String(modelData.count); size: 13; bold: modelData.count > 1; color: modelData.count > 1 ? app.danger : app.fg } }
+                                            Cell { w: 150; Txt { anchors.verticalCenter: parent.verticalCenter; text: f2bPage.atText(modelData.at); size: 12; color: app.muted } }
+                                            Cell { w: 110; Txt { anchors.verticalCenter: parent.verticalCenter; text: f2bPage.durText(modelData.dur); size: 12; color: app.muted } }
+                                            Cell { w: 170; Txt { anchors.verticalCenter: parent.verticalCenter; text: f2bPage.untilText(modelData.until); size: 12; color: app.muted } }
                                             Cell { w: 110; Btn { anchors.verticalCenter: parent.verticalCenter; icon: "lock_open"; text: "Unban"; busy: !!brow.pa; tip: app.tr("Gỡ chặn IP này khỏi jail", "Remove this IP from the jail")
                                                 onClicked: app.send("f2b unban " + modelData.jail + " " + modelData.ip) } }
                                         }
@@ -1950,6 +2290,22 @@ ShellRoot {
                                     Txt { text: (f2bPage.f.allowed ?? []).length; size: 12; color: app.muted }
                                     Item { Layout.fillWidth: true }
                                     Txt { text: app.tr("Không bao giờ bị ban · đọc từ ", "Never banned · read from ") + ((f2bPage.f.allowed ?? []).some(e => e.src === "live") ? app.tr("server fail2ban", "fail2ban server") : app.tr("file cấu hình", "config files")); size: 11; color: app.muted }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8; visible: !!f2bPage.f.allowed && !!f2bPage.f.perm
+                                    Field { id: allowIp; Layout.fillWidth: true; hint: app.tr("IP được cho phép (vd 203.0.113.7)", "Allowed IP (e.g. 203.0.113.7)"); onAccepted: allowBtn.go() }
+                                    Btn {
+                                        id: allowBtn
+                                        primary: true; fill: app.good; icon: "verified_user"; busy: app.hasPending; text: app.tr("Thêm IP", "Add IP")
+                                        tip: app.tr("Thêm IP vào ignoreip của mọi jail (tới khi fail2ban khởi động lại)", "Add the IP to ignoreip in every jail (until fail2ban restarts)")
+                                        function go() {
+                                            const ip = allowIp.typed.trim();
+                                            if (!ip || /\s/.test(ip)) { app.toast(app.tr("Nhập một IP hợp lệ", "Enter a valid IP"), true); return; }
+                                            app.askConfirm(app.tr("Thêm IP được phép?", "Allow this IP?"), ip + app.tr("  sẽ không bao giờ bị fail2ban chặn ở mọi jail (tới khi fail2ban khởi động lại)", "  will never be banned by fail2ban in any jail (until fail2ban restarts)"), app.tr("Thêm", "Add"), "f2b allowip " + ip);
+                                            allowIp.text = "";
+                                        }
+                                        onClicked: go()
+                                    }
                                 }
                                 TableCard {
                                     visible: !!f2bPage.f.allowed
@@ -1981,6 +2337,7 @@ ShellRoot {
                                     icon: "language"; title: "Nginx"
                                     sub: (parent.n.version ?? "") + (parent.n.sites ? "  ·  " + parent.n.sites.length + " server block" : "")
                                     stateText: !app.secNg ? "" : parent.n.unit === "active" ? "Active" : (parent.n.unit ?? ""); state: parent.n.unit === "active" ? "good" : "bad"
+                                    Btn { icon: "receipt_long"; text: "Log"; tip: app.tr("Mở error log nginx và theo dõi realtime", "Open the nginx error log and follow it in real time"); onClicked: app.send("flog nginx-error") }
                                     Btn { icon: "fact_check"; text: "Test config"; tip: app.tr("Chạy nginx -t để kiểm tra cấu hình", "Run nginx -t to validate config"); onClicked: app.send("nginx test") }
                                     Btn { icon: "sync"; busy: app.hasPending; text: "Reload"; tip: app.tr("Nạp lại cấu hình, không ngắt kết nối đang chạy", "Reload config without dropping connections"); onClicked: app.send("nginx reload") }
                                     Btn { icon: "key"; tip: app.tr("Lệnh cấp quyền sudo cho Test / Reload", "sudo setup for Test / Reload"); onClicked: app.showPermNg = !app.showPermNg }
@@ -2069,6 +2426,55 @@ ShellRoot {
                                 Item { Layout.fillWidth: true }
                                 Btn { text: app.tr("Hủy", "Cancel"); onClicked: app.addOpen = false }
                                 Btn { primary: true; icon: "add"; text: app.tr("Thêm", "Add"); onClicked: addBox.go() }
+                            }
+                        }
+                    }
+
+                    // ---------------- popup chọn log: SSH / fail2ban / nginx
+                    Rectangle {
+                        anchors.fill: parent; visible: app.logPickOpen; color: Qt.rgba(0, 0, 0, 0.55); z: 29
+                        MouseArea { anchors.fill: parent; onClicked: app.logPickOpen = false }
+                        Rectangle {
+                            anchors.centerIn: parent; width: Math.min(parent.width - 80, 460); implicitHeight: pickCol.implicitHeight + 32
+                            radius: 14; color: app.card; border.width: 1; border.color: app.line
+                            MouseArea { anchors.fill: parent }
+                            ColumnLayout {
+                                id: pickCol
+                                anchors.fill: parent; anchors.margins: 16; spacing: 10
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Txt { text: app.tr("Log máy VPS", "VPS logs"); size: 15; bold: true; Layout.fillWidth: true }
+                                    Btn { text: app.tr("Đóng", "Close"); onClicked: app.logPickOpen = false }
+                                }
+                                Txt { Layout.fillWidth: true; wrapMode: Text.Wrap; size: 12; color: app.muted
+                                    text: app.tr("Đọc từ journalctl, theo dõi realtime như các log khác.", "Read from journalctl, followed in real time like other logs.") }
+                                Repeater {
+                                    model: app.logSources
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        Layout.fillWidth: true; implicitHeight: 58; radius: 10
+                                        color: pk.containsMouse && modelData.ok ? app.cardHover : app.dark ? "#1f1f22" : "#f5f5f7"
+                                        border.width: 1; border.color: app.line
+                                        opacity: modelData.ok ? 1 : 0.5
+                                        RowLayout {
+                                            anchors.fill: parent; anchors.margins: 12; spacing: 12
+                                            Sym { text: modelData.icon; size: 22; color: app.accent }
+                                            ColumnLayout {
+                                                spacing: 1; Layout.fillWidth: true
+                                                Txt { text: modelData.title; size: 14; bold: true }
+                                                Txt { Layout.fillWidth: true; elide: Text.ElideRight; size: 11; color: app.muted
+                                                    text: modelData.ok ? modelData.sub : modelData.missing }
+                                            }
+                                            Sym { visible: modelData.ok; text: "chevron_right"; size: 18; color: app.muted }
+                                        }
+                                        MouseArea {
+                                            id: pk
+                                            anchors.fill: parent; hoverEnabled: true; enabled: modelData.ok
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: app.openLog(modelData.cmd)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -2851,10 +3257,72 @@ ShellRoot {
             Txt { text: pl.text; size: 12; color: pl.c; anchors.verticalCenter: parent.verticalCenter }
         }
     }
+    // vòng đo tròn (kiểu widget): % ở giữa, nhãn và dòng phụ bên dưới
+    component OnOff: Rectangle {
+        id: oo
+        property bool checked: false
+        signal toggled
+        implicitWidth: 38; implicitHeight: 22; radius: 11
+        color: checked ? app.accent : (app.dark ? "#3a3a3d" : "#c9c9ce")
+        Rectangle {
+            width: 18; height: 18; radius: 9; color: "#ffffff"; y: 2
+            x: oo.checked ? oo.width - width - 2 : 2
+            Behavior on x { NumberAnimation { duration: 120 } }
+        }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: oo.toggled() }
+    }
+    component Ring: ColumnLayout {
+        id: rg
+        property real pct: 0
+        property string label: ""
+        property string sub: ""
+        readonly property color tone: app.level(pct)
+        spacing: 4
+        onPctChanged: ringCv.requestPaint()
+        onToneChanged: ringCv.requestPaint()
+        Item {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 88; implicitHeight: 88
+            Canvas {
+                id: ringCv
+                anchors.fill: parent
+                onWidthChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    // vòng tròn kiểu ảnh: nền xám + cung tô màu theo phần trăm, % ở giữa
+                    const cx = width / 2, cy = height / 2, r = Math.min(width, height) / 2 - 5;
+                    ctx.lineWidth = 6; ctx.lineCap = "round";
+                    ctx.strokeStyle = app.dark ? "#2a2a2e" : "#e3e3e8";
+                    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke();
+                    ctx.strokeStyle = rg.tone;
+                    ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(100, Math.max(0, rg.pct)) / 100); ctx.stroke();
+                }
+            }
+            Txt { anchors.centerIn: parent; text: Math.round(rg.pct) + "%"; size: 18; bold: true; color: rg.tone }
+        }
+        Txt { Layout.alignment: Qt.AlignHCenter; text: rg.label; size: 12; bold: true; color: app.muted }
+        Txt { Layout.alignment: Qt.AlignHCenter; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: rg.sub; size: 11; color: app.muted; elide: Text.ElideRight }
+    }
+    // ô thông số nhỏ: nhãn mờ phía trên, giá trị đậm, dòng phụ tuỳ chọn
+    component HwTile: ColumnLayout {
+        id: ht
+        property string label: ""
+        property string value: ""
+        property string sub: ""
+        property color tone: app.fg
+        property real pct: -1                 // 0–100: vẽ thanh bar bên dưới; -1 = không có số để vẽ
+        Layout.fillWidth: true; spacing: 2
+        Txt { text: ht.label; size: 11; color: app.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+        Txt { text: ht.value; size: 15; bold: true; color: ht.tone; Layout.fillWidth: true; elide: Text.ElideRight }
+        Bar { visible: ht.pct >= 0; Layout.fillWidth: true; Layout.topMargin: 3; Layout.bottomMargin: 2; pct: Math.max(0, ht.pct); fillColor: ht.tone }
+        Txt { visible: ht.sub !== ""; text: ht.sub; size: 10; color: app.muted; Layout.fillWidth: true; elide: Text.ElideRight }
+    }
     component Bar: Rectangle {
         property real pct: 0
         implicitHeight: 6; radius: 3; color: app.dark ? "#101011" : "#e8e8ed"
-        Rectangle { width: parent.width * Math.min(100, parent.pct) / 100; height: parent.height; radius: 3; color: app.level(parent.pct)
+        property color fillColor: app.level(pct)
+        Rectangle { width: parent.width * Math.min(100, parent.pct) / 100; height: parent.height; radius: 3; color: parent.fillColor
             Behavior on width { NumberAnimation { duration: 400 } } }
     }
     // biểu đồ vùng realtime: lưới, nhãn trục, nhiều đường, rê chuột để xem giá trị

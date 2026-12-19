@@ -78,6 +78,16 @@ Singleton {
         onTriggered: root.refresh()
     }
 
+    // Si `netprio` no existe, el proceso puede no llegar a responder nunca: sin esto la
+    // página de Ancho de banda se quedaba en blanco (no hay «loaded», así que no sale el aviso).
+    Timer {
+        interval: 3000
+        running: root.users > 0 && !root.loaded
+        onTriggered: {
+            if (!root.loaded) { root.data = { installed: false }; root.loaded = true; }
+        }
+    }
+
     Process {
         id: poll
         command: ["/usr/local/bin/netprio", "json"]

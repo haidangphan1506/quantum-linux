@@ -33,7 +33,7 @@ Singleton {
     readonly property var defaults: ({
         appearance: { mode: "light", dynamicColors: false, accent: "#6A5CFF", panelOpacity: 0.86, blur: true, textScale: 1.0,
                       glass: { bar: true, dock: true, panels: true, windows: false }, windowOpacity: 0.9 },
-        layout: { topBar: { floating: true, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
+        layout: { topBar: { floating: false, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
         dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: true, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
         clock: { format24h: true, showDate: true, showSeconds: false },
         lock: { left: ["weather", "fetch", "media"], right: ["stats", "notifs"], showNotifContent: false, city: "" },
@@ -351,7 +351,7 @@ Singleton {
             }
             property JsonObject layout: JsonObject {
                 property JsonObject topBar: JsonObject {
-                    property bool floating: true
+                    property bool floating: false    // false = barra de menús de macOS (franja completa)
                     property bool showApp: true
                     property bool showSysMon: true   // temperatura, CPU y RAM en la barra
                     property bool showNetSpeed: true // velocidad de subida/bajada de la red
