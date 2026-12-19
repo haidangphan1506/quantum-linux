@@ -17,6 +17,9 @@ Chạy local: hello có helper_target = "local", sudo_snippet* sinh từ user ti
 sudo_snippet: xem sudo_snippet_info (lệnh 'sh -c …' cài /etc/sudoers.d/quantum-vps, dự phòng khi không cài được helper).
 
 Stdout: mỗi chu kỳ (mặc định 2 s, chỉnh 1..30 s bằng interval) một dòng {"t":"stat",…}; ngoài ra {"t":"hello"|"info"|"result"|"logs"|"sec"|…}.
+  ev      {"t":"ev","k":login_ok|login_fail|ban|unban,"ts","ip","user"|"jail","method","allowed"(login_ok: IP thuộc ignoreip)}
+          sự kiện theo dõi nền (journal sshd/fail2ban, hoặc file logtarget của fail2ban), gửi ngay khi có; không cần lệnh
+  evsrc   {"t":"evsrc","src":"journal"|"f2blog","ok":bool,"err":…}: trạng thái nguồn log (lỗi quyền, thiếu journalctl…)
 Stdin: mỗi lệnh một dòng; dòng > 4096 ký tự → result ok=false "lệnh quá dài"; dòng > 1 MiB bị bỏ tới '\\n' kế tiếp:
   interval <s>                  → chu kỳ stat 1..30 s (xử lý ngay)
   histlong                      → {"t":"histlong","points":[…]} (xử lý ngay)
@@ -65,7 +68,7 @@ Stat gồm: t, ts (epoch giây), cpu, cores, mem, disks, rx, tx (byte/s), dr, dw
   certs             [{path,not_after(epoch),days_left}] hoặc {path,err:"perm"|"parse"}; tối đa 50, mỗi giờ
   hist_long_add    {ts (đầu phút),cpu(% TB),mem(% TB),rx,tx (byte/s TB),load (TB load 1 phút)}: 1 điểm/phút, bỏ mẫu đầu
 """
-import base64, datetime, glob, hashlib, ipaddress, json, os, pwd, re, select, shlex, shutil, signal, stat, subprocess, sys, threading, time, zlib
+import atexit, base64, datetime, glob, hashlib, ipaddress, json, os, pwd, re, select, shlex, shutil, signal, stat, subprocess, sys, threading, time, zlib
 from collections import deque
 
 UNIT = re.compile(r"^[A-Za-z0-9@][A-Za-z0-9@:._\-]{0,119}\Z")
@@ -251,7 +254,7 @@ def sudo_snippet_info(user, root, tools, write=True):
             c += [u + " reload"]  # KHÔNG cấp allow/deny/delete/enable/disable với '*' (khớp cả dấu cách → mở/khoá tường lửa tuỳ ý); chỉ qua helper
     if t["fail2ban"]:
         f = t["fail2ban"]
-        c += [f + " status", f + " status *", f + " get * ignoreip"]
+        c += [f + " status", f + " status *", f + " get * ignoreip", f + " get * banip --with-time"]
         if write:
             c += [f + " reload"]  # KHÔNG cấp "set * banip *": '*' khớp cả dấu cách → "set <jail> addaction/action … " chạy lệnh root; ban/unban chỉ qua helper
     if t["nginx"]:
@@ -743,6 +746,104 @@ def f2b_allowed(cl, jail_names):
     return sorted(out, key=lambda x: x["ip"])
 
 
+F2B_START = re.compile(r"^(\S+)\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*\+\s*(-?\d+)\s*=")
+F2B_LINE = re.compile(r"^(\S+)\s.*?\+\s*(-?\d+)\s*=\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
+
+
+def f2b_banlines(cl, jail):
+    """({ip: {"start": "YYYY-MM-DD HH:MM:SS", "dur": giây}}) — lúc bắt đầu và thời lượng chặn hiện tại (từ cùng lệnh get banip --with-time).
+    Lỗi / không hỗ trợ → {}."""
+    r = run([cl, "get", jail, "banip", "--with-time"], 10, hargs=["fail2ban-client", "get", jail, "banip", "--with-time"])
+    out = {}
+    if r.returncode != 0:
+        return out
+    for line in r.stdout.splitlines():
+        m = F2B_START.match(line.strip())
+        if m:
+            out[m.group(1)] = {"start": m.group(2), "dur": max(0, int(m.group(3)))}
+    return out
+
+
+def f2b_until(cl, jail):
+    """{ip: "YYYY-MM-DD HH:MM:SS" | "perm"} — lúc hết hạn chặn của từng IP (giờ của máy VPS).
+    fail2ban-client get <jail> banip --with-time: mỗi dòng «ip  bắt đầu + thời_gian_chặn = hết_hạn».
+    Lỗi / bản fail2ban cũ không hỗ trợ → {} (giao diện hiện «—»)."""
+    r = run([cl, "get", jail, "banip", "--with-time"], 10, hargs=["fail2ban-client", "get", jail, "banip", "--with-time"])
+    out = {}
+    if r.returncode != 0:
+        return out
+    for line in r.stdout.splitlines():
+        m = F2B_LINE.match(line.strip())
+        if not m:
+            continue
+        ip, bantime, until = m.group(1), int(m.group(2)), m.group(3)
+        out[ip] = "perm" if bantime < 0 else until
+    return out
+
+
+def f2b_dbfile(base="/etc/fail2ban"):
+    """dbfile của fail2ban (CSDL lưu lịch sử ban). File sau ghi đè file trước; mặc định /var/lib/fail2ban/fail2ban.sqlite3."""
+    files = [base + "/fail2ban.conf", base + "/fail2ban.local"] + sorted(glob.glob(base + "/fail2ban.d/*.local"))
+    val = ""
+    for f in files:
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = re.match(r"\s*dbfile\s*=\s*(.+?)\s*$", line)
+                    if m:
+                        val = m.group(1)
+        except OSError:
+            continue
+    return val or "/var/lib/fail2ban/fail2ban.sqlite3"
+
+
+def f2b_bans_sql():
+    """Mỗi (jail, ip): số lần bị ban (MAX bancount), lúc ban gần nhất (timeofban) và thời lượng của lần đó (bantime, giây).
+    Cột bantime không gom nhóm nhưng SQLite lấy đúng dòng có MAX(timeofban) khi dùng chung với MAX()."""
+    return ("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bans GROUP BY jail, ip")
+
+
+def f2b_ban_norm(v):
+    """Chuẩn hoá một mục từ CSDL/helper; chấp nhận cả dạng cũ chỉ có số lần (int)."""
+    if isinstance(v, dict):
+        return {"n": int(v.get("n") or 0), "at": int(v.get("at") or 0), "dur": int(v.get("dur") or 0)}
+    return {"n": int(v or 0), "at": 0, "dur": 0}
+
+
+def f2b_bancounts():
+    """({jail: {ip: {n, at, dur}}}, lỗi). Lấy bancount lớn nhất của mỗi (jail, ip) trong bảng bans của CSDL fail2ban.
+    Đọc trực tiếp (sqlite mode=ro); lỗi quyền (CSDL thường root 0600) thì nhờ helper: fail2ban-db bancounts qua sudo -n.
+    Không lấy được → {} kèm lỗi ngắn."""
+    import sqlite3
+    path = f2b_dbfile()
+    if not os.path.isfile(path):
+        return {}, "không tìm thấy CSDL fail2ban: " + path
+    out = {}
+    con = None
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=2)
+        for jail, ip, n, at, dur in con.execute(f2b_bans_sql()):
+            out.setdefault(jail, {})[ip] = {"n": int(n or 0), "at": int(at or 0), "dur": int(dur or 0)}
+        return out, ""
+    except sqlite3.Error as e:
+        err = str(e)[:120]
+    finally:
+        if con is not None:
+            con.close()
+    if not ROOT and helper_ok():
+        r = sp(["sudo", "-n", HELPER, "fail2ban-db", "bancounts"], 20)
+        if r.returncode == 0:
+            try:
+                data = json.loads(r.stdout or "{}")
+                if isinstance(data, dict):
+                    return {str(j): {str(ip): f2b_ban_norm(v) for ip, v in d.items()} for j, d in data.items() if isinstance(d, dict)}, ""
+            except (ValueError, TypeError, AttributeError):
+                pass
+            return {}, "helper trả dữ liệu không hợp lệ"
+        return {}, "không đọc được CSDL fail2ban (%s); helper: %s" % (err, (r.stderr or "").strip()[:120] or "lỗi")
+    return {}, "không đọc được CSDL fail2ban (%s): thiếu quyền, cần helper quantum-vps-helper mới (cài lại trong dashboard)" % err
+
+
 def sec_f2b():
     cl = which("fail2ban-client")
     d = {"installed": bool(cl)}
@@ -765,10 +866,23 @@ def sec_f2b():
             return int(mm.group(1)) if mm else 0
         ips = re.search(r"Banned IP list:\s*(.*)", s)
         files = re.search(r"File list:\s*(.*)", s)
+        ip_list = ips.group(1).split() if ips else []
         jails.append({"name": name, "curFailed": num("Currently failed"), "totFailed": num("Total failed"),
                       "curBanned": num("Currently banned"), "totBanned": num("Total banned"),
-                      "ips": ips.group(1).split() if ips else [], "file": files.group(1).strip() if files else ""})
+                      "ips": ip_list, "file": files.group(1).strip() if files else "",
+                      "until": f2b_until(cl, name) if ip_list else {},
+                      "live": f2b_banlines(cl, name) if ip_list else {}})
+    counts, dberr = f2b_bancounts()
+    for j in jails:
+        mine = counts.get(j["name"], {})
+        j["counts"] = {ip: v["n"] for ip, v in mine.items()}
+        live = j.pop("live", {})
+        j["bans"] = {}
+        for ip in j["ips"]:
+            lv, db = live.get(ip, {}), mine.get(ip, {})
+            j["bans"][ip] = {"start": lv.get("start", ""), "dur": lv.get("dur") or db.get("dur", 0)}
     d["jails"] = jails
+    d["dberr"] = dberr
     d["allowed"] = f2b_allowed(cl, [j["name"] for j in jails])
     return d
 
@@ -893,6 +1007,21 @@ def _tty_name(tty_nr):
 SSH_SESSION = re.compile(r"^sshd: ([a-z_][a-z0-9_.\-]{0,31})@(pts/[0-9]{1,6}|notty)$", re.ASCII)
 
 
+def _env_client(pid):
+    """Client (ip:port) từ SSH_CONNECTION trong môi trường tiến trình (cùng user đọc được). Không có thì ''."""
+    try:
+        with open("/proc/%d/environ" % pid, "rb") as f:
+            data = f.read()
+    except OSError:
+        return ""
+    for kv in data.split(b"\0"):
+        if kv.startswith(b"SSH_CONNECTION="):
+            v = kv.split(b"=", 1)[1].decode("utf-8", "replace").split()
+            if len(v) == 4 and _ipcheck(v[0]):
+                return ("[%s]:%s" if ":" in v[0] else "%s:%s") % (v[0], v[1])
+    return ""
+
+
 def sec_sessions():
     """Phiên SSH đang đăng nhập vào máy này: tiến trình 'sshd: user@pts/N' (hoặc @notty, ví dụ phiên không cấp TTY),
     kèm PID sshd của phiên, shell/lệnh con (PID + tên tiến trình), TTY, địa chỉ client, giờ bắt đầu.
@@ -948,7 +1077,7 @@ def sec_sessions():
             shell = {"pid": c, "cmd": mask_line(cmds.get(c, ""))[:160] or "?", "tty": _tty_name(sc[1]) if sc else ""}
         st = procs[pid][2] if pid in procs else 0
         items.append({"user": user, "tty": "" if tty == "notty" else tty, "pid": pid,
-                      "client": peer.get(pid, ""), "since": (btime + st // hz) if btime and st else 0,
+                      "client": peer.get(pid, "") or (_env_client(shell["pid"]) if shell else "") or _env_client(pid), "since": (btime + st // hz) if btime and st else 0,
                       "shell": shell, "self": pid in mine})
     items.sort(key=lambda x: (x["since"], x["pid"]))
     return {"items": items, "err": "" if (which("ss") or peer) else "thiếu lệnh ss (client không xác định)"}
@@ -1332,6 +1461,179 @@ def f2b_run(args, t=30, hargs=None):
     return r
 
 
+FLOG_FILES = {"nginx-error": "/var/log/nginx/error.log", "nginx-access": "/var/log/nginx/access.log"}
+FLOG_CHUNK = 65536   # tối đa byte đọc mỗi lượt theo dõi
+
+
+def f2b_logtarget(cl=None, base="/etc/fail2ban"):
+    """logtarget của fail2ban. Đọc từ file cấu hình (đọc công khai, không cần socket/quyền của fail2ban-client);
+    file sau ghi đè file trước (conf → local → d/*.local). Không có dòng nào thì mặc định là file /var/log/fail2ban.log."""
+    files = [base + "/fail2ban.conf", base + "/fail2ban.local"] + sorted(glob.glob(base + "/fail2ban.d/*.local"))
+    val = ""
+    for f in files:
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = re.match(r"\s*logtarget\s*=\s*(.+?)\s*$", line)
+                    if m:
+                        val = m.group(1)
+        except OSError:
+            continue
+    return val or "/var/log/fail2ban.log"
+
+
+def flog_path(key):
+    """(đường dẫn file, lỗi). fail2ban: đọc logtarget; nếu không phải file (SYSLOG/STDOUT…) thì không theo dõi file được."""
+    if key == "fail2ban":
+        cl = which("fail2ban-client")
+        if not cl:
+            return "", "fail2ban chưa được cài trên máy này"
+        tgt = f2b_logtarget(cl)
+        if tgt.startswith("/"):
+            return tgt, ""
+        return "", "fail2ban ghi log tới %s (không phải file), không theo dõi realtime được" % (tgt or "?")
+    if key in FLOG_FILES:
+        if not which("nginx"):
+            return "", "nginx chưa được cài trên máy này"
+        return FLOG_FILES[key], ""
+    return "", "nguồn log không hợp lệ"
+
+
+def _flog_err(path, stderr, default):
+    """Thông báo lỗi đọc file log; lỗi quyền thì kèm cách sửa (thêm user vào nhóm adm, không nới sudo)."""
+    # app chỉ hiện dòng đầu, tối đa 160 ký tự: lỗi quyền viết gọn trên một dòng kèm lệnh sửa
+    if PERM_RX.search(stderr or "") or "Cần quyền" in (stderr or ""):
+        return "không đọc được %s (thiếu quyền). Trên VPS chạy: sudo usermod -aG adm $USER rồi đăng nhập lại" % path
+    return "không đọc được %s: %s" % (path, (stderr or "").strip()[:200] or default)
+
+
+def flog_since(key, pos):
+    """Theo dõi file log tăng dần. pos = số byte đã đọc, hoặc "-" (lần đầu: 200 dòng cuối).
+    Trả dict {lines, pos, more, err}. File bị xoay vòng (nhỏ hơn pos) thì đọc lại từ đầu."""
+    path, err = flog_path(key)
+    if err:
+        return {"lines": [], "pos": pos, "more": False, "err": err}
+    st = run(["stat", "-c", "%s", "--", path], 10)
+    if st.returncode != 0:
+        return {"lines": [], "pos": pos, "more": False, "err": _flog_err(path, st.stderr, "lỗi stat")}
+    size = int(st.stdout.strip() or 0)
+    if pos == "-":
+        t = run(["tail", "-n", "200", "--", path], 15)
+        if t.returncode != 0:
+            return {"lines": [], "pos": size, "more": False, "err": _flog_err(path, t.stderr, "lỗi tail")}
+        return {"lines": t.stdout.splitlines(), "pos": size, "more": False, "err": ""}
+    p = int(pos)
+    if size < p:
+        p = 0
+    if size == p:
+        return {"lines": [], "pos": p, "more": False, "err": ""}
+    # quá một chunk (lần đầu sau khi file bị xoay vòng / đọc lâu): bỏ phần cũ, giữ chunk cuối
+    start = max(p, size - FLOG_CHUNK)
+    t = run(["tail", "-c", "+%d" % (start + 1), "--", path], 15)   # không dùng pipe: lỗi tail không bị che
+    if t.returncode != 0:
+        return {"lines": [], "pos": p, "more": False, "err": _flog_err(path, t.stderr, "lỗi đọc")}
+    data = t.stdout.encode("utf-8")
+    skip = 0
+    if start > p:   # vừa nhảy cóc: bỏ đoạn dòng dở đầu tiên
+        skip = data.find(b"\n") + 1
+    rest = data[skip:]
+    idx = rest.rfind(b"\n")
+    rest = rest[:idx + 1] if idx >= 0 else b""   # chỉ nhận dòng đã đủ; dòng dở dang đợi lượt sau
+    return {"lines": rest.decode("utf-8", "replace").splitlines(), "pos": start + skip + len(rest), "more": False, "err": ""}
+
+
+# ------------------------------------------------------------------ sự kiện đăng nhập / ban → dòng {"t":"ev"} (theo dõi nền)
+# Chỉ ĐỌC log: journalctl -f (sshd, fail2ban) và tail -F tới file logtarget của fail2ban. Không ghi gì, không cần lệnh từ app.
+EV_SSH_OK = re.compile(r"Accepted (\S+) for (\S+) from (\S+) port \d+")
+EV_SSH_FAIL = re.compile(r"Failed (\S+) for (?:invalid user )?(\S+) from (\S+) port \d+")
+EV_F2B = re.compile(r"\[([A-Za-z0-9_.\-]+)\] (Ban|Unban) (\S+)\s*$")
+EVQ = deque(maxlen=500)         # dòng {"t":"ev"|"evsrc"} chờ gửi; thêm từ thread đọc log, lấy trong vòng lặp chính
+EV_PROCS = []                   # tiến trình theo dõi log (dọn khi collector thoát)
+EV_NETS = [0.0, []]             # [thời điểm đọc, ignoreip dạng ip_network] (cache 60 s)
+
+
+def ev_allowed(ip):
+    """IP có nằm trong ignoreip của fail2ban (whitelist, không bao giờ bị ban) không."""
+    if time.time() - EV_NETS[0] > 60:
+        nets = []
+        for ips in f2b_conf_ignore().values():
+            for x in ips:
+                try:
+                    nets.append(ipaddress.ip_network(x, strict=False))
+                except ValueError:
+                    pass
+        EV_NETS[:] = [time.time(), nets]
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(a in n for n in EV_NETS[1] if n.version == a.version)
+
+
+def ev_parse(line):
+    m = EV_SSH_OK.search(line)
+    if m:
+        return {"t": "ev", "k": "login_ok", "method": m.group(1), "user": m.group(2), "ip": m.group(3), "allowed": ev_allowed(m.group(3))}
+    m = EV_SSH_FAIL.search(line)
+    if m:
+        return {"t": "ev", "k": "login_fail", "method": m.group(1), "user": m.group(2), "ip": m.group(3)}
+    m = EV_F2B.search(line)
+    if m:
+        return {"t": "ev", "k": "ban" if m.group(2) == "Ban" else "unban", "jail": m.group(1), "ip": m.group(3)}
+    return None
+
+
+def _ev_reader(src, cmd):
+    """Thread nền: đọc từng dòng của tiến trình theo dõi, đẩy sự kiện vào EVQ rồi đánh thức vòng lặp chính."""
+    try:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as e:
+        EVQ.append({"t": "evsrc", "src": src, "ok": False, "err": str(e)[:200]})
+        notify()
+        return
+    EV_PROCS.append(p)
+    EVQ.append({"t": "evsrc", "src": src, "ok": True, "err": ""})
+    notify()
+    for raw in p.stdout:
+        ev = ev_parse(raw.decode("utf-8", "replace").strip())
+        if ev is not None:
+            ev["ts"] = round(time.time(), 3)
+            EVQ.append(ev)
+            notify()
+    p.wait()
+    err = p.stderr.read().decode("utf-8", "replace").strip().splitlines()
+    EVQ.append({"t": "evsrc", "src": src, "ok": False, "err": (err[-1] if err else "nguồn log đã dừng")[:200]})
+    notify()
+
+
+def ev_start():
+    """Bắt đầu theo dõi: journal (sshd, ssh, fail2ban) và file logtarget của fail2ban nếu là file."""
+    if which("journalctl"):
+        threading.Thread(target=_ev_reader, daemon=True, args=("journal", ["journalctl", "-f", "-n", "0", "--no-pager", "-o", "cat",
+                         "-u", "ssh", "-u", "sshd", "-u", "fail2ban"])).start()
+    else:
+        EVQ.append({"t": "evsrc", "src": "journal", "ok": False, "err": "thiếu journalctl: không theo dõi được đăng nhập SSH"})
+    if which("fail2ban-client"):
+        path = f2b_logtarget()
+        if path.startswith("/") and os.path.isfile(path):
+            if os.access(path, os.R_OK):
+                threading.Thread(target=_ev_reader, daemon=True, args=("f2blog", ["tail", "-n", "0", "-F", "--", path])).start()
+            else:
+                EVQ.append({"t": "evsrc", "src": "f2blog", "ok": False,
+                            "err": "không đọc được %s (thiếu quyền). Trên VPS chạy: sudo usermod -aG adm $USER rồi đăng nhập lại" % path})
+    atexit.register(lambda: [p.kill() for p in EV_PROCS if p.poll() is None])
+
+
+def ev_flush():
+    """Gửi mọi sự kiện đang chờ (gọi trong vòng lặp chính, sau mỗi dòng stat)."""
+    while EVQ:
+        try:
+            o = EVQ.popleft()
+        except IndexError:
+            break
+        emit(o)
+
+
 def command(line):
     """Một lệnh, chạy trong thread nền. Lệnh cần root: thử không sudo trước, lỗi quyền thì helper / sudo -n."""
     a = line.strip().split()
@@ -1348,6 +1650,9 @@ def command(line):
         r = run(["journalctl", "--no-pager", "-q", "-o", "short", "-n", "150", "--unit=" + a[1]], 15)
         txt = r.stdout.strip() or ("(không đọc được log) " + r.stderr.strip() + "\nThêm user vào nhóm: sudo usermod -aG systemd-journal $USER (đăng nhập lại)")
         emit({"t": "logs", "id": a[1], "text": txt})
+    elif a[0] == "flogsince" and len(a) == 3 and a[1] in ("fail2ban", "nginx-error", "nginx-access") and (a[2] == "-" or a[2].isdigit()):
+        d = flog_since(a[1], a[2] if a[2] == "-" else int(a[2]))
+        emit({"t": "flogsince", "id": a[1], "lines": d["lines"], "pos": d["pos"], "more": d["more"], "err": d["err"]})
     elif a[0] == "dock" and len(a) == 4 and a[1] in ("start", "stop", "restart") and a[2] in RUNTIMES and CONT.match(a[3]):
         r = run([a[2], a[1], "--", a[3]])
         result(r.returncode == 0, (r.stderr or r.stdout).strip())
@@ -1358,6 +1663,9 @@ def command(line):
         d = {"ports": sec_ports, "ufw": sec_ufw, "f2b": sec_f2b, "nginx": sec_nginx, "sessions": sec_sessions}[a[1]]()
         d.update({"t": "sec", "scope": a[1], "at": time.time()})
         emit(d)
+    elif a[0] == "sec":
+        # phạm vi lạ (vd "alerts": trang chỉ có ở giao diện) thì báo rõ, không dùng thông báo chung "lệnh không hợp lệ"
+        result(False, "phạm vi sec không hợp lệ: " + (a[1] if len(a) > 1 else "(trống)"))
     elif a[0] == "ufw" and len(a) == 5 and a[1] == "rule":
         ok, msg = ufw_rule(a[2], a[3], a[4])
         result(ok, msg or "ufw " + " ".join(a[2:]))
@@ -1383,6 +1691,24 @@ def command(line):
             else:
                 msg = clean(r.stderr + "\n" + r.stdout) or "lỗi không rõ (exit %d)" % r.returncode
             result(r.returncode == 0, msg)
+    elif a[0] == "f2b" and len(a) == 3 and a[1] == "allowip" and _ipcheck(a[2]) and which("fail2ban-client"):
+        # thêm IP vào ignoreip của MỌI jail đang chạy (tác động tới khi fail2ban khởi động lại)
+        cl, ip = which("fail2ban-client"), _ipcheck(a[2])
+        st = run([cl, "status"], 10, hargs=["fail2ban-client", "status"])
+        m = re.search(r"Jail list:\s*(.*)", st.stdout) if st.returncode == 0 else None
+        jails = [j.strip() for j in (m.group(1).split(",") if m else []) if j.strip()]
+        if not jails:
+            result(False, "Không có jail nào đang chạy (hoặc không đọc được fail2ban)")
+        else:
+            bad = []
+            for j in jails:
+                r = f2b_run([cl, "set", j, "addignoreip", ip], 30, hargs=["fail2ban-client", "set", j, "addignoreip", ip])
+                if r.returncode != 0:
+                    bad.append(j + ": " + (clean(r.stderr + "\n" + r.stdout) or "exit %d" % r.returncode))
+            if bad:
+                result(False, "Thêm %s thất bại ở: %s" % (ip, "; ".join(bad)))
+            else:
+                result(True, "Đã thêm %s vào ignoreip của %d jail (tới khi fail2ban khởi động lại)" % (ip, len(jails)))
     elif a[0] == "f2b" and len(a) == 2 and a[1] == "reload" and which("fail2ban-client"):
         r = f2b_run([which("fail2ban-client"), "reload"], 30, hargs=["fail2ban-client", "reload"])
         result(r.returncode == 0, "Đã nạp lại fail2ban" if r.returncode == 0 else (clean(r.stderr + "\n" + r.stdout) or "reload lỗi (exit %d)" % r.returncode))
@@ -1552,6 +1878,76 @@ def dstats_collect():
 
 
 DCOMP = {"up": (["up", "-d"], 300), "down": (["down"], 180), "pull": (["pull"], 600), "restart": (["restart"], 180)}   # hành động compose → (tham số, timeout s)
+
+
+def _num(x):
+    try:
+        return float(str(x).strip())
+    except ValueError:
+        return None
+
+
+CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz")
+
+
+def _hw_temp_fan():
+    """Nhiệt độ CPU (°C) và tốc độ quạt (rpm, lớn nhất) từ hwmon; không có thì dùng thermal_zone."""
+    best, prio, fan = None, 0, None
+    for d in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        name = read(d + "/name").strip()
+        for f in sorted(glob.glob(d + "/temp*_input")):
+            v = _num(read(f))
+            if v is None or name not in CPU_CHIPS:
+                continue
+            label = read(f.replace("_input", "_label")).strip().lower()
+            p = 2 if any(k in label for k in ("package", "tctl", "tdie")) else 1
+            if p > prio:
+                best, prio = round(v / 1000, 1), p
+        for f in glob.glob(d + "/fan*_input"):
+            v = _num(read(f))
+            if v is not None:
+                fan = max(fan or 0, int(v))
+    if best is None:
+        zs = [_num(read(z)) for z in sorted(glob.glob("/sys/class/thermal/thermal_zone*/temp"))]
+        zs = [z for z in zs if z is not None and z > 0]
+        if zs:
+            best = round(max(zs) / 1000, 1)
+    return best, fan
+
+
+def _cpu_mhz():
+    """Xung nhịp CPU hiện tại (trung bình các nhân) và tối đa, MHz."""
+    cur = [_num(read(p)) for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq")]
+    cur = [c / 1000 for c in cur if c is not None]
+    mx = [_num(read(p)) for p in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_max_freq")]
+    mx = [m / 1000 for m in mx if m is not None]
+    if not cur:
+        cur = [float(l.split(":")[1]) for l in read("/proc/cpuinfo").splitlines() if l.startswith("cpu MHz")]
+    return (round(sum(cur) / len(cur)) if cur else None), (round(max(mx)) if mx else None)
+
+
+def _gpu():
+    """GPU: NVIDIA qua nvidia-smi (tải, nhiệt độ, VRAM, xung); AMD/Intel qua sysfs (chỉ tải)."""
+    if which("nvidia-smi"):
+        r = sp(["nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,clocks.gr,clocks.max.gr",
+                "--format=csv,noheader,nounits"], 5)
+        if r.returncode == 0 and r.stdout.strip():
+            p = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")]
+            if len(p) >= 7:
+                return {"name": p[0], "util": _num(p[1]), "temp": _num(p[2]), "vramUsed": _num(p[3]),
+                        "vramTotal": _num(p[4]), "mhz": _num(p[5]), "mhzMax": _num(p[6])}
+    for d in sorted(glob.glob("/sys/class/drm/card[0-9]/device")):
+        b = _num(read(d + "/gpu_busy_percent"))
+        if b is not None:
+            return {"name": "GPU", "util": b, "temp": None, "vramUsed": None, "vramTotal": None, "mhz": None, "mhzMax": None}
+    return None
+
+
+def hw_collect():
+    """Nhiệt độ CPU, quạt, xung nhịp CPU và GPU (đọc nhanh từ sysfs / nvidia-smi)."""
+    temp, fan = _hw_temp_fan()
+    mhz, mhz_max = _cpu_mhz()
+    return {"hw": {"temp": temp, "fan": fan, "mhz": mhz, "mhzMax": mhz_max, "gpu": _gpu()}}
 
 
 def _tail(out, n=3):
@@ -2007,7 +2403,7 @@ def is_action(a):
         return True
     if a[0] == "ufw" and len(a) >= 2 and a[1] in ("rule", "delete", "enable", "disable", "reload"):
         return True
-    if a[0] == "f2b" and len(a) >= 2 and a[1] in ("ban", "unban", "reload"):
+    if a[0] == "f2b" and len(a) >= 2 and a[1] in ("ban", "unban", "reload", "allowip"):
         return True
     return a[0] == "nginx" and len(a) == 2 and a[1] == "reload"
 
@@ -2070,6 +2466,7 @@ def probe():
         threading.Thread(target=_helper_watch, daemon=True).start()
     WAKE[0], WAKE[1] = os.pipe()
     os.set_blocking(WAKE[1], False)
+    ev_start()
     BG = {
         "services": Bg(lambda: {"services": services()}, 4, force=15),
         "docker": Bg(lambda: {"docker": containers()}, 4, force=15),
@@ -2078,6 +2475,7 @@ def probe():
         "dstats": Bg(dstats_collect, 15),
         "updates": Bg(updates_collect, 1800, delay=60, retry=300),
         "certs": Bg(certs_collect, 3600),
+        "hw": Bg(hw_collect, 5),
     }
     interval = 2.0
     prev, pnet, pt, pio = cpu_times(), net_bytes(), time.time(), disk_io()
@@ -2130,6 +2528,7 @@ def probe():
                 acc, bucket = [], t0
         first = False
         emit(st)
+        ev_flush()
         prev, pnet, pio, pt = cur, net, io, t0
         end = t0 + interval
         while True:

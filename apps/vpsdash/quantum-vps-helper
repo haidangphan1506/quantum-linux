@@ -12,8 +12,9 @@ Dạng được chấp nhận (argv sau tên helper):
   ufw enable                      → ufw --force enable; khi chạy thật phải có rule allow cho cổng SSH (ufw show added)
   ufw disable | ufw reload
   ufw status verbose | ufw status numbered | ufw show added          (chỉ đọc)
-  fail2ban-client set <jail> banip|unbanip <ip>
+  fail2ban-client set <jail> banip|unbanip|addignoreip <ip>
   fail2ban-client reload
+  fail2ban-db bancounts                 (chỉ đọc CSDL fail2ban: {jail:{ip:{n,at,dur}}} ra stdout dạng JSON)
   fail2ban-client status [<jail>] | fail2ban-client get <jail> ignoreip          (chỉ đọc)
   systemctl start|stop|restart|enable|disable -- <unit.service>
   systemctl reload -- nginx
@@ -31,12 +32,14 @@ Khi chạy thật kill kiểm /proc/<pid>/status: từ chối kernel thread (PPi
   In JSON của argv sẽ chạy rồi thoát 0; từ chối thì thoát 2 và ghi lý do ở stderr.
 """
 import fnmatch
+import glob
 import ipaddress
 import json
 import os
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 
@@ -206,13 +209,45 @@ def _f2b(a, dry):
     f = _bin("fail2ban-client", dry)
     if a == ["reload"]:
         return [f, "reload"], []
-    if len(a) == 4 and a[0] == "set" and JAIL.fullmatch(a[1]) and a[2] in ("banip", "unbanip"):
+    if len(a) == 4 and a[0] == "set" and JAIL.fullmatch(a[1]) and a[2] in ("banip", "unbanip", "addignoreip"):
         return [f, "set", a[1], a[2], _ip(a[3])], []
     if a == ["status"] or (len(a) == 2 and a[0] == "status" and JAIL.fullmatch(a[1])):
         return [f] + a, []
     if len(a) == 3 and a[0] == "get" and JAIL.fullmatch(a[1]) and a[2] == "ignoreip":
         return [f] + a, []
+    if len(a) == 4 and a[0] == "get" and JAIL.fullmatch(a[1]) and a[2] == "banip" and a[3] == "--with-time":
+        return [f] + a, []
     raise Refuse("fail2ban-client: lệnh không được phép")
+
+
+def _f2b_dbfile(base="/etc/fail2ban"):
+    """dbfile của fail2ban từ cấu hình (file sau ghi đè file trước); mặc định như fail2ban. Không nhận đường dẫn từ người gọi."""
+    val = ""
+    for f in [base + "/fail2ban.conf", base + "/fail2ban.local"] + sorted(glob.glob(base + "/fail2ban.d/*.local")):
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = re.match(r"\s*dbfile\s*=\s*(.+?)\s*$", line)
+                    if m:
+                        val = m.group(1)
+        except OSError:
+            continue
+    return val or "/var/lib/fail2ban/fail2ban.sqlite3"
+
+
+def _f2b_bancounts():
+    """Chỉ đọc (sqlite mode=ro): {jail: {ip: {n: bancount lớn nhất, at: lúc ban gần nhất, dur: thời lượng ban (giây)}}} từ bảng bans."""
+    path = _f2b_dbfile()
+    if not os.path.isfile(path):
+        raise Refuse("không tìm thấy CSDL fail2ban: %s" % path)
+    con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=2)
+    try:
+        out = {}
+        for jail, ip, n, at, dur in con.execute("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bans GROUP BY jail, ip"):
+            out.setdefault(str(jail), {})[str(ip)] = {"n": int(n or 0), "at": int(at or 0), "dur": int(dur or 0)}
+        return out
+    finally:
+        con.close()
 
 
 def _unit_static(unit, act):
@@ -303,6 +338,8 @@ def _plan(argv, dry):
     if op == "systemctl":
         v, c = _systemctl(a, dry)
         return "exec", v, v, c
+    if op == "fail2ban-db" and a == ["bancounts"]:
+        return "f2bdb", ["fail2ban-db", "bancounts"], None, []
     if op == "nginx" and a == ["-t"]:
         v = [_bin("nginx", dry), "-t"]
         return "exec", v, v, []
@@ -331,6 +368,13 @@ def main(argv):
     except Refuse as e:
         sys.stderr.write("quantum-vps-helper: từ chối: %s\n" % e)
         return 2
+    if kind == "f2bdb":
+        try:
+            print(json.dumps(_f2b_bancounts(), ensure_ascii=False))
+            return 0
+        except (Refuse, sqlite3.Error, OSError) as e:
+            sys.stderr.write("quantum-vps-helper: không đọc được CSDL fail2ban: %s\n" % e)
+            return 1
     if kind == "kill":
         err = _kill_send(data)
         if err:

@@ -21,6 +21,10 @@ ColumnLayout {
     readonly property int maxDown: Math.max(10000, Math.ceil(Math.max(NetPrio.totalDown, d.measured?.down ?? 0) * 2 / 1000) * 1000)
     readonly property int maxUp: Math.max(10000, Math.ceil(Math.max(NetPrio.totalUp, d.measured?.up ?? 0) * 2 / 1000) * 1000)
 
+    // nivel por app (1 Baja, 2 Media, 3 Alta) ↔ prioridad; el deslizador sigue para ajustar fino
+    readonly property var levelShare: ({ 1: 5, 2: 20, 3: 60 })
+    function levelOf(share: int): int { return share <= 10 ? 1 : share <= 40 ? 2 : 3; }
+
     function pct(share: int): int { return page.shareSum > 0 ? Math.round(share * 100 / page.shareSum) : 0; }
     function limitText(k: real): string { return k <= 0 ? "∞" : NetPrio.fmtKbitShort(k); }
     function speedText(s: var): string {
@@ -152,8 +156,17 @@ ColumnLayout {
                 }
             }
             OptionRow {
-                title: I18n.t("Prioridad")
+                title: I18n.t("Nivel")
                 help: I18n.t("Al competir recibe ~") + page.pct(appGroup.app.share) + "% " + I18n.t("de la red")
+                Segmented {
+                    options: [{ v: 1, t: I18n.t("Baja") }, { v: 2, t: I18n.t("Media") }, { v: 3, t: I18n.t("Alta") }]
+                    value: page.levelOf(appGroup.app.share)
+                    onPicked: v => NetPrio.setApp(Object.assign({}, appGroup.app, { share: page.levelShare[v] }))
+                }
+            }
+            OptionRow {
+                title: I18n.t("Prioridad")
+                help: I18n.t("Ajuste fino: ") + I18n.t("de 1 a 100")
                 Slider {
                     from: 1; to: 100; step: 1
                     value: appGroup.app.share
