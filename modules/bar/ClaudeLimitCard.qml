@@ -3,8 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Tarjeta de un límite de Claude (popup de ClaudeMeter): % usado · barra con la marca del
-// tiempo transcurrido · reinicio · ritmo y previsión · tokens de los registros locales en
+// Tarjeta de un límite de Claude (popup de ClaudeMeter): % usado (solo número, sin barra) · reinicio · ritmo y previsión · tokens de los registros locales en
 // esa ventana. Los hijos que se le pongan se añaden al final (antes de «leído a las»).
 Rectangle {
     id: lc
@@ -41,11 +40,6 @@ Rectangle {
                 font.pixelSize: 13; font.weight: Font.Bold; font.features: { "tnum": 1 }
                 color: lc.usedColor(lc.usedPct)
             }
-        }
-        ClaudePaceMeter {
-            value: Math.max(0, lc.usedPct) / 100
-            mark: lc.usedPct >= 0 ? lc.elapsed : -1
-            accent: lc.usedColor(lc.usedPct)
         }
         ClaudeSubRow {
             visible: lc.leftPct >= 0
