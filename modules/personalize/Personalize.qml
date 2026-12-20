@@ -89,15 +89,7 @@ Scope {
             }
             function forward(): void { if (histPos < history.length - 1) { histPos++; current = history[histPos]; } }
 
-            // Aviso «New update»: sale solo al abrir Ajustes si hay actualizaciones. No descarga nada.
-            property bool updateAsk: false
-            property bool updateAsked: false
-            function maybeAsk(): void {
-                if (!updateAsked && Updates.count > 0) { updateAsk = true; updateAsked = true; }
-            }
-            Connections { target: Updates; function onCountChanged(): void { win.maybeAsk(); } }
-
-            Component.onCompleted: { Settings.snapshot(); Updates.check(); maybeAsk(); }
+            Component.onCompleted: { Settings.snapshot(); Updates.check(); }
 
             Component { id: generalPage; GeneralPage { host: win } }
             Component { id: systemPage; SystemPage { host: win } }
@@ -188,56 +180,6 @@ Scope {
                             color: Theme.alpha(Theme.fg, 0.25)
                             opacity: Settings.appearance.scrollBars === "always" || flick.moving ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-                        }
-                    }
-                }
-            }
-
-            // ---------------------------------------------- «New update» (modal)
-            Item {
-                anchors.fill: parent
-                z: 1000
-                visible: win.updateAsk
-                MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons }
-                Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.45 : 0.25) }
-                Rectangle {     // sombra
-                    anchors.centerIn: parent; anchors.verticalCenterOffset: 6
-                    width: 296; height: 150; radius: 18
-                    color: Qt.rgba(0, 0, 0, Theme.dark ? 0.35 : 0.18)
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 296; height: 150
-                    radius: 16
-                    color: Theme.surfaceHigh
-                    border.width: 1; border.color: Theme.alpha(Theme.fg, 0.12)
-                    Txt {
-                        x: 0; y: 24; width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: I18n.t("Nueva actualización")
-                        font.pixelSize: 16; font.weight: Font.DemiBold
-                    }
-                    Txt {
-                        x: 24; y: 52; width: parent.width - 48
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: Updates.count + " " + I18n.t("actualizaciones disponibles")
-                        color: Theme.fgMuted
-                        font.pixelSize: 12
-                    }
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-                        spacing: 10
-                        PillButton {
-                            width: 112; implicitHeight: 30
-                            text: I18n.t("Actualizar ahora"); primary: true
-                            onClicked: { win.updateAsk = false; win.go("update"); Updates.update(); }
-                        }
-                        PillButton {
-                            width: 112; implicitHeight: 30
-                            text: I18n.t("Cerrar")
-                            onClicked: win.updateAsk = false
                         }
                     }
                 }
