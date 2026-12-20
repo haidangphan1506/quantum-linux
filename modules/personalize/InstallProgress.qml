@@ -17,10 +17,10 @@ Card {
     radius: Theme.radius
 
     function tint(s: string): color {
-        return s === "done" ? Theme.macGreen : s === "installing" ? Theme.primary : Theme.fgMuted;
+        return s === "done" ? Theme.macGreen : (s === "installing" || s === "building") ? Theme.primary : Theme.fgMuted;
     }
     function glyph(s: string): string {
-        return s === "done" ? "check_circle" : s === "installing" ? "progress_activity"
+        return s === "done" ? "check_circle" : (s === "installing" || s === "building") ? "progress_activity"
              : s === "downloading" ? "downloading" : "schedule";
     }
 
@@ -99,7 +99,7 @@ Card {
                     size: 18
                     color: root.tint(line.state)
                     RotationAnimation on rotation {
-                        running: line.state === "installing"
+                        running: line.state === "installing" || line.state === "building"
                         from: 0; to: 360; duration: 1200; loops: Animation.Infinite
                     }
                 }
@@ -137,11 +137,23 @@ Card {
                 Behavior on width { NumberAnimation { duration: Theme.anim } }
             }
         }
-        Txt {
+        // Các bước đang chạy (đồng bộ DB, tải, cài, hook...) lấy từ log của install-progress.py
+        Rectangle {
             width: parent.width
-            wrapMode: Text.WordWrap
-            text: I18n.t("Sigue el avance aquí. La terminal muestra el detalle completo.")
-            font.pixelSize: Theme.textSmall; color: Theme.fgMuted
+            height: 190
+            radius: 8
+            clip: true
+            color: Theme.alpha(Theme.fg, 0.06)
+            Txt {
+                id: logText
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 10 }
+                text: (root.prog.log ?? []).join("\n")
+                font.family: "monospace"; font.pixelSize: Theme.textSmall
+                color: Theme.fgMuted
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
         }
     }
 }
