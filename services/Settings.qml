@@ -33,7 +33,7 @@ Singleton {
     readonly property var defaults: ({
         appearance: { mode: "light", dynamicColors: false, accent: "#6A5CFF", panelOpacity: 0.86, blur: true, textScale: 1.0,
                       glass: { bar: true, dock: true, panels: true, windows: false }, windowOpacity: 0.9 },
-        layout: { topBar: { floating: false, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
+        layout: { chromeHidden: false, topBar: { floating: false, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
         dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: true, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
         clock: { format24h: true, showDate: true, showSeconds: false },
         lock: { left: ["weather", "fetch", "media"], right: ["stats", "notifs"], showNotifContent: false, city: "" },
@@ -350,6 +350,8 @@ Singleton {
                 property bool animateOpen: true          // el ícono rebota al abrir una app
             }
             property JsonObject layout: JsonObject {
+                // ẩn barra superior y dock (aparecen al llevar el mouse al borde); Centro de control
+                property bool chromeHidden: false
                 property JsonObject topBar: JsonObject {
                     property bool floating: false    // false = barra de menús de macOS (franja completa)
                     property bool showApp: true

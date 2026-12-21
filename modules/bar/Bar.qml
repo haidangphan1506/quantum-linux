@@ -18,14 +18,34 @@ Variants {
 
         readonly property bool floating: Settings.layout.topBar.floating
 
+        // «Ocultar barra y dock»: la ventana no se muestra (sin franja ni hover)
+        visible: !Settings.layout.chromeHidden
+
         screen: modelData
         // en «una sola barra» el dock trae la bandeja y la hora; si el dock se mueve a otro borde, esta barra vuelve
         WlrLayershell.namespace: "quantum-bar"
         anchors { top: true; left: true; right: true }
         // pegada = barra de menús estilo macOS (MacBar.qml), fina
         implicitHeight: floating ? 54 : 30
-        exclusiveZone: implicitHeight
+        // ẩn → không giữ chỗ nữa; đổi giá trị thì cael_refit co/giãn cửa sổ (xem bên dưới)
+        exclusiveZone: Settings.layout.chromeHidden ? 0 : implicitHeight
         color: "transparent"
+
+        // Vùng làm việc đổi (ẩn/hiện, đổi kiểu bar): các cửa sổ đang full theo vùng cũ được co/giãn lại.
+        // Chỉ màn hình chính gọi, như Dock.qml.
+        property int lastZone: exclusiveZone
+        onExclusiveZoneChanged: {
+            if (modelData !== Quickshell.screens[0]) { lastZone = exclusiveZone; return; }
+            refitTimer.delta = exclusiveZone - lastZone;
+            lastZone = exclusiveZone;
+            if (refitTimer.delta !== 0) refitTimer.restart();
+        }
+        Timer {
+            id: refitTimer
+            property int delta: 0
+            interval: 350
+            onTriggered: Quickshell.execDetached(["hyprctl", "eval", "cael_refit('top', " + delta + ")"])
+        }
 
         // franja completa (modo pegada)
         Rectangle {
