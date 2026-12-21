@@ -55,6 +55,19 @@ Trang "Âm thanh & sự kiện" (menu bên trái) bật/tắt và chọn âm cho
   thêm vào nhóm `systemd-journal` (hoặc `adm` với file log). Trang sẽ báo nếu nguồn nào không đọc được.
 - Chỉ nghe khi dashboard đang kết nối tới máy đó.
 
+## Terminal
+
+Trang "Terminal" (menu bên trái, nhóm SERVICES) mở một phiên shell tương tác vào máy đang xem: `ssh` tới VPS, hoặc `$SHELL`
+với máy local. `term.py` chạy ssh trong một pty thật và tự giả lập VT/xterm (không cần thư viện ngoài), nên `htop`, `vim`,
+`nano`, `less`, Ctrl+C, câu hỏi mật khẩu của `sudo` hay passphrase của key đều dùng được như terminal thường.
+
+- Dùng chung ControlMaster với collector: nếu dashboard đang kết nối thì vào ngay, không xác thực lại.
+- Phiên mở lần đầu khi vào trang và giữ nguyên khi chuyển trang. Đổi sang máy khác (tab máy, Ctrl+1..9, trang Các máy) thì terminal tự ssh vào máy mới; phiên của máy cũ đóng lại (lệnh đang chạy trong đó nhận SIGHUP).
+- Kéo chuột để chọn, nhấp đúp chọn một từ. `Ctrl+Shift+C` sao chép vùng chọn (không chọn thì sao chép toàn bộ), `Ctrl+Shift+V` dán.
+- Cuộn chuột hoặc `Shift+PageUp/PageDown` xem lại 5000 dòng gần nhất. Trong chương trình toàn màn hình, cuộn chuột gửi phím mũi tên.
+- Khi terminal đang focus, mọi phím (kể cả `Ctrl+B`, `Ctrl+R`, `Esc`) đều gửi cho shell. Chỉ tổ hợp `Ctrl+Shift+…` là của app.
+- "Cửa sổ riêng" mở cùng phiên ssh trong app terminal của hệ thống (kitty, foot, alacritty…).
+
 ## Phím tắt
 
 - `Ctrl+B`: ẩn/hiện thanh bên.
