@@ -730,7 +730,8 @@ ShellRoot {
     Timer { id: attemptTimer; interval: app.connectTimeout * 1000; onTriggered: if (app.conn !== "ok" && proc.running) proc.running = false }
     Timer { id: retryTimer; onTriggered: startTimer.restart() }
     Timer { interval: 1000; repeat: true; running: app.conn === "connecting"; onTriggered: app.elapsed++ }
-    onCurChanged: if (!curSwap) reconnect()
+    // đổi máy: nối lại dashboard và mở luôn phiên terminal (ssh) cho máy mới, phiên của máy cũ đóng lại
+    onCurChanged: if (!curSwap) { reconnect(); termStart(); }
     Timer {
         id: startTimer; interval: 150
         onTriggered: {
@@ -848,6 +849,153 @@ ShellRoot {
         }
     }
     Component.onCompleted: startTimer.start()
+
+    // ------------------------------------------------------------------ Terminal: term.py chạy ssh (hoặc shell local) trong pty, giả lập VT
+    // và gửi từng dòng màn hình dạng HTML. termModel = scrollback (termSb dòng đầu) + màn hình (termRows dòng).
+    ListModel { id: termModel }
+    property var termHost: null         // máy của phiên đang mở (null: chưa mở)
+    property string termState: "idle"   // idle | run | exited
+    property int termCode: 0
+    property string termErr: ""
+    property int termSb: 0
+    property int termRows: 0
+    property int termCx: 0
+    property int termCy: 0
+    property bool termCv: true
+    property bool termAlt: false
+    property string termTitle: ""
+    property bool termFollow: true      // bám cuối khi có dữ liệu mới (cuộn lên xem lại thì thôi)
+    property bool termStopping: false   // chủ động dừng để mở lại: bỏ qua onExited
+    property var termSel: null          // { a: { r, c }, b: { r, c } } (r: chỉ số trong termModel)
+    readonly property int termSbMax: 5000
+    readonly property int termFontPx: 13
+    readonly property color termBg: dark ? "#0e0e10" : "#ffffff"
+    readonly property bool termOther: termHost !== null && JSON.stringify([termHost.host, termHost.port ?? 22, termHost.key ?? ""])
+        !== JSON.stringify([curHost.host, curHost.port ?? 22, curHost.key ?? ""])
+    function termWrite(o) { if (termProc.running) termProc.write(JSON.stringify(o) + "\n"); }
+    function termText(s: string) { termWrite({ t: "text", d: s }); termFollow = true; }
+    function termStart() {
+        if (termProc.running) { termStopping = true; termProc.running = false; }
+        termStartTimer.restart();
+    }
+    Timer {
+        id: termStartTimer; interval: 60
+        onTriggered: {
+            if (termProc.running) { restart(); return; }
+            const h = app.curHost;
+            termModel.clear(); app.termSb = 0; app.termRows = 0; app.termSel = null; app.termErr = ""; app.termTitle = ""; app.termAlt = false; app.termFollow = true;
+            app.termHost = h; app.termCode = 0;
+            termProc.command = ["python3", "-I", app.dir + "/term.py", h.host, String(h.port ?? 22), h.key ?? "",
+                String(Math.max(10, app.termColsFit)), String(Math.max(3, app.termRowsFit)), app.dark ? "dark" : "light"];
+            app.termStopping = false; app.termState = "run"; termProc.running = true;
+            if (app.page === "terminal") termIn.forceActiveFocus();
+        }
+    }
+    function termStop() { if (termProc.running) termProc.running = false; }
+    // mở phiên ssh trong app terminal riêng (kitty, foot…): argv truyền thẳng, không qua chuỗi shell
+    function termExternal() {
+        const h = curHost;
+        const cmd = h.host === "local" ? [] : ["ssh", "-p", String(h.port ?? 22)].concat(h.key ? ["-i", h.key] : []).concat(["--", h.host]);
+        Quickshell.execDetached(["sh", "-c", 'for t in kitty foot alacritty ghostty wezterm konsole xterm; do command -v "$t" >/dev/null 2>&1 || continue; '
+            + '[ $# -eq 0 ] && exec "$t"; case "$t" in foot) exec foot "$@";; wezterm) exec wezterm start -- "$@";; *) exec "$t" -e "$@";; esac; done; exit 127', "sh"].concat(cmd));
+    }
+    // kích thước vừa vùng hiển thị (cập nhật bởi trang Terminal)
+    property int termColsFit: 80
+    property int termRowsFit: 24
+    Timer { id: termResizeTimer; interval: 120; onTriggered: app.termWrite({ t: "resize", c: app.termColsFit, r: app.termRowsFit }) }
+    onTermColsFitChanged: termResizeTimer.restart()
+    onTermRowsFitChanged: termResizeTimer.restart()
+    function termLine(l: string) {
+        let m; try { m = JSON.parse(l); } catch (e) { return; }
+        if (m.t === "upd") {
+            if (Array.isArray(m.sb) && m.sb.length) {
+                for (let i = 0; i < m.sb.length; i++) termModel.insert(termSb + i, { h: m.sb[i] });
+                termSb += m.sb.length;
+                if (termSb > termSbMax) { const k = termSb - termSbMax; termModel.remove(0, k); termSb -= k; termSel = null; }
+                else if (termSel) termSel = null;
+            }
+            if (m.l) for (const k in m.l) { const i = termSb + Number(k); if (i < termModel.count) termModel.setProperty(i, "h", m.l[k]); }
+            termCx = m.cx; termCy = m.cy; termCv = m.cv; termAlt = m.alt;
+            if (typeof m.title === "string") termTitle = m.title;
+        }
+        else if (m.t === "size") {
+            const want = termSb + m.r;
+            if (termModel.count > want) termModel.remove(want, termModel.count - want);
+            while (termModel.count < want) termModel.append({ h: "" });
+            termRows = m.r; termSel = null;
+        }
+        else if (m.t === "exit") termCode = m.code;
+    }
+    // dòng HTML -> chữ thường (để chọn / sao chép)
+    function termPlain(h: string): string {
+        return h.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    }
+    function termSelText(): string {
+        const s = termSel; if (!s) return "";
+        let a = s.a, b = s.b;
+        if (b.r < a.r || (b.r === a.r && b.c < a.c)) { const t = a; a = b; b = t; }
+        const out = [];
+        for (let r = a.r; r <= b.r && r < termModel.count; r++) {
+            const p = termPlain(termModel.get(r).h);
+            out.push((r === b.r ? p.slice(r === a.r ? a.c : 0, b.c) : p.slice(r === a.r ? a.c : 0)).replace(/\s+$/, ""));
+        }
+        return out.join("\n");
+    }
+    function termAllText(): string {
+        const out = [];
+        for (let r = 0; r < termModel.count; r++) out.push(termPlain(termModel.get(r).h).replace(/\s+$/, ""));
+        return out.join("\n").replace(/\n+$/, "") + "\n";
+    }
+    function termCopy() {
+        const t = termSel ? termSelText() : "";
+        if (t !== "") copyText(t, tr("Đã sao chép vùng chọn", "Selection copied"), true);
+        else if (termModel.count > 0) copyText(termAllText(), tr("Đã sao chép toàn bộ nội dung terminal", "Copied the whole terminal"), true);
+    }
+    // phím -> byte gửi cho pty. Trả true nếu đã xử lý (TextInput ẩn không chèn chữ)
+    function termKey(e): bool {
+        const ctrl = (e.modifiers & Qt.ControlModifier) !== 0, shift = (e.modifiers & Qt.ShiftModifier) !== 0, alt = (e.modifiers & Qt.AltModifier) !== 0;
+        const mods = (shift ? 1 : 0) | (alt ? 2 : 0) | (ctrl ? 4 : 0);
+        if (ctrl && shift && e.key === Qt.Key_C) { termCopy(); return true; }
+        if (ctrl && shift && e.key === Qt.Key_V) { termPaste(); return true; }
+        if (shift && (e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown)) { termScrollBy(e.key === Qt.Key_PageUp ? -termRows + 1 : termRows - 1); return true; }
+        if (termState === "exited") { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) termStart(); return true; }
+        if (termState !== "run") return true;
+        const named = ({ [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Home]: "home", [Qt.Key_End]: "end",
+            [Qt.Key_PageUp]: "pgup", [Qt.Key_PageDown]: "pgdn", [Qt.Key_Insert]: "ins", [Qt.Key_Delete]: "del", [Qt.Key_Backtab]: "backtab",
+            [Qt.Key_F1]: "f1", [Qt.Key_F2]: "f2", [Qt.Key_F3]: "f3", [Qt.Key_F4]: "f4", [Qt.Key_F5]: "f5", [Qt.Key_F6]: "f6",
+            [Qt.Key_F7]: "f7", [Qt.Key_F8]: "f8", [Qt.Key_F9]: "f9", [Qt.Key_F10]: "f10", [Qt.Key_F11]: "f11", [Qt.Key_F12]: "f12" })[e.key];
+        if (named) { termWrite({ t: "key", k: named, m: mods }); termFollow = true; return true; }
+        const pre = alt ? "\x1b" : "";
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { termText(pre + "\r"); return true; }
+        if (e.key === Qt.Key_Backspace) { termText(pre + (ctrl ? "\x08" : "\x7f")); return true; }
+        if (e.key === Qt.Key_Tab) { termText(pre + "\t"); return true; }
+        if (e.key === Qt.Key_Escape) { termText("\x1b"); return true; }
+        if (ctrl) {
+            if (e.key >= Qt.Key_A && e.key <= Qt.Key_Z) { termText(pre + String.fromCharCode(e.key - Qt.Key_A + 1)); return true; }
+            const c = ({ [Qt.Key_Space]: "\x00", [Qt.Key_At]: "\x00", [Qt.Key_BracketLeft]: "\x1b", [Qt.Key_Backslash]: "\x1c", [Qt.Key_BracketRight]: "\x1d",
+                [Qt.Key_AsciiCircum]: "\x1e", [Qt.Key_Underscore]: "\x1f", [Qt.Key_Slash]: "\x1f", [Qt.Key_2]: "\x00", [Qt.Key_6]: "\x1e", [Qt.Key_Minus]: "\x1f" })[e.key];
+            if (c !== undefined) { termText(pre + c); return true; }
+            return true;    // Ctrl + phím khác: không chèn chữ
+        }
+        if (alt && e.text !== "") { termText("\x1b" + e.text); return true; }
+        return false;       // chữ thường: để TextInput nhận (gõ tiếng Việt qua IME vẫn được)
+    }
+    function termPaste() {
+        termPasteBuf.text = ""; termPasteBuf.paste();
+        const t = termPasteBuf.text; termPasteBuf.text = "";
+        if (t !== "" && termState === "run") { termWrite({ t: "paste", d: t }); termFollow = true; }
+    }
+    function termScrollBy(n: int) { termPage.scrollBy(n); }
+    Process {
+        id: termProc
+        stdinEnabled: true
+        stdout: SplitParser { onRead: l => app.termLine(l) }
+        stderr: SplitParser { onRead: l => { const s = l.trim(); if (s) app.termErr = s; } }
+        onExited: code => {
+            if (app.termStopping) { app.termStopping = false; return; }
+            app.termState = "exited"; if (code !== 0 && app.termErr === "") app.termCode = code;
+        }
+    }
 
     // ------------------------------------------------------------------ dữ liệu tuỳ chọn (chỉ hiện khi collector có gửi)
     readonly property var dstats: st?.dstats ?? ({})           // { tên container: { cpu, mem, mem_pct } }
@@ -1143,7 +1291,7 @@ ShellRoot {
     }
     readonly property int shownCount: page === "services" ? svcList.length : page === "docker" ? dockList.length : procList.length
     readonly property string pageTitle: ({ overview: tr("Tổng quan", "Overview"), fleet: tr("Các máy", "All machines"), services: tr("Service hệ thống", "System services"), docker: tr("Service container", "Container services"), procs: tr("Tiến trình", "Processes"),
-        ports: tr("Cổng đang mở", "Listening ports"), sessions: tr("Phiên SSH", "SSH sessions"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx", alerts: tr("Âm thanh & sự kiện", "Sounds & events") })[page]
+        ports: tr("Cổng đang mở", "Listening ports"), sessions: tr("Phiên SSH", "SSH sessions"), ufw: "UFW Firewall", f2b: "Fail2ban", nginx: "Nginx", alerts: tr("Âm thanh & sự kiện", "Sounds & events"), terminal: "Terminal" })[page]
 
     IpcHandler {
         target: "vps"
@@ -1231,10 +1379,11 @@ ShellRoot {
                         NavItem { icon: "settings_suggest"; label: app.tr("Service hệ thống", "System services"); active: app.page === "services"; badge: app.failedCount > 0 ? String(app.failedCount) : ""; onClicked: app.page = "services" }
                         NavItem { icon: "deployed_code"; label: app.tr("Service container", "Container services"); active: app.page === "docker"; badge: app.dockAll.length > 0 ? String(app.dockAll.length) : ""; badgeColor: app.muted; onClicked: app.page = "docker" }
                         NavItem { icon: "memory"; label: app.tr("Tiến trình", "Processes"); active: app.page === "procs"; onClicked: app.page = "procs" }
+                        NavItem { icon: "terminal"; label: "Terminal"; active: app.page === "terminal"; badge: app.termState === "run" ? "●" : ""; badgeColor: app.good; onClicked: app.page = "terminal" }
 
                         Item { implicitHeight: 6 }
                         Txt { text: "SECURITY & WEB"; size: 10; bold: true; color: app.muted; Layout.leftMargin: 8; Layout.bottomMargin: 6 }
-                        NavItem { icon: "terminal"; label: app.tr("Phiên SSH", "SSH sessions"); active: app.page === "sessions"; onClicked: app.page = "sessions" }
+                        NavItem { icon: "group"; label: app.tr("Phiên SSH", "SSH sessions"); active: app.page === "sessions"; onClicked: app.page = "sessions" }
                         NavItem { icon: "lan"; label: app.tr("Cổng đang mở", "Open ports"); active: app.page === "ports"; onClicked: app.page = "ports" }
                         NavItem { icon: "local_fire_department"; label: "Firewall (ufw)"; visible: !!app.tools.ufw; active: app.page === "ufw"; onClicked: app.page = "ufw" }
                         NavItem { icon: "shield"; label: "Fail2ban"; visible: !!app.tools.fail2ban; active: app.page === "f2b"; onClicked: app.page = "f2b" }
@@ -1313,7 +1462,7 @@ ShellRoot {
                     // trạng thái kết nối (chưa có dữ liệu): loading (tối đa 30 s) → lỗi + gợi ý, vẫn tự thử lại
                     ColumnLayout {
                         anchors.centerIn: parent; spacing: 12
-                        visible: app.st === null && app.page !== "fleet"
+                        visible: app.st === null && app.page !== "fleet" && app.page !== "terminal"
                         Item {
                             Layout.alignment: Qt.AlignHCenter; implicitWidth: 56; implicitHeight: 56
                             // vòng loading
@@ -1362,7 +1511,7 @@ ShellRoot {
 
                     // dữ liệu cũ (mất kết nối / lâu không có dòng mới): vùng trang mờ đi + badge giờ của dữ liệu
                     Rectangle {
-                        visible: app.stale && app.page !== "fleet"; z: 25
+                        visible: app.stale && app.page !== "fleet" && app.page !== "terminal"; z: 25
                         anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; anchors.topMargin: 10
                         implicitWidth: offRow.implicitWidth + 24; implicitHeight: 30; radius: 15
                         color: app.dark ? "#2e2e31" : "#1d1d1f"; border.width: 1; border.color: app.warn
@@ -1871,6 +2020,185 @@ ShellRoot {
                                     Cell { w: 100; Txt { anchors.verticalCenter: parent.verticalCenter; text: modelData.mem.toFixed(1) + "%"; size: 12 } }
                                     Cell { w: 70; IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: "close"; danger: true; hot: row.hov; locked: !!row.pa; busy: !!row.pa
                                         tip: app.tr("Kết thúc tiến trình (SIGTERM)", "Terminate process (SIGTERM)"); onClicked: app.askKill(modelData) } }
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------------- Terminal: ssh tương tác vào máy đang xem (pty thật qua term.py: htop, vim, sudo… đều chạy)
+                    Item {
+                        id: termPage
+                        anchors.fill: parent; visible: app.page === "terminal"
+                        // đo bằng implicitWidth của dòng mẫu (có báo đổi khi font nạp xong); tfm.advanceWidth() là lời gọi hàm nên binding chỉ tính một lần, có thể ra giá trị lúc font chưa nạp → con trỏ lệch
+                        readonly property real cw: Math.max(1, cwProbe.implicitWidth / 200)
+                        readonly property real lh: Math.max(1, Math.ceil(tfm.height))
+                        readonly property bool running: app.termState === "run"
+                        function scrollBy(n: int) {
+                            const max = termView.originY + Math.max(0, termView.contentHeight - termView.height);
+                            termView.contentY = Math.max(termView.originY, Math.min(max, termView.contentY + n * lh));
+                            app.termFollow = termView.contentY >= max - 1;
+                        }
+                        function toEnd() { app.termFollow = true; termView.positionViewAtEnd(); }
+                        onVisibleChanged: if (visible) { if (app.termState === "idle" || app.termOther) app.termStart(); Qt.callLater(() => termIn.forceActiveFocus()); }
+                        FontMetrics { id: tfm; font.family: "monospace"; font.pixelSize: app.termFontPx }
+                        Text { id: cwProbe; visible: false; textFormat: Text.RichText; text: "M".repeat(100) + "&nbsp;".repeat(100)
+                            font.family: "monospace"; font.pixelSize: app.termFontPx }
+                        Binding { target: app; property: "termColsFit"; value: Math.max(10, Math.floor(termView.width / termPage.cw)); when: termView.width > 0 }
+                        Binding { target: app; property: "termRowsFit"; value: Math.max(3, Math.floor(termView.height / termPage.lh)); when: termView.height > 0 }
+                        TextInput { id: termPasteBuf; visible: false }
+
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: 20; anchors.topMargin: 16; spacing: 12
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                Sym { text: "terminal"; size: 22; color: app.accent }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 1
+                                    Txt { Layout.fillWidth: true; elide: Text.ElideRight; size: 18; bold: true
+                                        text: "Terminal · " + app.hostName(app.termHost ?? app.curHost) }
+                                    Txt { Layout.fillWidth: true; elide: Text.ElideRight; size: 11; color: app.muted
+                                        text: (app.termTitle !== "" ? app.termTitle + "  ·  " : "") + ((app.termHost ?? app.curHost).host === "local" ? app.tr("shell trên máy này", "shell on this machine")
+                                            : "ssh " + (app.termHost ?? app.curHost).host + ":" + ((app.termHost ?? app.curHost).port ?? 22)) + "  ·  Ctrl+Shift+C / Ctrl+Shift+V" }
+                                }
+                                Item { implicitWidth: termPill.implicitWidth; implicitHeight: 24
+                                Pill { id: termPill; text: termPage.running ? app.tr("Đang mở", "Open") : app.termState === "exited" ? app.tr("Đã đóng", "Closed") : app.tr("Chưa mở", "Not started")
+                                    tone: termPage.running ? "good" : app.termState === "exited" ? "warn" : "muted" } }
+                                Btn { visible: app.termOther; icon: "swap_horiz"; text: app.tr("Mở cho ", "Open for ") + app.hostName(app.curHost)
+                                    tip: app.tr("Phiên đang mở là của máy khác: đóng và mở terminal cho máy đang xem", "This session belongs to another machine: close it and open one for the current machine")
+                                    onClicked: app.termStart() }
+                                Btn { icon: "content_copy"; text: app.tr("Sao chép", "Copy")
+                                    tip: app.tr("Sao chép vùng đang chọn (kéo chuột để chọn), không chọn thì sao chép toàn bộ · Ctrl+Shift+C", "Copy the selection (drag to select), or everything if nothing is selected · Ctrl+Shift+C")
+                                    onClicked: { app.termCopy(); termIn.forceActiveFocus(); } }
+                                Btn { icon: "content_paste"; text: app.tr("Dán", "Paste"); tip: app.tr("Dán từ clipboard · Ctrl+Shift+V", "Paste from the clipboard · Ctrl+Shift+V")
+                                    onClicked: { app.termPaste(); termIn.forceActiveFocus(); } }
+                                Btn { icon: "open_in_new"; tip: app.tr("Mở phiên ssh trong ứng dụng terminal riêng (kitty, foot…)", "Open the ssh session in a separate terminal app (kitty, foot…)")
+                                    text: app.tr("Cửa sổ riêng", "New window"); onClicked: app.termExternal() }
+                                Btn { primary: !termPage.running; icon: termPage.running ? "restart_alt" : "play_arrow"; text: termPage.running ? app.tr("Mở lại", "Restart") : app.tr("Kết nối", "Connect")
+                                    tip: app.tr("Mở phiên mới cho máy đang xem", "Start a new session for the current machine"); onClicked: { app.termStart(); termIn.forceActiveFocus(); } }
+                                Btn { visible: termPage.running; danger: true; icon: "link_off"; text: app.tr("Ngắt", "Disconnect"); tip: app.tr("Đóng phiên terminal", "Close the terminal session"); onClicked: app.termStop() }
+                            }
+
+                            Rectangle {
+                                id: termBox
+                                Layout.fillWidth: true; Layout.fillHeight: true
+                                radius: 10; color: app.termBg; clip: true
+                                border.width: 1; border.color: termIn.activeFocus ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.6) : app.line
+
+                                ListView {
+                                    id: termView
+                                    x: 12; y: 10; width: parent.width - 24; height: parent.height - 20
+                                    model: termModel; interactive: false; clip: true; boundsBehavior: Flickable.StopAtBounds
+                                    cacheBuffer: 0; reuseItems: true
+                                    delegate: Item {
+                                        id: tl
+                                        required property string h
+                                        required property int index
+                                        width: termView.width; height: termPage.lh
+                                        readonly property var sel: {
+                                            const s = app.termSel; if (!s) return null;
+                                            let a = s.a, b = s.b;
+                                            if (b.r < a.r || (b.r === a.r && b.c < a.c)) { const t = a; a = b; b = t; }
+                                            if (tl.index < a.r || tl.index > b.r) return null;
+                                            const c0 = tl.index === a.r ? a.c : 0, c1 = tl.index === b.r ? b.c : 100000;
+                                            return c1 > c0 ? { c0: c0, c1: c1 } : null;
+                                        }
+                                        Rectangle { visible: tl.sel !== null; x: (tl.sel?.c0 ?? 0) * termPage.cw; height: parent.height
+                                            width: Math.min(parent.width - x, ((tl.sel?.c1 ?? 0) - (tl.sel?.c0 ?? 0)) * termPage.cw)
+                                            color: Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.32) }
+                                        Text { width: parent.width; height: parent.height; text: tl.h; textFormat: Text.RichText; wrapMode: Text.NoWrap
+                                            color: app.fg; font.family: "monospace"; font.pixelSize: app.termFontPx; verticalAlignment: Text.AlignVCenter }
+                                    }
+                                    onContentHeightChanged: if (app.termFollow) Qt.callLater(termPage.toEnd)
+                                    onHeightChanged: if (app.termFollow) Qt.callLater(termPage.toEnd)
+                                }
+
+                                // con trỏ: đặc khi đang focus, viền khi không
+                                Rectangle {
+                                    id: termCursor
+                                    readonly property real cy: termView.y + (app.termSb + app.termCy) * termPage.lh - (termView.contentY - termView.originY)
+                                    x: termView.x + app.termCx * termPage.cw; y: cy
+                                    width: termPage.cw; height: termPage.lh; radius: 1
+                                    visible: termPage.running && app.termCv && app.termRows > 0 && cy >= termView.y - 1 && cy + height <= termView.y + termView.height + 1
+                                    color: termIn.activeFocus ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.55) : "transparent"
+                                    border.width: termIn.activeFocus ? 0 : 1; border.color: app.accent
+                                }
+                                // ô nhập ẩn đặt tại con trỏ: nhận phím và chữ từ IME (gõ tiếng Việt), gửi ngay cho pty rồi xoá
+                                TextInput {
+                                    id: termIn
+                                    x: termCursor.x; y: termCursor.y; width: 2; height: termPage.lh; opacity: 0
+                                    font.pixelSize: app.termFontPx
+                                    Keys.onShortcutOverride: e => { e.accepted = !((e.modifiers & Qt.ControlModifier) && (e.modifiers & Qt.ShiftModifier)); }
+                                    Keys.onPressed: e => { if (app.termKey(e)) e.accepted = true; }
+                                    onTextChanged: if (text !== "") { const t = text; text = ""; if (termPage.running) app.termText(t); }
+                                }
+                                // chữ đang soạn của bộ gõ (Unikey, Bamboo…: giữ cả từ tới khi gõ cách / Enter): vẽ tại con trỏ
+                                Rectangle {
+                                    visible: termIn.preeditText !== "" && termPage.running
+                                    x: termCursor.x; y: termCursor.y; z: 2
+                                    width: preTxt.implicitWidth + 2; height: termPage.lh; color: app.termBg
+                                    Text { id: preTxt; anchors.verticalCenter: parent.verticalCenter; text: termIn.preeditText; textFormat: Text.PlainText
+                                        color: app.fg; font.family: "monospace"; font.pixelSize: app.termFontPx; font.underline: true }
+                                    Rectangle { x: parent.width - 2; width: 2; height: parent.height; color: app.accent }
+                                }
+
+                                MouseArea {
+                                    id: termMouse
+                                    anchors.fill: termView
+                                    cursorShape: Qt.IBeamCursor
+                                    property var start: null
+                                    function cell(mx: real, my: real): var {
+                                        const r = Math.floor((my + termView.contentY - termView.originY) / termPage.lh);
+                                        return { r: Math.max(0, Math.min(termModel.count - 1, r)), c: Math.max(0, Math.round(mx / termPage.cw)) };
+                                    }
+                                    onPressed: m => { termIn.forceActiveFocus(); start = cell(m.x, m.y); app.termSel = null; }
+                                    onPositionChanged: m => {
+                                        if (!pressed || start === null) return;
+                                        if (m.y < 0) termPage.scrollBy(-1); else if (m.y > height) termPage.scrollBy(1);
+                                        const c = cell(m.x, m.y);
+                                        app.termSel = c.r === start.r && c.c === start.c ? null : { a: start, b: c };
+                                    }
+                                    onDoubleClicked: m => {
+                                        const c = cell(m.x, m.y), p = app.termPlain(termModel.get(c.r)?.h ?? "");
+                                        let a = Math.min(c.c, p.length), b = a;
+                                        while (a > 0 && /\S/.test(p[a - 1])) a--;
+                                        while (b < p.length && /\S/.test(p[b])) b++;
+                                        app.termSel = b > a ? { a: { r: c.r, c: a }, b: { r: c.r, c: b } } : null;
+                                    }
+                                    onWheel: w => {
+                                        const n = Math.round(-w.angleDelta.y / 120 * 3) || (w.angleDelta.y > 0 ? -1 : w.angleDelta.y < 0 ? 1 : 0);
+                                        if (app.termAlt && termPage.running) {
+                                            // màn hình phụ (vim, less, htop): cuộn chuột = phím mũi tên
+                                            for (let i = 0; i < Math.abs(n); i++) app.termWrite({ t: "key", k: n < 0 ? "up" : "down", m: 0 });
+                                        } else termPage.scrollBy(n);
+                                    }
+                                }
+
+                                // xuống cuối khi đang xem lại
+                                Rectangle {
+                                    visible: !app.termFollow && termModel.count > app.termRows
+                                    anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 14
+                                    implicitWidth: dnRow.implicitWidth + 20; implicitHeight: 30; radius: 15
+                                    color: app.dark ? "#2e2e31" : "#1d1d1f"
+                                    Row { id: dnRow; anchors.centerIn: parent; spacing: 6
+                                        Sym { text: "arrow_downward"; size: 15; color: "#fff"; anchors.verticalCenter: parent.verticalCenter }
+                                        Txt { text: app.tr("Xuống cuối", "Jump to bottom"); size: 12; color: "#fff"; anchors.verticalCenter: parent.verticalCenter } }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { termPage.toEnd(); termIn.forceActiveFocus(); } }
+                                }
+
+                                // phiên đã đóng
+                                Rectangle {
+                                    visible: app.termState === "exited"
+                                    anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16
+                                    implicitWidth: exRow.implicitWidth + 28; implicitHeight: 36; radius: 18
+                                    color: app.dark ? "#2e2e31" : "#1d1d1f"; border.width: 1; border.color: app.warn
+                                    Row { id: exRow; anchors.centerIn: parent; spacing: 8
+                                        Sym { text: "power_settings_new"; size: 16; color: app.warn; anchors.verticalCenter: parent.verticalCenter }
+                                        Txt { anchors.verticalCenter: parent.verticalCenter; size: 12; color: "#fff"
+                                            text: app.tr("Phiên đã kết thúc", "Session ended") + (app.termCode !== 0 ? app.tr(" (mã ", " (code ") + app.termCode + ")" : "")
+                                                + (app.termErr !== "" ? " · " + app.termErr : "") + app.tr("  ·  Enter để mở lại", "  ·  Enter to reconnect") }
+                                        Txt { anchors.verticalCenter: parent.verticalCenter; text: app.tr("Mở lại", "Reconnect"); size: 12; bold: true; color: app.accent
+                                            MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: { app.termStart(); termIn.forceActiveFocus(); } } }
+                                    }
                                 }
                             }
                         }
