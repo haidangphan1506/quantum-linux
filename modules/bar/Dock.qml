@@ -125,7 +125,8 @@ Variants {
         Component.onDestruction: if (DockTargets.dock === dock) { DockTargets.dock = null; DockTargets.taskbar = null; }
 
         screen: modelData
-        visible: shown || card.opacity > 0.01
+        // «Ocultar barra y dock» (Centro de control / Dock y Escritorio): no se muestra nada
+        visible: (shown || card.opacity > 0.01) && !Settings.layout.chromeHidden
         WlrLayershell.namespace: "quantum-dock"
         WlrLayershell.layer: WlrLayer.Top
         anchors {
@@ -140,7 +141,7 @@ Variants {
         readonly property bool popup: (hoverGroup !== null && hoverItem !== null) || menuGroup !== null
         implicitWidth: vertical ? 360 : 0
         implicitHeight: vertical ? 0 : 360
-        exclusiveZone: shown && !autohide ? barH + gap + (floating ? 4 : 0) : 0
+        exclusiveZone: shown && !autohide && !Settings.layout.chromeHidden ? barH + gap + (floating ? 4 : 0) : 0
         // Al activar / desactivar «Ocultar automáticamente» cambia la zona de trabajo: las ventanas
         // que estaban a pantalla completa se ajustan a la nueva (minimize.lua: cael_refit).
         property int lastZone: exclusiveZone

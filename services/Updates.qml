@@ -70,12 +70,33 @@ Singleton {
     // Abre una terminal con paru / pacman (solo Arch + Hyprland + Caelestia, sin quantum-update).
     // Al terminar el comando se vuelve a revisar solo (IPC inmediato + al cerrarse la terminal).
     function update(): void {
-        if (!updateProc.running) updateProc.running = true;
+        if (updateProc.running) return;
+        updateProc.pkgArg = "";
+        updateProc.running = true;
+    }
+    // Chọn từng gói để cập nhật (không cập nhật tất cả)
+    property var selected: ({})         // { tên: true }
+    readonly property int selectedCount: Object.keys(selected).length
+    function isSelected(name: string): bool { return selected[name] === true; }
+    function toggle(name: string): void {
+        const s = Object.assign({}, selected);
+        if (s[name]) delete s[name]; else s[name] = true;
+        selected = s;
+    }
+    function selectAll(on: bool): void {
+        const s = {};
+        if (on) for (const it of list) s[it.name] = true;
+        selected = s;
+    }
+    function updateSelected(): void {
+        if (updateProc.running || selectedCount === 0) return;
+        updateProc.pkgArg = Object.keys(selected).join(" ");
+        updateProc.running = true;
     }
     // Tiến trình từng gói (scripts/install-progress.py ghi file, xem InstallProgress.qml).
     // «script» giả lập TTY để pacman vẫn in thanh tải xuống; terminal vẫn thấy đầy đủ.
     readonly property string progressFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quantum/install-progress.json"
-    property var progress: ({ active: false, total: 0, done: 0, percent: 0, packages: [] })
+    property var progress: ({ active: false, total: 0, done: 0, percent: 0, packages: [], log: [] })
     readonly property bool installing: progress.active === true
     FileView {
         path: root.progressFile
@@ -87,15 +108,20 @@ Singleton {
         }
     }
 
+    // Chạy nền, không mở terminal: toàn bộ tiến trình hiện trong popup (InstallPopup.qml).
+    // --noconfirm: không hỏi Y/n; --skipreview: bỏ bước xem PKGBUILD của AUR;
+    // mật khẩu hỏi qua hộp thoại polkit (pkexec) thay vì sudo trong terminal.
     Process {
         id: updateProc
-        command: ["kitty", "--title", "Actualización de software", "bash", "-c",
-            "set -o pipefail; if command -v paru >/dev/null; then C='paru -Syu'; else C='sudo pacman -Syu'; fi; " +
-            "script -qfec \"$C\" /dev/null | python3 \"$1\"; " +
-            "qs -c caelestia ipc call updates check >/dev/null 2>&1; " +
-            "printf '\\nListo. Pulsa Enter para cerrar.'; read _",
-            "bash", Quickshell.shellDir + "/scripts/install-progress.py"]
-        onExited: { root.check(); root.checkReboot(); }
+        property string pkgArg: ""      // vacío = cập nhật tất cả; có tên = chỉ các gói đó
+        command: ["bash", "-c",
+            "set -o pipefail; " +
+            "if [ -n \"$2\" ]; then read -ra P <<< \"$2\"; ARGS=\"-S --needed $(printf '%q ' \"${P[@]}\")\"; else ARGS='-Syu'; fi; " +
+            "if command -v paru >/dev/null; then C=\"paru --sudo pkexec --noconfirm --skipreview $ARGS\"; else C=\"pkexec pacman --noconfirm $ARGS\"; fi; " +
+            "script -qfec \"$C\" /dev/null | python3 \"$1\"; rc=$?; " +
+            "[ $rc -ne 0 ] && notify-send -u critical -a 'Quantum Linux' 'Cập nhật không thành công' 'Chạy lại hoặc kiểm tra bằng: paru -Syu'; exit $rc",
+            "bash", Quickshell.shellDir + "/scripts/install-progress.py", pkgArg]
+        onExited: { root.selected = ({}); root.check(); root.checkReboot(); }
     }
 
     // primera revisión 2 min después de iniciar sesión, luego cada 3 días
@@ -111,7 +137,8 @@ Singleton {
 
     Process {
         id: proc
-        command: ["sh", "-c", "checkupdates 2>/dev/null"]
+        // repo chính thức (checkupdates) + AUR (paru -Qua, không cần sudo)
+        command: ["sh", "-c", "checkupdates 2>/dev/null; if command -v paru >/dev/null; then paru -Qua 2>/dev/null; fi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const quantum = {};
@@ -119,7 +146,7 @@ Singleton {
                 for (const line of text.split("\n")) {
                     if (line.startsWith("#")) { quantum[line.slice(1)] = true; continue; }
                     const m = line.match(/^(\S+) (\S+) -> (\S+)/);
-                    if (m) items.push({ name: m[1], from: m[2], to: m[3] });
+                    if (m && !items.some(i => i.name === m[1])) items.push({ name: m[1], from: m[2], to: m[3] });
                 }
                 for (const it of items) it.quantum = !!quantum[it.name];
                 items.sort((a, b) => (b.quantum - a.quantum) || a.name.localeCompare(b.name));

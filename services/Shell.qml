@@ -200,5 +200,7 @@ Singleton {
         function gameMode(): void { root.setGameMode(!root.gameMode); }
         function brightnessUp(): void { Brightness.step(0.05); }
         function brightnessDown(): void { Brightness.step(-0.05); }
+        // mostrar / ocultar barra y dock: qs -c quantum ipc call shell chrome
+        function chrome(): void { Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden); }
     }
 }
