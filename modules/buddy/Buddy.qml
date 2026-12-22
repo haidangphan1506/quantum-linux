@@ -8,22 +8,16 @@ import qs.services
 // Linh vật nổi trên desktop: lớp trong suốt phủ màn hình, chỉ thân linh vật (và menu)
 // nhận chuột. Kéo để đổi chỗ, click để vuốt ve, chuột phải mở menu (đổi nhân vật).
 // Chỉ đọc dữ liệu (CPU, thời tiết, con trỏ) khi nhân vật cần đến nó đang hiện.
-// Bật/tắt: qs -c caelestia ipc call buddy toggle
+// Bật/tắt: qs -c caelestia ipc call buddy toggle · đi dạo quanh viền màn hình: ... ipc call buddy roam
 PanelWindow {
     id: win
 
-    property bool loaded: false
+    readonly property bool loaded: BuddyState.loaded
     property bool placed: false
-    readonly property string who: visible ? state.character : ""
+    readonly property string who: visible ? BuddyState.character : ""
     readonly property var battery: UPower.displayDevice
 
-    function setCharacter(id: string): void {
-        if (!["mochi", "may", "dom", "bit", "muop", "nam"].includes(id))
-            return;
-        state.character = id;
-        state.enabled = true;
-        file.writeAdapter();
-    }
+    function setCharacter(id: string): void { BuddyState.setCharacter(id); }
 
     // Đốm: bật đo CPU
     property bool measuring: false
@@ -71,7 +65,7 @@ PanelWindow {
         }
     }
 
-    visible: loaded && state.enabled
+    visible: loaded && BuddyState.enabled
     screen: Quickshell.screens[0]
     WlrLayershell.layer: WlrLayer.Top    // app toàn màn hình che được
     WlrLayershell.namespace: "quantum-buddy"
@@ -87,58 +81,46 @@ PanelWindow {
     function place(): void {
         if (placed || !loaded || mochi.width <= 0 || mochi.height <= 0)
             return;
-        mochi.petX = state.x * (mochi.width - mochi.petW);
-        mochi.petY = state.y * (mochi.height - mochi.petH);
+        mochi.petX = BuddyState.x * (mochi.width - mochi.petW);
+        mochi.petY = BuddyState.y * (mochi.height - mochi.petH);
         placed = true;
         mochi.speak(mochi.hello(), 3);
     }
 
     function remember(): void {
-        state.x = mochi.petX / Math.max(1, mochi.width - mochi.petW);
-        state.y = mochi.petY / Math.max(1, mochi.height - mochi.petH);
-        file.writeAdapter();
+        BuddyState.setPlace(mochi.petX / Math.max(1, mochi.width - mochi.petW),
+                            mochi.petY / Math.max(1, mochi.height - mochi.petH));
+    }
+
+    function setRoam(on: bool): void {
+        BuddyState.setRoam(on);
+        mochi.speak(on ? "Đi dạo thôi!" : "Mình ở yên đây nhé", 2);
     }
 
     function setEnabled(on: bool): void {
-        state.enabled = on;
+        BuddyState.setEnabled(on);
         mochi.menuOpen = false;
-        file.writeAdapter();
     }
 
     onLoadedChanged: place()
 
-    FileView {
-        id: file
-        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quantum/buddy.json"
-        printErrors: false
-        onLoaded: win.loaded = true
-        onLoadFailed: error => { if (error === FileViewError.FileNotFound) win.loaded = true; }
-
-        JsonAdapter {
-            id: state
-            property bool enabled: true
-            property real x: 0.9
-            property real y: 1.0
-            property string character: "mochi"
-        }
-    }
-
     IpcHandler {
         target: "buddy"
-        function toggle(): void { win.setEnabled(!state.enabled); }
+        function toggle(): void { win.setEnabled(!BuddyState.enabled); }
         function show(): void { win.setEnabled(true); }
         function hide(): void { win.setEnabled(false); }
         function wave(): void { mochi.wave(); }
         function feed(): void { mochi.feed(); }
         function sleep(): void { mochi.toggleSleep(); }
         function character(id: string): void { win.setCharacter(id); }
+        function roam(): void { win.setRoam(!BuddyState.roam); }
     }
 
     BuddyPet {
         id: mochi
         anchors.fill: parent
         dark: Theme.dark
-        character: state.character
+        character: BuddyState.character
         load: SysInfo.cpu
         weather: Weather.ready ? Weather.code : -1
         night: !Weather.day
@@ -150,7 +132,10 @@ PanelWindow {
         running: win.visible
         onWidthChanged: win.place()
         onHeightChanged: win.place()
+        roam: BuddyState.roam
         onDropped: win.remember()
+        onSettled: win.remember()
+        onRoamToggled: win.setRoam(!BuddyState.roam)
         onHideRequested: win.setEnabled(false)
     }
 }

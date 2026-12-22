@@ -1141,7 +1141,7 @@ ShellRoot {
         { id: "connect", on: true, sound: "startup", icon: "cable", title: tr("Vào VPS", "Connected to VPS"),
           sub: tr("Dashboard vừa kết nối được tới máy (không tính khi tự nối lại)", "The dashboard just connected to the machine (not on automatic reconnects)") },
         { id: "login_ok", on: true, sound: "alarm", icon: "login", title: tr("Đăng nhập thành công từ IP lạ", "Successful login from an unknown IP"),
-          sub: tr("Phiên SSH mới từ IP không nằm trong ignoreip của fail2ban", "A new SSH session from an IP that is not in fail2ban's ignoreip") },
+          sub: tr("Đăng nhập bằng mật khẩu thành công từ IP không nằm trong ignoreip của fail2ban (đăng nhập bằng key không báo)", "A successful password login from an IP that is not in fail2ban's ignoreip (key logins are not reported)") },
         { id: "allowed", on: true, sound: "toggle-on", icon: "verified_user", title: tr("Đăng nhập từ IP cho phép", "Login from an allowed IP"),
           sub: tr("Đăng nhập thành công từ IP trong ignoreip của fail2ban (thay cho âm trên)", "Successful login from an IP in fail2ban's ignoreip (replaces the sound above)") },
         { id: "login_fail", on: true, sound: "error", icon: "gpp_bad", title: tr("Đăng nhập thất bại", "Failed login"),
@@ -1231,6 +1231,8 @@ ShellRoot {
     }
     // sự kiện từ collector: login_ok từ IP cho phép dùng mục "allowed" (âm riêng), còn lại giữ nguyên tên
     function onSecEvent(m: var): void {
+        // login_ok từ IP lạ chỉ cảnh báo khi đăng nhập bằng password; publickey từ IP lạ bỏ qua
+        if (m.k === "login_ok" && m.allowed !== true && String(m.method ?? "") !== "password") return;
         const k = m.k === "login_ok" ? (m.allowed === true ? "allowed" : "login_ok") : String(m.k);
         if (!["login_ok", "allowed", "login_fail", "ban", "unban"].includes(k)) return;
         evFire(k, { ip: String(m.ip ?? ""), user: String(m.user ?? ""), method: String(m.method ?? ""), jail: String(m.jail ?? "") });
@@ -2086,7 +2088,9 @@ ShellRoot {
 
                                 ListView {
                                     id: termView
-                                    x: 12; y: 10; width: parent.width - 24; height: parent.height - 20
+                                    // chiều cao khớp đúng bội số dòng: nếu không, bám cuối làm dòng trên cùng bị cắt nửa chữ
+                                    x: 12; y: 10; width: parent.width - 24
+                                    height: Math.max(termPage.lh, Math.floor((parent.height - 20) / termPage.lh) * termPage.lh)
                                     model: termModel; interactive: false; clip: true; boundsBehavior: Flickable.StopAtBounds
                                     cacheBuffer: 0; reuseItems: true
                                     delegate: Item {
