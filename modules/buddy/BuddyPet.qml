@@ -1,16 +1,15 @@
 import QtQuick
-import "sprites.js" as Sprites
 
 // Mochi: hình vẽ, hành vi và thao tác chuột. Chỉ dùng QtQuick (cửa sổ nổi nằm ở
 // Buddy.qml) nên chạy thử được ngoài Quickshell.
 Item {
     id: root
 
-    property int pixel: 5           // cạnh một điểm ảnh của sprite
+    property int pixel: 5           // cỡ: số px cho mỗi đơn vị vẽ
     property bool running: true
     property bool dark: true
 
-    // Góc trên trái của thân (18 × 19 điểm ảnh, tính cả mầm lá và chân).
+    // Góc trên trái của thân (18 × 19 đơn vị, tính cả mầm lá và chân).
     property real petX: 0
     property real petY: 0
     readonly property int petW: 18 * pixel
@@ -147,108 +146,188 @@ Item {
     }
 
     Timer {
-        interval: 50
+        interval: 33
         repeat: true
         running: root.running && root.visible
         onTriggered: {
-            root.step(0.05);
-            art.refresh();
+            root.step(0.033);
+            art.requestPaint();
         }
     }
 
+    // Vẽ bằng đường cong khử răng cưa; toạ độ tính theo đơn vị (nhân với `pixel`).
     Canvas {
         id: art
 
         // chừa lề quanh thân cho tim, «zzz», chấm suy nghĩ
         readonly property int padX: 11
         readonly property int padY: 10
-        property string frame: ""
 
         x: Math.round(root.petX) - padX * root.pixel
         y: Math.round(root.petY - root.hop) - padY * root.pixel
         width: (18 + 2 * padX) * root.pixel
         height: (19 + padY) * root.pixel
+        antialiasing: true
 
-        readonly property bool moving: root.mood === "walk" && !root.held
-        readonly property int beat: Math.floor(root.clock * (moving ? 7 : 1.6)) % 2
-
-        // chỉ vẽ lại khi hình thật sự đổi
-        function refresh() {
-            const tick = ["wave", "love", "sleep", "think"].includes(root.mood) ? Math.floor(root.clock * 6) : 0;
-            const next = [root.mood, root.dir, beat, root.blink < 0, root.hop > 0, root.held,
-                          Math.floor(root.clock * 2) % 2, tick, root.petX + root.petW * 2 < root.width].join();
-            if (next !== frame) {
-                frame = next;
-                requestPaint();
-            }
+        function oval(ctx, cx, cy, rx, ry, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(cx - rx, cy - ry, 2 * rx, 2 * ry);
+            ctx.fill();
         }
 
-        function blit(ctx, sprite, col, row, flip) {
-            const s = root.pixel;
-            for (let y = 0; y < sprite.length; y++) {
-                const line = sprite[y];
-                for (let x = 0; x < line.length; x++) {
-                    const ch = line[flip ? line.length - 1 - x : x];
-                    if (ch === ".")
-                        continue;
-                    ctx.fillStyle = Sprites.palette[ch];
-                    ctx.fillRect((col + x) * s, (row + y) * s, s, s);
-                }
-            }
+        function line(ctx, points, color, width) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.moveTo(points[0], points[1]);
+            for (let i = 2; i < points.length; i += 2)
+                ctx.lineTo(points[i], points[i + 1]);
+            ctx.stroke();
+        }
+
+        // lá nhọn hai đầu, từ cuống (x, y) tới ngọn (tx, ty)
+        function leaf(ctx, x, y, tx, ty) {
+            const mx = (x + tx) / 2, my = (y + ty) / 2;
+            const nx = (y - ty) * 0.45, ny = (tx - x) * 0.45;
+            ctx.fillStyle = "#70be48";
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.quadraticCurveTo(mx + nx, my + ny, tx, ty);
+            ctx.quadraticCurveTo(mx - nx, my - ny, x, y);
+            ctx.fill();
+        }
+
+        function heart(ctx, cx, cy) {
+            ctx.fillStyle = "#ff8fa3";
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 2.6);
+            ctx.bezierCurveTo(cx - 5, cy - 0.6, cx - 2.6, cy - 4, cx, cy - 1.4);
+            ctx.bezierCurveTo(cx + 2.6, cy - 4, cx + 5, cy - 0.6, cx, cy + 2.6);
+            ctx.fill();
         }
 
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();
+            ctx.scale(root.pixel, root.pixel);
+            ctx.translate(padX, padY);
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
             const mood = root.mood;
+            const t = root.clock;
             const air = root.hop > 0 || root.held;
-            const squash = !air && (mood === "sleep" || (!moving && beat === 1));
-            const body = squash ? Sprites.squash : Sprites.body;
-            const flip = root.dir < 0;
-            const left = padX;
-            const feetTop = padY + 17;
-            const top = feetTop - body.length;
+            const moving = mood === "walk" && !root.held;
+            const step = moving && !air ? Math.sin(t * 14) : 0;
+            // nhịp thở: thân hạ xuống và phình ngang một chút
+            const squash = air ? 0 : mood === "sleep" ? 1.6 + 0.4 * Math.sin(t * 2)
+                         : moving ? 0.4 * Math.abs(step) : 0.5 + 0.5 * Math.sin(t * 3);
+            const top = 4 + squash;
+            const base = 17.4;
+            const half = 8.6 + squash * 0.3;
 
-            blit(ctx, moving && !air ? Sprites.feet[beat ? "step1" : "step2"] : Sprites.feet.stand, left, feetTop, flip);
-            blit(ctx, body, left, top);
-            blit(ctx, Sprites.sprout[Math.floor(root.clock * 2) % 2], left + 6, top - 4);
+            // chân
+            oval(ctx, 6 + step, 18 - Math.max(0, step), 1.9, 1.2, "#184e56");
+            oval(ctx, 12 - step, 18 - Math.max(0, -step), 1.9, 1.2, "#184e56");
 
-            const look = mood === "walk" ? root.dir : 0;
-            const eyes = mood === "sleep" || root.blink < 0 ? Sprites.eyes.blink
-                       : mood === "love" ? Sprites.eyes.happy
-                       : mood === "think" ? Sprites.eyes.up : Sprites.eyes.open;
-            const eyeY = top + 5;
-            blit(ctx, eyes, left + 5 + look, eyeY);
-            blit(ctx, eyes, left + 11 + look, eyeY);
-            blit(ctx, ["pp"], left + 3 + look, eyeY + 3);
-            blit(ctx, ["pp"], left + 13 + look, eyeY + 3);
-            const mouth = mood === "love" || mood === "wave" ? ["eeee", ".pp."] : air ? [".ee.", ".ee."] : [".ee."];
-            blit(ctx, mouth, left + 7 + look, eyeY + 3);
+            // thân
+            const shade = ctx.createLinearGradient(0, top, 0, base);
+            shade.addColorStop(0, "#7fe0cf");
+            shade.addColorStop(0.55, "#54c9b8");
+            shade.addColorStop(1, "#349a96");
+            ctx.fillStyle = shade;
+            ctx.strokeStyle = "#184e56";
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(9, top);
+            ctx.bezierCurveTo(9 + half * 0.7, top, 9 + half, top + 4, 9 + half, base - 4.5);
+            ctx.bezierCurveTo(9 + half, base - 1, 9 + half * 0.65, base, 9, base);
+            ctx.bezierCurveTo(9 - half * 0.65, base, 9 - half, base - 1, 9 - half, base - 4.5);
+            ctx.bezierCurveTo(9 - half, top + 4, 9 - half * 0.7, top, 9, top);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            line(ctx, [3.4, top + 4.2, 4.2, top + 2.8, 5.8, top + 1.8], "#c4f6ea", 0.9);
 
+            // mầm lá, đung đưa nhẹ
+            const sway = 0.5 * Math.sin(t * 2.5);
+            line(ctx, [9, top + 0.1, 9 + sway * 0.4, top - 2.4], "#468034", 0.7);
+            leaf(ctx, 9 + sway * 0.4, top - 2.2, 4.8 + sway, top - 4);
+            leaf(ctx, 9 + sway * 0.4, top - 2.2, 12.8 + sway, top - 3.6);
+
+            // mặt
+            const look = moving ? root.dir * 0.8 : 0;
+            const eyeY = top + 6.4;
+            for (const ex of [6 + look, 12 + look]) {
+                if (mood === "sleep" || root.blink < 0)
+                    line(ctx, [ex - 1, eyeY, ex + 1, eyeY], "#14222e", 0.55);
+                else if (mood === "love")
+                    line(ctx, [ex - 1, eyeY + 0.4, ex, eyeY - 0.7, ex + 1, eyeY + 0.4], "#14222e", 0.55);
+                else {
+                    const up = mood === "think" ? -0.6 : 0;
+                    oval(ctx, ex, eyeY + up, 1.05, 1.45, "#14222e");
+                    oval(ctx, ex + 0.35, eyeY + up - 0.55, 0.42, 0.42, "#ffffff");
+                }
+            }
+            oval(ctx, 3.9 + look, eyeY + 2, 1.15, 0.65, "#ff8fa3");
+            oval(ctx, 14.1 + look, eyeY + 2, 1.15, 0.65, "#ff8fa3");
+
+            const mx = 9 + look, my = eyeY + 2;
+            if (air)
+                oval(ctx, mx, my + 0.4, 0.8, 0.95, "#14222e");
+            else {
+                const open = mood === "love" || mood === "wave";
+                ctx.beginPath();
+                ctx.moveTo(mx - 1.2, my);
+                ctx.quadraticCurveTo(mx, my + (open ? 2.6 : 1.2), mx + 1.2, my);
+                ctx.strokeStyle = ctx.fillStyle = "#14222e";
+                ctx.lineWidth = 0.45;
+                if (open) {
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.stroke();
+            }
+
+            // hiệu ứng theo tâm trạng, ở phía còn chỗ
             const rightSide = root.petX + root.petW * 2 < root.width;
-            const side = rightSide ? left + 18 : left - 8;
-            if (mood === "wave")
-                blit(ctx, Sprites.hand, rightSide ? left + 16 : left - 2,
-                     top + 3 - (Math.floor(root.clock * 6) % 2) * 2);
-            else if (mood === "love")
-                blit(ctx, Sprites.heart, side, top - 3 - Math.floor(root.clock * 3) % 3);
-            else if (mood === "sleep") {
-                const drift = Math.floor(root.clock * 2) % 4;
-                blit(ctx, Sprites.zed, side + drift, top - drift * 2);
+            const sx = rightSide ? 21 : -3;
+            if (mood === "wave") {
+                const lift = Math.sin(t * 12);
+                const hx = rightSide ? 18.6 : -0.6;
+                oval(ctx, hx + lift * 0.4, top + 4 + lift, 1.6, 1.6, "#54c9b8");
+                ctx.lineWidth = 0.6;
+                ctx.strokeStyle = "#184e56";
+                ctx.stroke();
+            } else if (mood === "love") {
+                heart(ctx, sx, top - 1 - (t * 4) % 3);
+            } else if (mood === "sleep") {
+                const d = (t * 1.5) % 3;
+                const zx = sx - 1 + d, zy = top - d * 2;
+                line(ctx, [zx, zy, zx + 2.4, zy, zx, zy + 2.6, zx + 2.4, zy + 2.6], "#96a0be", 0.6);
             } else if (mood === "think") {
-                for (let i = 0; i < Math.floor(root.clock * 3) % 4; i++)
-                    blit(ctx, Sprites.dot, side + i * 3, top + 1 - i);
+                for (let i = 0; i < Math.floor(t * 3) % 4; i++)
+                    oval(ctx, sx + (rightSide ? 1 : -1) * i * 2.6, top + 2 - i, 0.6 + i * 0.25, 0.6 + i * 0.25, "#ffffff");
             }
         }
     }
 
+    // bánh
     Canvas {
         visible: root.snackOut
         x: root.snackX
         y: root.snackY
         width: 5 * root.pixel
         height: 3 * root.pixel
-        onPaint: art.blit(getContext("2d"), Sprites.snack, 0, 0)
+        antialiasing: true
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.reset();
+            ctx.scale(root.pixel, root.pixel);
+            art.oval(ctx, 2.5, 1.7, 2.4, 1.2, "#aa6e32");
+            art.oval(ctx, 2.5, 1.3, 2.4, 1.2, "#ffcf5c");
+        }
     }
 
     Item {
