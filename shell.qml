@@ -30,6 +30,7 @@ import "modules/about"
 import "modules/effects"
 import "modules/preview"
 import "modules/stage"
+import "modules/buddy"
 
 // Quantum Shell: el escritorio de Quantum Linux.
 // Primero aparece la pantalla de carga (liviana) y el resto se carga de fondo, sin
@@ -81,6 +82,8 @@ ShellRoot {
             Switcher {}
             Launchpad {}
             StageManager {}
+            // Mochi, linh vật nổi trên desktop
+            Buddy {}
         }
     }
 }
