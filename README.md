@@ -48,12 +48,22 @@ Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module 
 `Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad).
 Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem `grep -rn IpcHandler .`).
 
-### Mochi (linh vật desktop)
+### Linh vật desktop
 
-Cục mochi nổi trên desktop (`modules/buddy/`): kéo để đổi chỗ, click để vuốt ve, chuột phải mở menu
-(vẫy chào, cho ăn, đi ngủ, ẩn). App toàn màn hình sẽ che Mochi. Vị trí và trạng thái ẩn/hiện lưu ở
-`~/.config/quantum/buddy.json`. Bật/tắt: `qs -c caelestia ipc call buddy toggle`.
-Bản chạy trong terminal: `python3 scripts/terminal-buddy.py`.
+Một linh vật nổi trên desktop (`modules/buddy/`): kéo để đổi chỗ, click để vuốt ve, chuột phải mở menu
+(đổi nhân vật, vẫy chào, cho ăn, đi ngủ, ẩn). App toàn màn hình sẽ che nó.
+
+| Nhân vật | `id` | Hành vi riêng |
+|---|---|---|
+| Mochi | `mochi` | linh vật mặc định |
+| Mây | `may` | bay lơ lửng; mưa, tuyết, nắng, trăng theo thời tiết (dùng `services/Weather`, định vị theo IP hoặc thành phố đã chọn) |
+| Đốm | `dom` | cháy to theo tải CPU |
+| Bít | `bit` | báo pin yếu, sạc, số thông báo, bản cập nhật |
+| Mướp | `muop` | nhìn và đuổi theo con trỏ (`hyprctl cursorpos`), ngủ cuộn tròn |
+| Nấm | `nam` | nhắc nghỉ mắt mỗi 20 phút, uống nước mỗi 45 phút |
+
+Lựa chọn và vị trí lưu ở `~/.config/quantum/buddy.json`. IPC: `qs -c caelestia ipc call buddy toggle`,
+`... buddy character muop`. Bản Mochi chạy trong terminal: `python3 scripts/terminal-buddy.py`.
 
 ## Cấu trúc
 

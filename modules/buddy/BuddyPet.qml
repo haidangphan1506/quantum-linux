@@ -1,6 +1,7 @@
 import QtQuick
+import "draw.js" as Draw
 
-// Mochi: hình vẽ, hành vi và thao tác chuột. Chỉ dùng QtQuick (cửa sổ nổi nằm ở
+// Linh vật desktop (Mochi và bạn bè): hành vi và thao tác chuột. Chỉ dùng QtQuick (cửa sổ nổi nằm ở
 // Buddy.qml) nên chạy thử được ngoài Quickshell.
 Item {
     id: root
@@ -8,6 +9,23 @@ Item {
     property int pixel: 5           // cỡ: số px cho mỗi đơn vị vẽ
     property bool running: true
     property bool dark: true
+
+    // Nhân vật đang chọn và dữ liệu hệ thống cho hành vi riêng (-1 = không biết).
+    property string character: "mochi"
+    readonly property string petName: Draw.info(character).name
+    property real load: 0           // Đốm: CPU 0..1
+    property int weather: -1        // Mây: mã WMO
+    property bool night: false
+    property real battery: -1       // Bít: 0..1
+    property bool charging: false
+    property int notifs: 0
+    property int updates: 0
+    property real cursorX: -1       // Mướp: con trỏ, theo toạ độ của Item này
+    property real cursorY: -1
+    property real waterEvery: 45 * 60   // Nấm: giây giữa hai lần nhắc
+    property real eyesEvery: 20 * 60
+    property double waterAt: 0
+    property double eyesAt: 0
 
     // Góc trên trái của thân (18 × 19 đơn vị, tính cả mầm lá và chân).
     property real petX: 0
@@ -29,6 +47,7 @@ Item {
     property real snackX: 0
     property real snackY: 0
     property bool menuOpen: false
+    property bool choosing: false   // menu đang ở trang chọn nhân vật
     readonly property bool held: drag.active
 
     // Vùng nhận chuột: cửa sổ dùng làm mask, phần còn lại click xuyên qua.
@@ -37,6 +56,7 @@ Item {
 
     signal dropped()        // vừa được kéo thả tới chỗ mới
     signal hideRequested()
+    signal characterChosen(string id)
 
     function speak(text, seconds) {
         say = text;
@@ -48,6 +68,7 @@ Item {
         moodLeft = seconds;
     }
 
+    function hello() { return Draw.info(character).hello; }
     function wave() { setMood("wave", 2); speak("Chào bạn!"); }
     function pet() { setMood("love", 2.2); speak("Hihi, thích quá~"); }
     function think() { setMood("think", 4); speak("Để mình nghĩ đã...", 4); }
@@ -82,13 +103,103 @@ Item {
         petY = Math.max(0, Math.min(height - petH, petY));
     }
 
+    onMenuOpenChanged: if (!menuOpen) choosing = false
+
+    onCharacterChanged: {
+        snackOut = false;
+        setMood("idle", 2);
+        resetReminders();
+        speak(Draw.info(character).hello, 3);
+        warnBattery();
+    }
+
+    onBatteryChanged: warnBattery()
+    onChargingChanged: {
+        if (character !== "bit")
+            return;
+        if (charging)
+            speak("Đang sạc, ngon lành!");
+        else
+            warnBattery();
+    }
+    property bool batteryWarned: false
+    function warnBattery() {
+        const low = battery >= 0 && battery <= 0.2 && !charging;
+        if (low && !batteryWarned && character === "bit")
+            speak("Pin còn " + Math.round(battery * 100) + "%, cắm sạc đi!", 5);
+        batteryWarned = low && character === "bit";
+    }
+
+    property int lastNotifs: 0
+    onNotifsChanged: {
+        if (character === "bit" && notifs > lastNotifs)
+            speak("Bạn có " + notifs + " thông báo", 3);
+        lastNotifs = notifs;
+    }
+    onUpdatesChanged: if (character === "bit" && updates > 0)
+        speak("Có " + updates + " bản cập nhật", 4)
+
+    property bool overheated: false
+    onLoadChanged: {
+        if (load > 0.8 && !overheated && character === "dom")
+            speak("Nóng quá! CPU " + Math.round(load * 100) + "%", 3);
+        overheated = load > (overheated ? 0.6 : 0.8);
+    }
+
+    // câu trả lời khi chọn «Tình trạng» trong menu
+    function report() {
+        if (character === "bit")
+            speak((battery < 0 ? "Không có pin" : "Pin " + Math.round(battery * 100) + "%")
+                  + " · " + notifs + " thông báo · " + updates + " cập nhật", 5);
+        else if (character === "dom")
+            speak("CPU đang dùng " + Math.round(load * 100) + "%", 4);
+        else if (character === "may")
+            speak(weather < 0 ? "Mình chưa lấy được thời tiết" : weatherText(), 4);
+    }
+
+    function weatherText() {
+        const c = weather;
+        return c >= 95 ? "Đang có dông, cẩn thận nhé" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "Trời có tuyết"
+             : c >= 51 ? "Trời mưa, nhớ mang ô" : c >= 45 ? "Trời có sương mù" : c === 3 ? "Trời nhiều mây"
+             : "Trời quang, đẹp quá";
+    }
+
+    function resetReminders() {
+        waterAt = Date.now() + waterEvery * 1000;
+        eyesAt = Date.now() + eyesEvery * 1000;
+    }
+
+    function remind() {
+        const now = Date.now();
+        let text = "";
+        if (now >= waterAt) {
+            text = "Uống nước đi nào!";
+            waterAt = now + waterEvery * 1000;
+        }
+        if (now >= eyesAt) {
+            text = "Nghỉ mắt 20 giây, nhìn ra xa nhé";
+            eyesAt = now + eyesEvery * 1000;
+        }
+        if (text) {
+            setMood("wave", 4);
+            speak(text, 12);
+            jump();
+        }
+    }
+
+    Component.onCompleted: resetReminders()
+
     onWidthChanged: clamp()
     onHeightChanged: clamp()
 
     // Tự chọn việc tiếp theo khi không ai nhờ gì.
     function wander() {
         const roll = Math.random();
-        if (mood !== "idle" || roll < 0.45)
+        const gap = cursorX - (petX + petW / 2);
+        if (character === "muop" && mood === "idle" && cursorX >= 0 && Math.abs(gap) > petW * 1.5 && roll < 0.5) {
+            dir = gap > 0 ? 1 : -1;
+            setMood("walk", Math.min(3, Math.abs(gap) / 90));
+        } else if (mood !== "idle" || roll < 0.45)
             setMood("idle", 2 + Math.random() * 4);
         else if (roll < 0.75) {
             dir = Math.random() < 0.5 ? -1 : 1;
@@ -117,6 +228,8 @@ Item {
 
         if (held || menuOpen)
             return;
+        if (character === "nam")
+            remind();
         moodLeft -= dt;
 
         if (snackOut) {
@@ -166,150 +279,37 @@ Item {
         x: Math.round(root.petX) - padX * root.pixel
         y: Math.round(root.petY - root.hop) - padY * root.pixel
         width: (18 + 2 * padX) * root.pixel
-        height: (19 + padY) * root.pixel
+        height: (22 + padY) * root.pixel    // + chỗ cho mưa, quầng lửa
         antialiasing: true
-
-        function oval(ctx, cx, cy, rx, ry, color) {
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.ellipse(cx - rx, cy - ry, 2 * rx, 2 * ry);
-            ctx.fill();
-        }
-
-        function line(ctx, points, color, width) {
-            ctx.strokeStyle = color;
-            ctx.lineWidth = width;
-            ctx.beginPath();
-            ctx.moveTo(points[0], points[1]);
-            for (let i = 2; i < points.length; i += 2)
-                ctx.lineTo(points[i], points[i + 1]);
-            ctx.stroke();
-        }
-
-        // lá nhọn hai đầu, từ cuống (x, y) tới ngọn (tx, ty)
-        function leaf(ctx, x, y, tx, ty) {
-            const mx = (x + tx) / 2, my = (y + ty) / 2;
-            const nx = (y - ty) * 0.45, ny = (tx - x) * 0.45;
-            ctx.fillStyle = "#70be48";
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.quadraticCurveTo(mx + nx, my + ny, tx, ty);
-            ctx.quadraticCurveTo(mx - nx, my - ny, x, y);
-            ctx.fill();
-        }
-
-        function heart(ctx, cx, cy) {
-            ctx.fillStyle = "#ff8fa3";
-            ctx.beginPath();
-            ctx.moveTo(cx, cy + 2.6);
-            ctx.bezierCurveTo(cx - 5, cy - 0.6, cx - 2.6, cy - 4, cx, cy - 1.4);
-            ctx.bezierCurveTo(cx + 2.6, cy - 4, cx + 5, cy - 0.6, cx, cy + 2.6);
-            ctx.fill();
-        }
 
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();
             ctx.scale(root.pixel, root.pixel);
             ctx.translate(padX, padY);
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
 
             const mood = root.mood;
             const t = root.clock;
             const air = root.hop > 0 || root.held;
             const moving = mood === "walk" && !root.held;
             const step = moving && !air ? Math.sin(t * 14) : 0;
-            // nhịp thở: thân hạ xuống và phình ngang một chút
-            const squash = air ? 0 : mood === "sleep" ? 1.6 + 0.4 * Math.sin(t * 2)
-                         : moving ? 0.4 * Math.abs(step) : 0.5 + 0.5 * Math.sin(t * 3);
-            const top = 4 + squash;
-            const base = 17.4;
-            const half = 8.6 + squash * 0.3;
-
-            // chân
-            oval(ctx, 6 + step, 18 - Math.max(0, step), 1.9, 1.2, "#184e56");
-            oval(ctx, 12 - step, 18 - Math.max(0, -step), 1.9, 1.2, "#184e56");
-
-            // thân
-            const shade = ctx.createLinearGradient(0, top, 0, base);
-            shade.addColorStop(0, "#7fe0cf");
-            shade.addColorStop(0.55, "#54c9b8");
-            shade.addColorStop(1, "#349a96");
-            ctx.fillStyle = shade;
-            ctx.strokeStyle = "#184e56";
-            ctx.lineWidth = 0.7;
-            ctx.beginPath();
-            ctx.moveTo(9, top);
-            ctx.bezierCurveTo(9 + half * 0.7, top, 9 + half, top + 4, 9 + half, base - 4.5);
-            ctx.bezierCurveTo(9 + half, base - 1, 9 + half * 0.65, base, 9, base);
-            ctx.bezierCurveTo(9 - half * 0.65, base, 9 - half, base - 1, 9 - half, base - 4.5);
-            ctx.bezierCurveTo(9 - half, top + 4, 9 - half * 0.7, top, 9, top);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            line(ctx, [3.4, top + 4.2, 4.2, top + 2.8, 5.8, top + 1.8], "#c4f6ea", 0.9);
-
-            // mầm lá, đung đưa nhẹ
-            const sway = 0.5 * Math.sin(t * 2.5);
-            line(ctx, [9, top + 0.1, 9 + sway * 0.4, top - 2.4], "#468034", 0.7);
-            leaf(ctx, 9 + sway * 0.4, top - 2.2, 4.8 + sway, top - 4);
-            leaf(ctx, 9 + sway * 0.4, top - 2.2, 12.8 + sway, top - 3.6);
-
-            // mặt
-            const look = moving ? root.dir * 0.8 : 0;
-            const eyeY = top + 6.4;
-            for (const ex of [6 + look, 12 + look]) {
-                if (mood === "sleep" || root.blink < 0)
-                    line(ctx, [ex - 1, eyeY, ex + 1, eyeY], "#14222e", 0.55);
-                else if (mood === "love")
-                    line(ctx, [ex - 1, eyeY + 0.4, ex, eyeY - 0.7, ex + 1, eyeY + 0.4], "#14222e", 0.55);
-                else {
-                    const up = mood === "think" ? -0.6 : 0;
-                    oval(ctx, ex, eyeY + up, 1.05, 1.45, "#14222e");
-                    oval(ctx, ex + 0.35, eyeY + up - 0.55, 0.42, 0.42, "#ffffff");
-                }
-            }
-            oval(ctx, 3.9 + look, eyeY + 2, 1.15, 0.65, "#ff8fa3");
-            oval(ctx, 14.1 + look, eyeY + 2, 1.15, 0.65, "#ff8fa3");
-
-            const mx = 9 + look, my = eyeY + 2;
-            if (air)
-                oval(ctx, mx, my + 0.4, 0.8, 0.95, "#14222e");
-            else {
-                const open = mood === "love" || mood === "wave";
-                ctx.beginPath();
-                ctx.moveTo(mx - 1.2, my);
-                ctx.quadraticCurveTo(mx, my + (open ? 2.6 : 1.2), mx + 1.2, my);
-                ctx.strokeStyle = ctx.fillStyle = "#14222e";
-                ctx.lineWidth = 0.45;
-                if (open) {
-                    ctx.closePath();
-                    ctx.fill();
-                }
-                ctx.stroke();
+            // mắt Mướp nhìn theo con trỏ
+            let gazeX = 0, gazeY = 0;
+            if (root.character === "muop" && root.cursorX >= 0) {
+                gazeX = Math.max(-1, Math.min(1, (root.cursorX - root.petX - root.petW / 2) / 200));
+                gazeY = Math.max(-1, Math.min(1, (root.cursorY - root.petY - root.petH / 2) / 200));
             }
 
-            // hiệu ứng theo tâm trạng, ở phía còn chỗ
-            const rightSide = root.petX + root.petW * 2 < root.width;
-            const sx = rightSide ? 21 : -3;
-            if (mood === "wave") {
-                const lift = Math.sin(t * 12);
-                const hx = rightSide ? 18.6 : -0.6;
-                oval(ctx, hx + lift * 0.4, top + 4 + lift, 1.6, 1.6, "#54c9b8");
-                ctx.lineWidth = 0.6;
-                ctx.strokeStyle = "#184e56";
-                ctx.stroke();
-            } else if (mood === "love") {
-                heart(ctx, sx, top - 1 - (t * 4) % 3);
-            } else if (mood === "sleep") {
-                const d = (t * 1.5) % 3;
-                const zx = sx - 1 + d, zy = top - d * 2;
-                line(ctx, [zx, zy, zx + 2.4, zy, zx, zy + 2.6, zx + 2.4, zy + 2.6], "#96a0be", 0.6);
-            } else if (mood === "think") {
-                for (let i = 0; i < Math.floor(t * 3) % 4; i++)
-                    oval(ctx, sx + (rightSide ? 1 : -1) * i * 2.6, top + 2 - i, 0.6 + i * 0.25, 0.6 + i * 0.25, "#ffffff");
-            }
+            Draw.paint(ctx, {
+                character: root.character, mood: mood, t: t, air: air, step: step,
+                // nhịp thở: thân hạ xuống và phình ngang một chút
+                squash: air ? 0 : mood === "sleep" ? 1.6 + 0.4 * Math.sin(t * 2)
+                        : moving ? 0.4 * Math.abs(step) : 0.5 + 0.5 * Math.sin(t * 3),
+                blink: root.blink < 0, look: moving ? root.dir : 0, gazeX: gazeX, gazeY: gazeY,
+                rightSide: root.petX + root.petW * 2 < root.width,
+                load: root.load, weather: root.weather, night: root.night, battery: root.battery,
+                charging: root.charging, notifs: root.notifs, updates: root.updates
+            });
         }
     }
 
@@ -325,8 +325,8 @@ Item {
             const ctx = getContext("2d");
             ctx.reset();
             ctx.scale(root.pixel, root.pixel);
-            art.oval(ctx, 2.5, 1.7, 2.4, 1.2, "#aa6e32");
-            art.oval(ctx, 2.5, 1.3, 2.4, 1.2, "#ffcf5c");
+            Draw.oval(ctx, 2.5, 1.7, 2.4, 1.2, "#aa6e32");
+            Draw.oval(ctx, 2.5, 1.3, 2.4, 1.2, "#ffcf5c");
         }
     }
 
@@ -403,7 +403,7 @@ Item {
     Rectangle {
         id: menu
         visible: root.menuOpen
-        width: 150
+        width: 170
         height: items.implicitHeight + 10
         x: Math.max(4, Math.min(root.width - width - 4,
                                 hit.x + hit.width + 6 + width <= root.width ? hit.x + hit.width + 6 : hit.x - width - 6))
@@ -418,13 +418,25 @@ Item {
             y: 5
 
             Repeater {
-                model: [
-                    { text: "Vẫy chào", run: () => root.wave() },
-                    { text: "Cho ăn", run: () => root.feed() },
-                    { text: "Suy nghĩ", run: () => root.think() },
-                    { text: root.mood === "sleep" ? "Đánh thức" : "Đi ngủ", run: () => root.toggleSleep() },
-                    { text: "Ẩn Mochi", run: () => root.hideRequested() }
-                ]
+                model: {
+                    if (root.choosing)
+                        return Draw.characters.map(c => ({
+                            text: (c.id === root.character ? "● " : "    ") + c.name,
+                            run: () => root.characterChosen(c.id)
+                        })).concat([{ text: "‹ Quay lại", stay: true, run: () => root.choosing = false }]);
+                    const list = [
+                        { text: "Vẫy chào", run: () => root.wave() },
+                        { text: "Cho ăn", run: () => root.feed() },
+                        { text: "Suy nghĩ", run: () => root.think() },
+                        { text: root.mood === "sleep" ? "Đánh thức" : "Đi ngủ", run: () => root.toggleSleep() }
+                    ];
+                    if (["may", "dom", "bit"].includes(root.character))
+                        list.unshift({ text: "Tình trạng", run: () => root.report() });
+                    return list.concat([
+                        { text: "Đổi nhân vật ›", stay: true, run: () => root.choosing = true },
+                        { text: "Ẩn " + root.petName, run: () => root.hideRequested() }
+                    ]);
+                }
 
                 Rectangle {
                     id: row
@@ -444,9 +456,10 @@ Item {
                     HoverHandler { id: over }
                     TapHandler {
                         onTapped: {
-                            const run = row.modelData.run;
-                            root.menuOpen = false;
-                            run();
+                            const item = row.modelData;
+                            if (!item.stay)
+                                root.menuOpen = false;
+                            item.run();
                         }
                     }
                 }
@@ -456,7 +469,7 @@ Item {
 
     // menu tự đóng nếu không chọn gì
     Timer {
-        interval: 6000
+        interval: root.choosing ? 12000 : 6000
         running: root.menuOpen
         onTriggered: root.menuOpen = false
     }
