@@ -50,7 +50,7 @@ Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem 
 
 ### Mochi (linh vật desktop)
 
-Cục mochi pixel nổi trên desktop (`modules/buddy/`): kéo để đổi chỗ, click để vuốt ve, chuột phải mở menu
+Cục mochi nổi trên desktop (`modules/buddy/`): kéo để đổi chỗ, click để vuốt ve, chuột phải mở menu
 (vẫy chào, cho ăn, đi ngủ, ẩn). App toàn màn hình sẽ che Mochi. Vị trí và trạng thái ẩn/hiện lưu ở
 `~/.config/quantum/buddy.json`. Bật/tắt: `qs -c caelestia ipc call buddy toggle`.
 Bản chạy trong terminal: `python3 scripts/terminal-buddy.py`.
