@@ -47,7 +47,7 @@ PanelWindow {
     Timer {
         interval: 250
         repeat: true
-        running: win.who === "muop"
+        running: win.who === "muop" && mochi.running
         onTriggered: cursor.running = true
     }
     Process {
@@ -129,7 +129,8 @@ PanelWindow {
         notifs: Notifs.count
         updates: Updates.count
         onCharacterChosen: id => win.setCharacter(id)
-        running: win.visible
+        // app toàn màn hình hoặc màn hình khoá che mất thì dừng vẽ
+        running: win.visible && !Shell.locked && !(Wm.active?.fullscreen ?? false)
         onWidthChanged: win.place()
         onHeightChanged: win.place()
         roam: BuddyState.roam

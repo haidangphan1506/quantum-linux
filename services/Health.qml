@@ -28,12 +28,30 @@ Singleton {
     Timer { interval: 10000; running: true; repeat: true; onTriggered: root.check() }
 
     function script(): string {
-        return root.watched.map((w, i) => {
-            if (w.scope === "proc")
-                return "pgrep -f '" + w.match + "' >/dev/null && echo " + i + "'|'active || echo " + i + "'|'inactive";
-            const sc = w.scope === "user" ? "systemctl --user" : "systemctl";
-            return "if [ -n \"$(" + sc + " list-unit-files " + w.unit + ".service --no-legend 2>/dev/null)\" ]; then echo " + i + "'|'$(" + sc + " is-active " + w.unit + " 2>/dev/null); else echo " + i + "'|'missing; fi";
-        }).join("; ");
+        // una sola llamada a systemctl por ámbito: «unidad|LoadState|ActiveState» por servicio
+        const show = scope => {
+            const units = root.watched.filter(w => w.scope === scope).map(w => w.unit + ".service");
+            return "systemctl " + (scope === "user" ? "--user " : "") + "show -p Id,LoadState,ActiveState " + units.join(" ") + " 2>/dev/null; echo";
+        };
+        const procs = root.watched.filter(w => w.scope === "proc")
+            .map(w => "pgrep -f '" + w.match + "' >/dev/null && echo 'proc|" + w.match + "|active' || echo 'proc|" + w.match + "|inactive'");
+        return [show("system"), show("user")].concat(procs).join("; ");
+    }
+
+    // salida de script() → { unidad o match: estado }
+    function parse(text: string): var {
+        const res = {};
+        for (const block of text.split("\n\n")) {
+            const v = {};
+            for (const line of block.split("\n")) {
+                const p = line.trim().split("|");
+                if (p[0] === "proc" && p.length === 3) { res[p[1]] = p[2]; continue; }
+                const eq = line.indexOf("=");
+                if (eq > 0) v[line.slice(0, eq)] = line.slice(eq + 1).trim();
+            }
+            if (v.Id) res[v.Id.replace(/\.service$/, "")] = v.LoadState === "not-found" ? "missing" : v.ActiveState;
+        }
+        return res;
     }
 
     Process {
@@ -42,11 +60,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const next = Object.assign({}, root.state);
-                for (const line of text.split("\n")) {
-                    const parts = line.trim().split("|");
-                    const w = root.watched[parseInt(parts[0])];
-                    const st = parts[1];
-                    if (!w || !st) continue;
+                const now = root.parse(text);
+                for (const w of root.watched) {
+                    const st = now[w.unit ?? w.match];
+                    if (!st) continue;
                     const prev = next[w.unit ?? w.match];
                     next[w.unit ?? w.match] = st;
                     if (st === "missing") continue;

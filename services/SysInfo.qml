@@ -60,6 +60,7 @@ Singleton {
     property string cpuSensor: ""
     property string gpuSensor: ""
     property string ssdSensor: ""
+    property string gpuBusyFile: ""     // gpu_busy_percent: mantiene gpuHistory sin lanzar procesos
 
     function fmtRate(b: real): string {
         if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
@@ -86,10 +87,21 @@ Singleton {
             stat.reload();
             mem.reload();
             net.reload();
+            if (root.cpuSensor) cpuT.reload(); else thermal.reload();
+            if (root.gpuBusyFile) gpuB.reload();
+        }
+    }
+
+    // Lo que solo se ve con un panel abierto (la barra no lo muestra)
+    Timer {
+        interval: 1500
+        repeat: true
+        running: root.active || root.detail
+        triggeredOnStart: true
+        onTriggered: {
             up.reload();
             loadavg.reload();
             cpuinfo.reload();
-            if (root.cpuSensor) cpuT.reload(); else thermal.reload();
             if (root.gpuSensor) gpuT.reload();
             if (root.ssdSensor) ssdT.reload();
             if (!gpuProc.running) gpuProc.running = true;
@@ -217,6 +229,17 @@ Singleton {
         onLoaded: root.gpuTemp = Number(text().trim()) / 1000
     }
     FileView {
+        id: gpuB
+        path: root.gpuBusyFile
+        printErrors: false
+        onLoaded: {
+            const v = parseInt(text());
+            if (isNaN(v)) return;
+            root.gpuBusy = Math.max(0, Math.min(1, v / 100));
+            root.gpuHistory = root.gpuHistory.concat([root.gpuBusy]).slice(-30);
+        }
+    }
+    FileView {
         id: ssdT
         path: root.ssdSensor
         printErrors: false
@@ -233,7 +256,7 @@ Singleton {
     // Busca los sensores: «nombre|etiqueta|ruta» por cada temp*_input de hwmon
     Process {
         running: true
-        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for i in $h/temp*_input; do [ -f \"$i\" ] || continue; l=\"${i%_input}_label\"; echo \"$n|$(cat $l 2>/dev/null)|$i\"; done; done"]
+        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for i in $h/temp*_input; do [ -f \"$i\" ] || continue; l=\"${i%_input}_label\"; echo \"$n|$(cat $l 2>/dev/null)|$i\"; done; done; for g in /sys/class/drm/card*/device/gpu_busy_percent; do [ -f \"$g\" ] && echo \"gpubusy||$g\" && break; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const s = text.trim().split("\n").filter(x => x).map(x => { const p = x.split("|"); return { n: p[0], l: p[1], p: p[2] }; });
@@ -251,6 +274,7 @@ Singleton {
                 root.cpuSensor = find(["k10temp", "coretemp", "zenpower", "cpu_thermal", "acpitz"], ["Tctl", "Tdie", "Package id 0"]);
                 root.gpuSensor = find(["amdgpu", "nouveau", "radeon", "i915", "xe"], ["edge", "junction"]);
                 root.ssdSensor = find(["nvme", "drivetemp"], ["Composite"]);
+                root.gpuBusyFile = find(["gpubusy"], [""]);
             }
         }
     }
@@ -309,14 +333,12 @@ Singleton {
                 const p = text.trim().split("|");
                 if (p.length < 7 || p[0] === "") { root.gpuOk = false; return; }
                 root.gpuOk = true;
-                root.gpuBusy = Math.max(0, Math.min(1, Number(p[0]) / 100));
                 root.gpuMhz = Number(p[1]) || 0;
                 root.gpuMaxMhz = Number(p[2]) || 0;
                 root.gpuVramUsedGb = (Number(p[3]) || 0) / 1073741824;
                 root.gpuVramTotalGb = (Number(p[4]) || 0) / 1073741824;
                 root.gpuPower = (Number(p[5]) || 0) / 1e6;
                 root.gpuPerf = p[6];
-                root.gpuHistory = root.gpuHistory.concat([root.gpuBusy]).slice(-30);
             }
         }
     }

@@ -353,6 +353,7 @@ Item {
         // xoay dần cho chân bám vào viền mới (qua góc màn hình)
         const turn = ((edgeAngle() - angle + 540) % 360) - 180;
         angle += Math.sign(turn) * Math.min(Math.abs(turn), 360 * dt);
+        turning = Math.abs(turn) > 0.5;
 
         if (held || menuOpen)
             return;
@@ -416,12 +417,18 @@ Item {
             wander();
     }
 
+    // 30 hình/giây khi đang chuyển động; đứng yên (chỉ thở, chớp mắt) thì 10, ngủ còn 5.
+    // Đốm và Mây có lửa, mưa luôn động nên giữ 20 khi đứng yên.
+    readonly property bool lively: held || mood === "walk" || mood === "wave" || mood === "love"
+                                   || hop > 0 || hopSpeed > 0 || snackOut || turning
+    property bool turning: false    // đang xoay thân qua góc màn hình
     Timer {
-        interval: 33
+        interval: root.lively ? 33 : root.character === "dom" || root.character === "may" ? 50
+                : root.mood === "sleep" ? 200 : 100
         repeat: true
         running: root.running && root.visible
         onTriggered: {
-            root.step(0.033);
+            root.step(interval / 1000);
             art.requestPaint();
         }
     }

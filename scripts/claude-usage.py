@@ -16,6 +16,7 @@ from datetime import datetime
 PROJECTS = os.path.expanduser("~/.claude/projects")
 STATE = os.path.expanduser("~/.local/state/quantum/claude")
 API_CACHE = os.path.join(STATE, "api-usage.cache")
+LOG_CACHE = os.path.join(STATE, "log-usage.cache")
 API_TTL = 600  # s: cada cuánto se consulta la API cuando no hay sesión de Claude Code activa
 CREDS = os.path.expanduser("~/.claude/.credentials.json")
 WEEK_START_DAY = 2  # miércoles (lunes = 0)
@@ -44,43 +45,77 @@ def _add(acc, e):
         acc[k] += e[k]
 
 
+def parse_log(path, since):
+    """{id de mensaje: entrada} de un registro; en streaming el id se repite y gana la última"""
+    msgs = {}
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"usage"' not in line:
+                continue
+            try:
+                o = json.loads(line)
+            except Exception:
+                continue
+            m = o.get("message") or {}
+            u = m.get("usage")
+            ts = parse_ts(o.get("timestamp", ""))
+            if not u or ts is None or ts < since:
+                continue
+            cc = u.get("cache_creation") or {}
+            e = {
+                "ts": ts,
+                "model": m.get("model") or "",
+                "input": u.get("input_tokens") or 0,
+                "output": u.get("output_tokens") or 0,
+                "cache_write": u.get("cache_creation_input_tokens") or 0,
+                "cache_read": u.get("cache_read_input_tokens") or 0,
+                # TTL del caché escrito en esta respuesta: 1 h si se pidió, si no 5 min
+                "ttl": CACHE_TTL_1H if cc.get("ephemeral_1h_input_tokens") else CACHE_TTL_5M,
+            }
+            e["tok"] = e["input"] + e["output"] + e["cache_write"]
+            key = m.get("id") or o.get("uuid") or f"{path}:{ts}"
+            msgs[key] = e
+    return msgs
+
+
 def log_usage(now):
     since = now - WEEK
-    # id de mensaje -> entrada; las entradas en streaming repiten el id, gana la última
+    # Resultado de cada registro guardado por (mtime, tamaño): solo se releen los que cambiaron
+    try:
+        with open(LOG_CACHE, encoding="utf-8") as f:
+            old = json.load(f)
+        if not isinstance(old, dict):
+            old = {}
+    except (OSError, ValueError):
+        old = {}
+    new, changed = {}, False
     msgs = {}
     for path in glob.glob(os.path.join(PROJECTS, "**", "*.jsonl"), recursive=True):
         try:
-            if os.path.getmtime(path) < since:
+            st = os.stat(path)
+            if st.st_mtime < since:
                 continue
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    if '"usage"' not in line:
-                        continue
-                    try:
-                        o = json.loads(line)
-                    except Exception:
-                        continue
-                    m = o.get("message") or {}
-                    u = m.get("usage")
-                    ts = parse_ts(o.get("timestamp", ""))
-                    if not u or ts is None or ts < since:
-                        continue
-                    cc = u.get("cache_creation") or {}
-                    e = {
-                        "ts": ts,
-                        "model": m.get("model") or "",
-                        "input": u.get("input_tokens") or 0,
-                        "output": u.get("output_tokens") or 0,
-                        "cache_write": u.get("cache_creation_input_tokens") or 0,
-                        "cache_read": u.get("cache_read_input_tokens") or 0,
-                        # TTL del caché escrito en esta respuesta: 1 h si se pidió, si no 5 min
-                        "ttl": CACHE_TTL_1H if cc.get("ephemeral_1h_input_tokens") else CACHE_TTL_5M,
-                    }
-                    e["tok"] = e["input"] + e["output"] + e["cache_write"]
-                    key = m.get("id") or o.get("uuid") or f"{path}:{ts}"
-                    msgs[key] = e
+            sig = [st.st_mtime_ns, st.st_size]
+            hit = old.get(path)
+            if hit and hit["sig"] == sig:
+                new[path] = hit
+            else:
+                new[path] = {"sig": sig, "msgs": parse_log(path, since)}
+                changed = True
         except OSError:
             continue
+        for key, e in new[path]["msgs"].items():
+            if e["ts"] >= since:
+                msgs[key] = e
+    if changed or len(new) != len(old):
+        try:
+            os.makedirs(STATE, exist_ok=True)
+            tmp = f"{LOG_CACHE}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(new, f, separators=(",", ":"))
+            os.replace(tmp, LOG_CACHE)
+        except OSError:
+            pass
 
     entries = sorted(msgs.values(), key=lambda e: e["ts"])
     blocks = []

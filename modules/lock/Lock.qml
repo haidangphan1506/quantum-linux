@@ -53,6 +53,8 @@ Scope {
         pam.start();
     }
 
+    Binding { target: Shell; property: "locked"; value: lock.locked }
+
     Connections {
         target: Shell
         function onLockRequested() {
