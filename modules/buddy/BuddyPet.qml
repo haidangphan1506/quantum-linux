@@ -48,7 +48,20 @@ Item {
     property real snackY: 0
     property bool menuOpen: false
     property bool choosing: false   // menu đang ở trang chọn nhân vật
+    // Đi dạo quanh 4 viền màn hình (bò cả lên tường và trần): tắt thì chỉ đi ngang như cũ.
+    property bool roam: true
+    property bool crawling: false   // đang bò dọc viền
+    property real crawlLeft: 0      // quãng còn phải bò (px)
+    property int crawlDir: 1        // 1 = theo chiều kim đồng hồ
+    property real angle: 0          // góc xoay thân, chân luôn bám vào viền đang đứng
+    property real speed: 70         // px/giây
+    property bool hasTarget: false  // đang đi tới (targetX, targetY)
+    property real targetX: 0
+    property real targetY: 0
     readonly property bool held: drag.active
+    // nhảy thì bật ra xa viền đang bám (hướng «lên» của thân đã xoay)
+    readonly property real hopX: hop * Math.sin(angle * Math.PI / 180)
+    readonly property real hopY: -hop * Math.cos(angle * Math.PI / 180)
 
     // Vùng nhận chuột: cửa sổ dùng làm mask, phần còn lại click xuyên qua.
     readonly property alias hitArea: hit
@@ -57,6 +70,8 @@ Item {
     signal dropped()        // vừa được kéo thả tới chỗ mới
     signal hideRequested()
     signal characterChosen(string id)
+    signal roamToggled()
+    signal settled()        // tự đi tới chỗ mới và dừng lại
 
     function speak(text, seconds) {
         say = text;
@@ -64,6 +79,11 @@ Item {
     }
 
     function setMood(name, seconds) {
+        if (name !== "walk" && mood === "walk" && (hasTarget || crawling)) {
+            hasTarget = false;
+            crawling = false;
+            settled();
+        }
         mood = name;
         moodLeft = seconds;
     }
@@ -90,10 +110,100 @@ Item {
         // bánh rơi cách Mochi một đoạn, về phía còn chỗ
         const side = petX + petW + 160 < width ? 1 : -1;
         snackX = Math.max(0, Math.min(width - 5 * pixel, petX + petW / 2 + side * (petW + 30)));
-        snackY = Math.max(0, petY - 40);
+        // đang bám tường/trần thì Mochi sẽ rơi xuống sàn ăn, bánh cũng rơi gần sàn
+        snackY = Math.max(0, (roam ? spanH() : petY) - 40);
         snackOut = true;
+        crawling = false;
+        hasTarget = false;
         setMood("idle", 1);
         speak("Ôi, bánh!");
+    }
+
+    // đi tới một điểm (góc trên trái của thân), tối đa `seconds` giây
+    function walkTo(x, y, seconds) {
+        targetX = Math.max(0, Math.min(width - petW, x));
+        targetY = Math.max(0, Math.min(height - petH, y));
+        const dx = targetX - petX;
+        if (Math.abs(dx) > 1)
+            dir = dx > 0 ? 1 : -1;
+        hasTarget = true;
+        setMood("walk", seconds || Math.hypot(dx, targetY - petY) / speed + 1);
+    }
+
+    // Viền màn hình như một vòng: s chạy theo chiều kim đồng hồ từ góc trên trái
+    // (trần → tường phải → sàn → tường trái). spanW/spanH: khoảng đi được của góc trên trái thân.
+    function spanW() { return Math.max(0, width - petW); }
+    function spanH() { return Math.max(0, height - petH); }
+    function perimeter() { return 2 * (spanW() + spanH()); }
+
+    function pointAt(p) {
+        const w = spanW(), h = spanH(), len = perimeter();
+        p = ((p % len) + len) % len;
+        if (p < w) return Qt.point(p, 0);
+        if (p < w + h) return Qt.point(w, p - w);
+        if (p < 2 * w + h) return Qt.point(w - (p - w - h), h);
+        return Qt.point(0, h - (p - 2 * w - h));
+    }
+
+    // vị trí trên vòng của điểm gần nhất trên viền
+    function perimeterOf(x, y) {
+        const w = spanW(), h = spanH();
+        x = Math.max(0, Math.min(w, x));
+        y = Math.max(0, Math.min(h, y));
+        const d = [y, w - x, h - y, x];  // trần, phải, sàn, trái
+        const m = Math.min(...d);
+        if (m === d[2]) return w + h + (w - x);
+        if (m === d[0]) return x;
+        if (m === d[1]) return w + y;
+        return 2 * w + h + (h - y);
+    }
+
+    function onEdge() {
+        return petY <= 0.5 || petY >= spanH() - 0.5 || petX <= 0.5 || petX >= spanW() - 0.5;
+    }
+
+    // góc để chân hướng ra viền gần nhất: sàn 0, tường phải -90, trần 180, tường trái 90
+    function edgeAngle() {
+        if (!roam || held || !onEdge())
+            return 0;
+        const w = spanW(), h = spanH();
+        const d = [h - petY, w - petX, petY, petX];
+        const m = Math.min(...d);
+        return m === d[0] ? 0 : m === d[1] ? -90 : m === d[2] ? 180 : 90;
+    }
+
+    // bò dọc viền một đoạn `dist` px theo chiều `way` (1 = kim đồng hồ)
+    function crawl(dist, way) {
+        hasTarget = false;
+        crawlDir = way;
+        crawlLeft = dist;
+        crawling = dist > 1;
+        if (crawling)
+            setMood("walk", dist / speed + 2);
+    }
+
+    // bò tới điểm trên viền gần (x, y) nhất, theo đường ngắn hơn
+    function crawlTowards(x, y) {
+        const len = perimeter();
+        let d = perimeterOf(x, y) - perimeterOf(petX, petY);
+        d = ((d % len) + len) % len;
+        if (d <= len / 2)
+            crawl(d, 1);
+        else
+            crawl(len - d, -1);
+    }
+
+    // đang ở giữa màn hình thì đi thẳng ra viền gần nhất
+    function goToEdge() {
+        const p = pointAt(perimeterOf(petX, petY));
+        walkTo(p.x, p.y);
+    }
+
+    function roamSomewhere() {
+        if (!onEdge())
+            goToEdge();
+        else
+            crawl(150 + Math.random() * 450, Math.random() < 0.5 ? -1 : 1);
     }
 
     function clamp() {
@@ -196,14 +306,28 @@ Item {
     function wander() {
         const roll = Math.random();
         const gap = cursorX - (petX + petW / 2);
-        if (character === "muop" && mood === "idle" && cursorX >= 0 && Math.abs(gap) > petW * 1.5 && roll < 0.5) {
-            dir = gap > 0 ? 1 : -1;
-            setMood("walk", Math.min(3, Math.abs(gap) / 90));
+        const gapY = cursorY - (petY + petH / 2);
+        const far = roam ? Math.hypot(gap, gapY) > petW * 2.5 : Math.abs(gap) > petW * 1.5;
+        if (character === "muop" && mood === "idle" && cursorX >= 0 && far && roll < 0.5) {
+            // dừng cách con trỏ một chút, không đứng đè lên nó
+            if (roam) {
+                if (onEdge())
+                    crawlTowards(cursorX - petW / 2, cursorY - petH / 2);
+                else
+                    goToEdge();
+            } else {
+                dir = gap > 0 ? 1 : -1;
+                setMood("walk", Math.min(3, Math.abs(gap) / 90));
+            }
         } else if (mood !== "idle" || roll < 0.45)
             setMood("idle", 2 + Math.random() * 4);
         else if (roll < 0.75) {
-            dir = Math.random() < 0.5 ? -1 : 1;
-            setMood("walk", 1 + Math.random() * 3);
+            if (roam)
+                roamSomewhere();
+            else {
+                dir = Math.random() < 0.5 ? -1 : 1;
+                setMood("walk", 1 + Math.random() * 3);
+            }
         } else if (roll < 0.83)
             setMood("wave", 1.6);
         else if (roll < 0.90)
@@ -226,17 +350,28 @@ Item {
                 hopSpeed = 0;
         }
 
+        // xoay dần cho chân bám vào viền mới (qua góc màn hình)
+        const turn = ((edgeAngle() - angle + 540) % 360) - 180;
+        angle += Math.sign(turn) * Math.min(Math.abs(turn), 360 * dt);
+
         if (held || menuOpen)
             return;
         if (character === "nam")
             remind();
         moodLeft -= dt;
 
+        const falling = snackOut && roam && petY < spanH() - 0.5;
+        if (falling) {
+            petY = Math.min(spanH(), petY + 420 * dt);
+            setMood("idle", 1);
+        }
         if (snackOut) {
-            const floor = petY + petH - 3 * pixel;
+            const floor = (roam ? spanH() : petY) + petH - 3 * pixel;
             snackY = Math.min(floor, snackY + 160 * dt);
             const gap = snackX + 2.5 * pixel - (petX + petW / 2);
-            if (Math.abs(gap) > 7 * pixel) {
+            if (falling) {
+            } else if (Math.abs(gap) > 7 * pixel) {
+                hasTarget = false;
                 dir = gap > 0 ? 1 : -1;
                 setMood("walk", 0.2);
             } else if (snackY >= floor - 4 * pixel) {
@@ -246,8 +381,31 @@ Item {
             }
         }
 
-        if (mood === "walk") {
-            petX += dir * 70 * dt;
+        if (mood === "walk" && crawling) {
+            const len = perimeter();
+            const move = Math.min(speed * dt, crawlLeft);
+            const p = pointAt(perimeterOf(petX, petY) + crawlDir * move);
+            petX = p.x;
+            petY = p.y;
+            crawlLeft -= move;
+            dir = -crawlDir;    // quay mặt theo chiều bò (xem toạ độ của thân đã xoay)
+            if (crawlLeft <= 0 || len <= 0)
+                setMood("idle", 1.5 + Math.random() * 3);
+        } else if (mood === "walk" && hasTarget) {
+            const dx = targetX - petX, dy = targetY - petY;
+            const d = Math.hypot(dx, dy), move = speed * dt;
+            if (d <= move) {
+                petX = targetX;
+                petY = targetY;
+                setMood("idle", 1.5 + Math.random() * 3);
+            } else {
+                petX += dx / d * move;
+                petY += dy / d * move;
+                if (Math.abs(dx) > 2)
+                    dir = dx > 0 ? 1 : -1;
+            }
+        } else if (mood === "walk") {
+            petX += dir * speed * dt;
             if (petX < 0 || petX > width - petW) {
                 clamp();
                 dir = -dir;
@@ -276,11 +434,17 @@ Item {
         readonly property int padX: 11
         readonly property int padY: 10
 
-        x: Math.round(root.petX) - padX * root.pixel
-        y: Math.round(root.petY - root.hop) - padY * root.pixel
+        x: Math.round(root.petX + root.hopX) - padX * root.pixel
+        y: Math.round(root.petY + root.hopY) - padY * root.pixel
         width: (18 + 2 * padX) * root.pixel
         height: (22 + padY) * root.pixel    // + chỗ cho mưa, quầng lửa
         antialiasing: true
+        // xoay quanh tâm thân để bám tường và trần
+        transform: Rotation {
+            origin.x: (art.padX + 9) * root.pixel
+            origin.y: (art.padY + 9.5) * root.pixel
+            angle: root.angle
+        }
 
         onPaint: {
             const ctx = getContext("2d");
@@ -332,8 +496,8 @@ Item {
 
     Item {
         id: hit
-        x: Math.round(root.petX)
-        y: Math.round(root.petY - root.hop)
+        x: Math.round(root.petX + root.hopX)
+        y: Math.round(root.petY + root.hopY)
         width: root.petW
         height: root.petH
 
@@ -343,6 +507,7 @@ Item {
             property point start
             onActiveChanged: {
                 if (active) {
+                    root.hasTarget = false;
                     start = Qt.point(root.petX, root.petY);
                     root.menuOpen = false;
                     root.hop = 0;
@@ -351,6 +516,8 @@ Item {
                     root.speak("Oái!", 1);
                 } else {
                     root.dropped();
+                    if (root.roam)
+                        root.goToEdge();
                 }
             }
             // theo toạ độ cảnh: vùng này di chuyển theo Mochi trong lúc kéo
@@ -428,7 +595,8 @@ Item {
                         { text: "Vẫy chào", run: () => root.wave() },
                         { text: "Cho ăn", run: () => root.feed() },
                         { text: "Suy nghĩ", run: () => root.think() },
-                        { text: root.mood === "sleep" ? "Đánh thức" : "Đi ngủ", run: () => root.toggleSleep() }
+                        { text: root.mood === "sleep" ? "Đánh thức" : "Đi ngủ", run: () => root.toggleSleep() },
+                        { text: (root.roam ? "✓ " : "    ") + "Đi dạo quanh viền", run: () => root.roamToggled() }
                     ];
                     if (["may", "dom", "bit"].includes(root.character))
                         list.unshift({ text: "Tình trạng", run: () => root.report() });

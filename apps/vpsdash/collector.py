@@ -707,7 +707,7 @@ def f2b_conf_ignore():
             if cont and raw[0] in " \t":
                 vals[sec] += [t for t in re.split(r"[\s,]+", body.strip()) if t]
                 continue
-            m = re.match(r"^ignoreip\s*[=:]\s*(.*)$", body)
+            m = re.match(r"^\s*ignoreip\s*[=:]\s*(.*)$", body)
             cont = bool(m)
             if m:
                 vals[sec] = [t for t in re.split(r"[\s,]+", m.group(1).strip()) if t]
