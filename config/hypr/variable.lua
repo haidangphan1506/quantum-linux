@@ -124,6 +124,9 @@ vars.keybinds = {
     { key = "ALT + SHIFT + W", desc = "Ventanas|Mover ventana en el mosaico", action = hl.dsp.window.move({ direction = "up" }) },
     { key = "ALT + SHIFT + S", desc = "Ventanas|Mover ventana en el mosaico", action = hl.dsp.window.move({ direction = "down" }) },
 
+    -- Screenshot vung chon (SUPER+SHIFT+S, giong Shift+Print)
+    { key = mainMod .. " + SHIFT + S", desc = "Capturas|Capturar una zona", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-region.sh") },
+
     -- Quay man hinh (gpu-screen-recorder): bam de bat dau, bam lai de dung va luu ~/Videos/Recordings
     { key = mainMod .. " + SHIFT + R", desc = "Capturas|Grabar pantalla (otra vez: detener)", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screen-record.sh") },            -- toan man hinh
     { key = mainMod .. " + ALT + R",   desc = "Capturas|Grabar una zona", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screen-record.sh --region") },   -- chon vung

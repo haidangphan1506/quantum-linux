@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Después de capturar (Shift + Print / Print) aparece una miniatura en la esquina, como en macOS,
+// Después de capturar (Super + Shift + S / Print) aparece una miniatura en la esquina, como en macOS,
 // con acciones: Marcar (abre el editor con círculo, flecha, resaltador, nota…), Copiar,
 // Carpeta y Cerrar. Se va sola a los 8 s (no mientras el mouse está encima).
 //   qs -c caelestia ipc call screenshot popup /ruta/captura.png
