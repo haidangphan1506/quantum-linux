@@ -94,7 +94,7 @@ Chúng *không* có ở đây nên khi chạy riêng, các tính năng liên qua
 Mặc định dock ghim `quantum-files`, `quantum-center` nên các ô này sẽ trống cho tới khi bạn đổi ghim trong Personalize → Dock (hoặc sửa `dock.pinned` trong `settings.json`).
 
 **Cấu hình Hyprland (`config/hypr`).** Lấy từ repo `ARCH-LINUX-SYSTEM/hyprland` và đã review/sửa:
-- đường dẫn cứng `/home/user/...` → `$HOME` (file manager tự rơi về `thunar` nếu không có `thunar-themed`; `CAELESTIA_WALLPAPERS_DIR`);
+- đường dẫn cứng `/home/<user>/...` → `$HOME` (file manager tự rơi về `thunar` nếu không có `thunar-themed`; `CAELESTIA_WALLPAPERS_DIR`);
 - `Super+E` bị gán trùng (file manager *và* `caelestia:settings`) → settings chuyển sang `Super+Shift+E`;
 - `caelth` (bộ đổi profile) và CLI `caelestia` không bắt buộc: thiếu thì gọi thẳng `qs -c caelestia ipc call …` / `qs -c caelestia -d`;
 - thêm `monitor` mặc định cho màn hình ngoài (trước chỉ có `eDP-1`), bỏ rule `epic-mouse-v1` mẫu thừa; autostart thêm `cliphist`, `blueman-applet`, polkit agent;
