@@ -1,0 +1,219 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.services
+
+// Trợ lý giọng nói. Việc nặng (nghe, hỏi Claude, đọc) nằm ở apps/assistant/voiced.py; ở đây chỉ giữ
+// trạng thái cho giao diện và gửi lệnh. Tiến trình đó chỉ mở khi dùng lần đầu, tự thoát sau 10 phút nghỉ.
+// IPC: qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | status
+Singleton {
+    id: root
+
+    property bool open: false               // khung trò chuyện đang hiện
+    property string state: "idle"           // idle | listening | thinking | speaking
+    property real level: 0                  // độ to 0..1 của micro hoặc của giọng đọc
+    property string error: ""               // mã lỗi, xem errorText()
+    readonly property bool busy: state !== "idle"
+    readonly property bool listening: state === "listening"
+    readonly property alias messages: log
+    signal answered
+
+    ListModel { id: log }              // { mine: bool, body: string }
+    property bool _replying: false          // dòng cuối đang được viết tiếp
+
+    readonly property string label: state === "listening" ? I18n.t("Te escucho…")
+        : state === "thinking" ? I18n.t("Pensando…") : state === "speaking" ? I18n.t("Hablando") : I18n.t("Asistente de Quantum")
+
+    // ------------------------------------------------------------- điều khiển
+    // Một phím cho mọi việc: nghỉ -> nghe; đang nghe -> gửi luôn; đang nghĩ hoặc nói -> ngắt
+    function toggle(): void {
+        if (state === "listening")
+            send({ cmd: "finish" });
+        else if (busy)
+            stop();
+        else
+            listen();
+    }
+
+    function show(): void { open = true; }
+
+    function listen(): void {
+        open = true;
+        error = "";
+        _replying = false;
+        send({ cmd: "listen" });
+    }
+
+    function stop(): void {
+        if (proc.running)
+            send({ cmd: "stop" });
+        _replying = false;
+    }
+
+    function close(): void {
+        stop();
+        open = false;
+    }
+
+    function ask(text: string): void {
+        if (!text.trim())
+            return;
+        open = true;
+        error = "";
+        _add(true, text.trim());
+        send({ cmd: "text", text: text });
+    }
+
+    // hỏi lại câu gần nhất sau khi lỗi
+    function retry(): void {
+        for (let i = messages.count - 1; i >= 0; i--) {
+            if (messages.get(i).mine) {
+                const text = messages.get(i).body;
+                messages.remove(i, messages.count - i);
+                ask(text);
+                return;
+            }
+        }
+        listen();
+    }
+
+    function reset(): void {
+        if (proc.running)
+            send({ cmd: "reset" });
+        messages.clear();
+        error = "";
+        _replying = false;
+    }
+
+    function setOption(key: string, value: var): void {
+        Settings.set("assistant", key, value);
+        if (key === "model")
+            messages.clear();       // đổi model là bắt đầu cuộc mới
+        if (proc.running)
+            send(_config());
+    }
+
+    function install(): void {
+        Quickshell.execDetached(["kitty", "--title", I18n.t("Asistente de Quantum"), "--hold", Quickshell.shellDir + "/scripts/assistant-setup.sh"]);
+        if (proc.running)
+            proc.signal(15);        // lần sau mở lại với bộ giọng nói vừa cài
+        error = "";
+    }
+
+    function errorText(code: string): string {
+        switch (code) {
+        case "no-voice": return I18n.t("Falta instalar las voces. Puedes escribir mientras tanto.");
+        case "no-mic": return I18n.t("No encuentro ningún micrófono.");
+        case "mic-muted": return I18n.t("El micrófono está silenciado.");
+        case "no-speaker": return I18n.t("No puedo reproducir sonido.");
+        case "no-claude": return I18n.t("Falta el comando claude en este equipo.");
+        case "no-login": return I18n.t("Inicia sesión en Claude: abre una terminal y ejecuta claude.");
+        case "limit": return I18n.t("Se agotó el límite de uso de Claude. Prueba más tarde.");
+        case "offline": return I18n.t("Sin conexión con Claude.");
+        case "crash": return I18n.t("El asistente se cerró inesperadamente.");
+        }
+        return I18n.t("Algo salió mal.");
+    }
+
+    // ------------------------------------------------------------- tiến trình
+    property var _queue: []
+
+    function _config(): var {
+        const s = Settings.assistant;
+        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed };
+    }
+
+    function send(o: var): void {
+        if (proc.running && proc.started_) {
+            proc.write(JSON.stringify(o) + "\n");
+            return;
+        }
+        _queue.push(o);
+        proc.running = true;
+    }
+
+    function _add(mine: bool, body: string): void {
+        messages.append({ mine: mine, body: body });
+        if (messages.count > 60)
+            messages.remove(0, messages.count - 60);
+        _replying = !mine;
+    }
+
+    function _handle(line: string): void {
+        let d;
+        try { d = JSON.parse(line); } catch (e) { return; }
+        switch (d.event) {
+        case "state":
+            state = d.state;
+            level = 0;
+            break;
+        case "level":
+            level = d.v;
+            break;
+        case "heard":
+            _add(true, d.text);
+            break;
+        case "delta":
+            if (_replying)
+                messages.setProperty(messages.count - 1, "body", messages.get(messages.count - 1).body + d.text);
+            else
+                _add(false, d.text);
+            break;
+        case "done":
+            _replying = false;
+            answered();
+            break;
+        case "error":
+            console.warn("assistant:", d.code, d.detail ?? "");
+            _replying = false;
+            error = d.code;
+            open = true;
+            break;
+        }
+    }
+
+    Process {
+        id: proc
+        property bool started_: false
+        command: [Quickshell.shellDir + "/apps/assistant/quantum-assistant"]
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => root._handle(line) }
+        stderr: SplitParser { onRead: line => console.warn("assistant:", line) }
+        onStarted: {
+            started_ = true;
+            const q = root._queue;
+            root._queue = [];
+            for (const o of [root._config(), ...q])
+                write(JSON.stringify(o) + "\n");
+        }
+        onExited: code => {
+            started_ = false;
+            // chết giữa lúc đang làm việc mới là lỗi; tự nghỉ hoặc bị install() tắt thì thôi
+            if (root.busy && code !== 0)
+                root.error = "crash";
+            if (code === 0)
+                log.clear();        // Claude cũng đã quên cuộc này
+            root._replying = false;
+            root._queue = [];
+            root.state = "idle";
+            root.level = 0;
+        }
+    }
+
+    // khoá màn hình: đóng micro và im ngay
+    Connections {
+        target: Shell
+        function onLockRequested() { root.close(); }
+    }
+
+    IpcHandler {
+        target: "assistant"
+        function toggle(): void { root.toggle(); }
+        function show(): void { root.show(); }
+        function stop(): void { root.close(); }
+        function ask(text: string): void { root.ask(text); }
+        function status(): string { return root.error && !root.busy ? "error:" + root.error : root.state; }
+    }
+}

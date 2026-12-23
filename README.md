@@ -43,10 +43,33 @@ Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module 
 
 **Terminal (kitty chạy fish): `Super+Enter`, `Super+Q`, `Ctrl+Alt+T`**; `Super+Shift+Enter` mở terminal chạy btop · `Super+Q` mở terminal · `Super+C` copy · `Super+V` paste · `Super+X` đóng app đang focus ·
  `Super+E` file manager · `Super+Space`/`Super+R` Spotlight · tap `Super` Launchpad · `Super+Shift+R` quay toàn màn hình · `Super+Alt+R` quay vùng chọn (bấm lại để dừng, lưu ở `~/Videos/Recordings`) · `Super+Shift+V` lịch sử clipboard · `Ctrl+Shift+Esc` Activity Monitor ·
-`Super+A` control center · `Super+Shift+X` menu phiên · `Super+L` khoá · `Super+W` hình nền ·
+**`Super+D` trợ lý giọng nói** · `Super+A` control center · `Super+Shift+X` menu phiên · `Super+L` khoá · `Super+W` hình nền ·
 `Super+I` Personalize · `Super+Shift+V` clipboard · `Super+S` chụp vùng · `Alt+Tab` chuyển cửa sổ ·
 `Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad).
 Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem `grep -rn IpcHandler .`).
+
+### Trợ lý giọng nói
+
+Bấm `Super+D` rồi nói tiếng Việt; trợ lý trả lời thành tiếng, có phụ đề và linh vật diễn theo. Cùng phím đó: đang nghe thì
+gửi luôn, đang nói thì ngắt. Cũng gõ chữ được trong khung. Câu sau nhớ câu trước; nghỉ 10 phút thì bắt đầu cuộc mới.
+
+Cài một lần (tải khoảng 130 MB model, không cần GPU; chạy lại được để cài tiếp phần còn thiếu):
+
+```bash
+scripts/assistant-setup.sh
+```
+
+- Cần lệnh `claude` (Claude Code) đã đăng nhập. Trợ lý dùng chung giới hạn 5 giờ / 7 ngày với Claude Code.
+- Nghe và đọc chạy trên máy (sherpa-onnx), âm thanh không ghi ra đĩa và không gửi đi. **Phần chữ nghe được thì gửi tới Claude**, và
+  Claude Code lưu bản ghi trong `~/.claude/projects` như mọi phiên khác.
+- Claude chạy không có công cụ: không đọc file, không chạy lệnh, không điều khiển máy.
+- Micro chỉ mở khi đang nghe, có đèn báo cam trên thanh; khoá màn hình là đóng.
+- Từ tiếng Anh hay bị nghe sai (vd. "Firefox"); phụ đề cho biết máy đã nghe thành gì.
+- Cài Quantum Shell từ trước: chép dòng `assistant toggle` trong `config/hypr/variable.lua` sang `~/.config/hypr/variable.lua`.
+- IPC: `qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | status`.
+- Mã: `apps/assistant/voiced.py` (nghe, hỏi, đọc) ↔ `services/Assistant.qml` ↔ `modules/assistant/`.
+- Giọng đọc: Piper `vais1000`, huấn luyện từ bộ dữ liệu VAIS-1000 (CC BY 4.0). Model nghe `zipformer-vi` tải từ trang phát hành của
+  sherpa-onnx, gói không kèm giấy phép nên repo không chép lại.
 
 ### Linh vật desktop
 

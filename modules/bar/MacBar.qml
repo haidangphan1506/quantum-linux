@@ -229,7 +229,7 @@ Item {
         anchorItem: helpBtn
         items: [
             { text: I18n.t("Buscar apps") + "…", action: () => Shell.toggleSpotlight() },
-            { text: I18n.t("Asistente de Quantum"), action: () => Shell.toggleAi() },
+            { text: I18n.t("Asistente de Quantum"), action: () => Assistant.show() },
             { separator: true },
             { text: I18n.t("Atajos de teclado"), action: () => Quickshell.execDetached(["kitty", "--title", I18n.t("Atajos de teclado"), "--hold", Quickshell.shellDir + "/scripts/keybinds.sh"]) }
         ]
@@ -261,6 +261,7 @@ Item {
 
         // Chấm đỏ mientras se graba la pantalla (clic: detener)
         RecordIndicator {}
+        MicIndicator {}
         Tray { window: root.window; visible: Settings.dock.showTray && items.length > 0 }
         // Uso de Claude Code: contexto del chat y lo que queda de 5 h y de la semana (clic: detalle)
         ClaudeMeter { window: root.window; visible: Settings.layout.topBar.showClaude }

@@ -13,6 +13,7 @@ RowLayout {
     spacing: 4
 
     RecordIndicator {}
+    MicIndicator {}
     Tray { window: root.window; visible: Settings.dock.showTray }
     // actualizaciones disponibles
     Rectangle {

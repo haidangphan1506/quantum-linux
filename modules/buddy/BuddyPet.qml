@@ -20,6 +20,9 @@ Item {
     property bool charging: false
     property int notifs: 0
     property int updates: 0
+    // Trợ lý giọng nói đang làm gì (idle | listening | thinking | speaking) và độ to 0..1
+    property string assistant: "idle"
+    property real voice: 0
     property real cursorX: -1       // Mướp: con trỏ, theo toạ độ của Item này
     property real cursorY: -1
     property real waterEvery: 45 * 60   // Nấm: giây giữa hai lần nhắc
@@ -33,7 +36,7 @@ Item {
     readonly property int petW: 18 * pixel
     readonly property int petH: 19 * pixel
 
-    // idle | walk | wave | love | think | sleep
+    // idle | walk | wave | love | think | sleep | listen | talk
     property string mood: "idle"
     property real moodLeft: 2
     property real clock: 0
@@ -69,6 +72,7 @@ Item {
 
     signal dropped()        // vừa được kéo thả tới chỗ mới
     signal hideRequested()
+    signal chatRequested()
     signal characterChosen(string id)
     signal roamToggled()
     signal settled()        // tự đi tới chỗ mới và dừng lại
@@ -356,6 +360,11 @@ Item {
 
         if (held || menuOpen)
             return;
+        // đang nói chuyện: đứng yên tại chỗ, vẻ mặt theo trợ lý
+        if (assistant !== "idle") {
+            setMood(assistant === "listening" ? "listen" : assistant === "thinking" ? "think" : "talk", 0.3);
+            return;
+        }
         if (character === "nam")
             remind();
         moodLeft -= dt;
@@ -470,6 +479,7 @@ Item {
                 squash: air ? 0 : mood === "sleep" ? 1.6 + 0.4 * Math.sin(t * 2)
                         : moving ? 0.4 * Math.abs(step) : 0.5 + 0.5 * Math.sin(t * 3),
                 blink: root.blink < 0, look: moving ? root.dir : 0, gazeX: gazeX, gazeY: gazeY,
+                voice: root.voice,
                 rightSide: root.petX + root.petW * 2 < root.width,
                 load: root.load, weather: root.weather, night: root.night, battery: root.battery,
                 charging: root.charging, notifs: root.notifs, updates: root.updates
@@ -551,9 +561,9 @@ Item {
         visible: root.sayLeft > 0 && !root.menuOpen
         x: Math.max(4, Math.min(root.width - width - 4, hit.x + hit.width / 2 - width / 2))
         y: hit.y - height - 6 >= 0 ? hit.y - height - 6 : hit.y + hit.height + 6
-        width: label.implicitWidth + 22
+        width: label.width + 22
         height: label.implicitHeight + 12
-        radius: height / 2
+        radius: Math.min(height / 2, 16)
         color: root.dark ? "#f02a2a2e" : "#f0ffffff"
         border.color: root.dark ? "#33ffffff" : "#22000000"
 
@@ -561,6 +571,8 @@ Item {
             id: label
             anchors.centerIn: parent
             text: root.say
+            width: Math.min(implicitWidth, 260)
+            wrapMode: Text.Wrap
             color: root.dark ? "white" : "#1c1c1e"
             font.pixelSize: 13
         }
@@ -592,6 +604,7 @@ Item {
                             run: () => root.characterChosen(c.id)
                         })).concat([{ text: "‹ Quay lại", stay: true, run: () => root.choosing = false }]);
                     const list = [
+                        { text: "Trò chuyện", run: () => root.chatRequested() },
                         { text: "Vẫy chào", run: () => root.wave() },
                         { text: "Cho ăn", run: () => root.feed() },
                         { text: "Suy nghĩ", run: () => root.think() },
