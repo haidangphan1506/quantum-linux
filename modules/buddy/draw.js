@@ -85,6 +85,10 @@ function face(ctx, s, cx, y, dx, size) {
 }
 
 function mouth(ctx, s, mx, my, color, width) {
+    if (s.mood === "talk") {    // há miệng theo độ to đang phát
+        oval(ctx, mx, my + 3, 5, 1 + 7 * Math.min(1, s.voice || 0), color);
+        return;
+    }
     if (s.air) {
         oval(ctx, mx, my + 3, 4.5, 5, color);
         return;
@@ -351,6 +355,13 @@ function effects(ctx, s) {
         const d = (s.t * 1.5) % 3;
         const zx = sx - 1 + d, zy = top - d * 2;
         line(ctx, [zx, zy, zx + 2.4, zy, zx, zy + 2.6, zx + 2.4, zy + 2.6], "#96a0be", 0.6);
+    } else if (s.mood === "listen") {
+        // sóng âm bay vào tai, to nhỏ theo giọng người nói
+        for (let i = 0; i < 3; i++) {
+            const h = 0.8 + (1 + 3.5 * (s.voice || 0)) * Math.abs(Math.sin(s.t * 6 + i));
+            const x = sx + (s.rightSide ? 1 : -1) * i * 1.8;
+            line(ctx, [x, top + 4 - h, x, top + 4 + h], "#ffcf5c", 0.9);
+        }
     } else if (s.mood === "think") {
         for (let i = 0; i < Math.floor(s.t * 3) % 4; i++)
             oval(ctx, sx + (s.rightSide ? 1 : -1) * i * 2.6, top + 2 - i, 0.6 + i * 0.25, 0.6 + i * 0.25, "#ffffff");

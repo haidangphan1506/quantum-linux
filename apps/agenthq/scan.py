@@ -29,6 +29,8 @@ from datetime import datetime, timezone
 HOME = os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
 PROJECTS = os.path.join(CLAUDE, "projects")
+# cuộc nói chuyện với trợ lý giọng nói (apps/assistant) không phải một dự án
+ASSISTANT = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "quantum/assistant")
 INTERVAL = float(os.environ.get("AGENTHQ_INTERVAL", "2"))
 
 LIVE_SECS = 120          # transcript ghi trong khoảng này coi như phiên còn sống (khi không thấy tiến trình)
@@ -399,6 +401,8 @@ class Scanner:
             if not tr.usage and not tr.turns:
                 continue
             cwd = tr.cwd or "/" + os.path.basename(os.path.dirname(tr.path)).lstrip("-").replace("-", "/")
+            if cwd == ASSISTANT:
+                continue
             pr = projects.get(cwd)
             if pr is None:
                 pr = projects[cwd] = {"cwd": cwd, "sessions": [], "tok": [0, 0, 0, 0], "cost": 0.0,

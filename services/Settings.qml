@@ -117,7 +117,7 @@ Singleton {
         if (adapter[section] === undefined)
             return;
         adapter[section][key] = value;
-        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power"].includes(section))   // no son parte de los estilos
+        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant"].includes(section))   // no son parte de los estilos
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -144,7 +144,7 @@ Singleton {
         for (const sec of Object.keys(obj))
             if (adapter[sec] !== undefined && typeof obj[sec] === "object")
                 _merge(adapter[sec], obj[sec]);
-        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power"].includes(k)))
+        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant"].includes(k)))
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -360,6 +360,15 @@ Singleton {
                     property bool showClaude: true   // uso de Claude Code (5 h y 7 días)
                     property bool showSpotlight: true // botón de búsqueda (Spotlight)
                 }
+            }
+            // Trợ lý giọng nói (services/Assistant.qml)
+            property JsonObject assistant: JsonObject {
+                property string model: "sonnet"          // sonnet | haiku (nhanh hơn)
+                property bool voice: true                // đọc câu trả lời thành tiếng
+                property real speed: 1.0                 // tốc độ đọc (0.5..2)
+                property bool wake: false                // chờ gọi «Trợ lý ơi» (micro mở suốt)
+                property bool actions: true              // cho điều khiển máy qua danh sách trong actions.py
+                property bool barge: true                // nói chen ngang lúc trợ lý đang nói
             }
             property JsonObject clock: JsonObject {
                 property bool format24h: true

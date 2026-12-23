@@ -24,7 +24,7 @@ cd quantum-linux
 6. liên kết repo vào `~/.config/quickshell/caelestia` (và bí danh `quantum`), launcher vào `~/.local/bin`, `.desktop` + icon vào `~/.local/share`;
 7. **chép cấu hình vào hệ thống** (từ `config/`): `~/.config/hypr` (Hyprland Lua), `fish`, `Thunar`, `pavucontrol.ini`, `kitty/kitty.conf` (`shell /usr/bin/fish`), `xfce4/helpers.rc` (terminal = kitty). Thư mục/file đã tồn tại và khác sẽ được sao lưu thành `<tên>.bak-<ngày>`. Cuối cùng đặt **fish làm shell mặc định** (`chsh`).
 
-Tuỳ chọn: `--yes`, `--dry-run`, `--no-aur`, `--no-hypr` (không đụng `~/.config/hypr`), `--no-dotfiles` (không chép fish/Thunar/kitty…), `--no-extras`.
+Tuỳ chọn: `--yes`, `--dry-run`, `--no-aur`, `--no-hypr` (không đụng `~/.config/hypr`), `--no-dotfiles` (không chép fish/Thunar/kitty…), `--no-extras`, `--no-voice` (không cài bộ giọng nói của trợ lý).
 
 Sau khi cài: đăng xuất/đăng nhập lại (nhóm `docker`, shell fish), chạy `fcitx5-configtool` để thêm bộ gõ Unikey.
 
@@ -43,10 +43,56 @@ Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module 
 
 **Terminal (kitty chạy fish): `Super+Enter`, `Super+Q`, `Ctrl+Alt+T`**; `Super+Shift+Enter` mở terminal chạy btop · `Super+Q` mở terminal · `Super+C` copy · `Super+V` paste · `Super+X` đóng app đang focus ·
  `Super+E` file manager · `Super+Space`/`Super+R` Spotlight · tap `Super` Launchpad · `Super+Shift+R` quay toàn màn hình · `Super+Alt+R` quay vùng chọn (bấm lại để dừng, lưu ở `~/Videos/Recordings`) · `Super+Shift+V` lịch sử clipboard · `Ctrl+Shift+Esc` Activity Monitor ·
-`Super+A` control center · `Super+Shift+X` menu phiên · `Super+L` khoá · `Super+W` hình nền ·
+**`Super+D` trợ lý giọng nói** · `Super+A` control center · `Super+Shift+X` menu phiên · `Super+L` khoá · `Super+W` hình nền ·
 `Super+I` Personalize · `Super+Shift+V` clipboard · `Super+S` chụp vùng · `Alt+Tab` chuyển cửa sổ ·
 `Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad).
 Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem `grep -rn IpcHandler .`).
+
+### Trợ lý giọng nói
+
+Bấm `Super+D` rồi nói tiếng Việt; trợ lý trả lời thành tiếng, có phụ đề và linh vật diễn theo. Cùng phím đó: đang nghe thì
+gửi luôn, đang nói thì ngắt. Cũng gõ chữ được trong khung. Câu sau nhớ câu trước; nghỉ 10 phút thì bắt đầu cuộc mới.
+
+`install.sh` hỏi rồi cài luôn. Cài riêng (tải khoảng 130 MB model, không cần GPU; chạy lại được để cài tiếp phần còn thiếu):
+
+```bash
+scripts/assistant-setup.sh
+```
+
+**Rảnh tay**
+
+- **Gọi tên:** bật nút hình tai trong khung, trong Personalize → Trợ lý (hoặc `... ipc call assistant wake`), rồi nói "Trợ lý ơi, …" hoặc chỉ "Trợ lý ơi" và đợi
+  đáp. Mặc định tắt vì micro phải mở suốt. Mọi lời không có câu gọi bị bỏ ngay trên máy, không ghi và không gửi. Tự nghỉ khi khoá
+  màn hình hoặc pin từ 20% trở xuống.
+- **Chen ngang:** đang nghe trả lời mà nói một câu thì trợ lý im và nghe câu mới. Nói "thôi", "dừng lại đi" để dừng hẳn. Hơn một giây
+  đầu mỗi câu trả lời chưa chen được (bộ khử vọng đang học tiếng loa); lúc đó dùng `Super+D`. TV hoặc người khác nói gần micro cũng
+  có thể làm trợ lý im; tắt được trong Personalize → Trợ lý.
+- Khử vọng là `pipewire -c apps/assistant/echo.conf`, chỉ chạy trong lúc trợ lý nói, không đụng cấu hình PipeWire của máy.
+- Trợ lý vừa hỏi lại thì nghe luôn, khỏi gọi tên lần nữa.
+- Gọi tên ngay khoảnh khắc trợ lý vừa nói xong có thể bị hụt, vì micro đang đổi chế độ: đợi một nhịp rồi gọi lại.
+
+**Điều khiển máy**
+
+| Làm ngay | Phải bấm xác nhận trong khung | Không bao giờ |
+|---|---|---|
+| âm lượng, độ sáng, nhạc, mở ứng dụng đã cài, mở bảng và trang cài đặt, chế độ tối, ánh sáng đêm, không làm phiền, bật wifi/bluetooth, xem giờ, pin, thời tiết | khoá màn hình, tắt wifi, tắt bluetooth, chế độ trò chơi | đọc hay xoá file, chạy lệnh, tắt máy |
+
+Claude chỉ thấy danh sách trong `apps/assistant/actions.py`; `services/AssistantActions.qml` kiểm tra lại từng lời gọi rồi mới làm.
+Khi bạn hỏi tình trạng máy, kết quả (tên mạng wifi, thiết bị bluetooth, tên bài đang phát…) được gửi tới Claude để trả lời; hỏi thời tiết
+thì vị trí lấy theo IP như `services/Weather`. Tắt hẳn quyền này, chọn model, tốc độ đọc, gọi tên: **Personalize → Trợ lý**.
+
+**Cần biết**
+
+- Cần lệnh `claude` (Claude Code) đã đăng nhập. Trợ lý dùng chung giới hạn 5 giờ / 7 ngày với Claude Code.
+- Nghe và đọc chạy trên máy (sherpa-onnx), âm thanh không ghi ra đĩa và không gửi đi. **Phần chữ nghe được thì gửi tới Claude**, và
+  Claude Code lưu bản ghi trong `~/.claude/projects` như mọi phiên khác.
+- Có đèn báo cam trên thanh mỗi khi micro mở (hình tai: chỉ chờ gọi tên); bấm vào để đóng. Khoá màn hình là đóng.
+- Từ tiếng Anh hay bị nghe sai (vd. "Firefox"); phụ đề cho biết máy đã nghe thành gì.
+- Cài Quantum Shell từ trước: chép dòng `assistant toggle` trong `config/hypr/variable.lua` sang `~/.config/hypr/variable.lua`.
+- IPC: `qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | wake | status`.
+- Mã: `apps/assistant/voiced.py` (nghe, hỏi, đọc) + `actions.py` (công cụ cho Claude) ↔ `services/Assistant.qml` ↔ `modules/assistant/`.
+- Giọng đọc: Piper `vais1000`, huấn luyện từ bộ dữ liệu VAIS-1000 (CC BY 4.0). Model nghe `zipformer-vi` tải từ trang phát hành của
+  sherpa-onnx, gói không kèm giấy phép nên repo không chép lại.
 
 ### Linh vật desktop
 

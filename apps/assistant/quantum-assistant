@@ -1,0 +1,6 @@
+#!/bin/sh
+# Mở tiến trình nền của trợ lý. Chưa cài bộ giọng nói thì dùng Python hệ thống: vẫn gõ chữ được.
+APP="$(dirname "$(readlink -f "$0")")"
+PY="${XDG_DATA_HOME:-$HOME/.local/share}/quantum/assistant/venv/bin/python"
+"$PY" -c "" 2>/dev/null || PY=python3
+exec "$PY" -B "$APP/voiced.py"

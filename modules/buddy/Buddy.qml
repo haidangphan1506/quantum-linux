@@ -116,6 +116,15 @@ PanelWindow {
         function roam(): void { win.setRoam(!BuddyState.roam); }
     }
 
+    // trả lời xong mà khung đã đóng và đang tắt tiếng thì linh vật báo một câu
+    Connections {
+        target: Assistant
+        function onAnswered() {
+            if (!Assistant.open && !Settings.assistant.voice)
+                mochi.speak("Mình trả lời xong rồi", 5);
+        }
+    }
+
     BuddyPet {
         id: mochi
         anchors.fill: parent
@@ -128,6 +137,9 @@ PanelWindow {
         charging: win.battery?.state === UPowerDeviceState.Charging || win.battery?.state === UPowerDeviceState.FullyCharged
         notifs: Notifs.count
         updates: Updates.count
+        assistant: Assistant.state
+        voice: Assistant.level
+        onChatRequested: Assistant.toggle()
         onCharacterChosen: id => win.setCharacter(id)
         running: win.visible
         onWidthChanged: win.place()

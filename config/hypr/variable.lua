@@ -89,6 +89,7 @@ vars.keybinds = {
     { key = mainMod .. " + A",         action = quantum("shell controlCenter") },  -- Trung tam dieu khien
     { key = mainMod .. " + N",         action = quantum("shell controlCenter") },  -- Thong bao
     { key = mainMod .. " + SHIFT + X", action = quantum("shell session") },        -- Menu tat may (SUPER+X da dung de dong app)
+    { key = mainMod .. " + D",         action = quantum("assistant toggle") },     -- Tro ly giong noi: nghe / gui / ngat loi
     { key = mainMod .. " + L",         action = quantum("lock lock") },            -- Khoa man hinh
     { key = mainMod .. " + W",         action = quantum("shell wallpapers") },     -- Chon hinh nen
     { key = mainMod .. " + I",         action = quantum("shell personalize") },    -- Personalizar
