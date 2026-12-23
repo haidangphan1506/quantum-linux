@@ -37,15 +37,15 @@ Sau khi cài: đăng xuất/đăng nhập lại (nhóm `docker`, shell fish), ch
 | Chạy thử không cần cài | `qs -p /đường/dẫn/quantum-linux` |
 | Nạp lại sau khi sửa | tự hot-reload; hoặc `pkill qs; qs -c caelestia -d` |
 
-Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module trong `hyprlands/`; phím tắt trong `variable.lua`).
+Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module trong `hyprlands/`; phím tắt trong `variable.lua`). Nhấn `Super + S` hoặc `Super + /` để xem bảng phím tắt; mô tả lấy từ trường `desc = "Nhóm|Mô tả"` của từng phím.
 
 ### Phím tắt chính (`config/hypr/variable.lua`)
 
 **Terminal (kitty chạy fish): `Super+Enter`, `Super+Q`, `Ctrl+Alt+T`**; `Super+Shift+Enter` mở terminal chạy btop · `Super+Q` mở terminal · `Super+C` copy · `Super+V` paste · `Super+X` đóng app đang focus ·
  `Super+E` file manager · `Super+Space`/`Super+R` Spotlight · tap `Super` Launchpad · `Super+Shift+R` quay toàn màn hình · `Super+Alt+R` quay vùng chọn (bấm lại để dừng, lưu ở `~/Videos/Recordings`) · `Super+Shift+V` lịch sử clipboard · `Ctrl+Shift+Esc` Activity Monitor ·
 `Super+A` control center · `Super+Shift+X` menu phiên · `Super+L` khoá · `Super+W` hình nền ·
-`Super+I` Personalize · `Super+Shift+V` clipboard · `Super+S` chụp vùng · `Alt+Tab` chuyển cửa sổ ·
-`Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad).
+`Super+I` Personalize · `Super+Shift+V` clipboard · `Shift+PrtSc` chụp vùng · `Alt+Tab` chuyển cửa sổ ·
+`Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad) · `Super+S`/`Super+/` bảng phím tắt.
 Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem `grep -rn IpcHandler .`).
 
 ### Linh vật desktop
@@ -113,8 +113,7 @@ Không đưa vào repo: `herdr-app/` (có telemetry id cá nhân), `mimeapps.lis
 - Các chuỗi giao diện trộn Tây Ban Nha/Việt (`i18n/strings.js` là từ điển chung) — chủ ý, không phải lỗi.
 - `apps/agentviz/__pycache__/*.pyc` từng bị commit → đã gỡ khỏi git và thêm `.gitignore`.
 - Weather gọi `ipapi.co` / `open-meteo.com` (xác định vị trí theo IP khi chưa chọn thành phố) — lưu ý riêng tư.
-- Python (`scripts/*.py`, `collector.py`) và `keybinds.sh` qua kiểm tra cú pháp; chưa có test tự động nào trong repo.
-- `scripts/keybinds.sh` đọc `~/.config/hypr/variable.lua` — nay đã khớp vì installer chép file này.
+- Python (`scripts/*.py`, `collector.py`) qua kiểm tra cú pháp; chưa có test tự động nào trong repo.
 
 ## Xử lý sự cố
 

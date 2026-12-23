@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chup man hinh: SUPER+S / Shift+Print = chon vung; Print = toan man hinh (--full).
+# Chup man hinh: Shift+Print = chon vung; Print = toan man hinh (--full).
 # Luu file, copy clipboard, roi hien popup xem truoc o goc man hinh (Quantum Shell) voi cac nut
 # Danh dau (ve tron/mui ten/highlight/ghi chu), Copy, Thu muc. Neu shell khong chay thi
 # dung thong bao voi nut Edit mo swappy.

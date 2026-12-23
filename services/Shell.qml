@@ -15,6 +15,7 @@ Singleton {
     property bool controlCenterOpen: false
     property bool sessionOpen: false
     property bool wallpapersOpen: false
+    property bool shortcutsOpen: false
     property bool personalizeOpen: false
     property bool activityOpen: false
     property bool aboutOpen: false
@@ -56,6 +57,7 @@ Singleton {
         controlCenterOpen = false;
         sessionOpen = false;
         wallpapersOpen = false;
+        shortcutsOpen = false;
         wifiPage = false;
         btPage = false;
     }
@@ -96,6 +98,12 @@ Singleton {
         const opening = !wallpapersOpen;
         closeAll();
         wallpapersOpen = opening;
+    }
+
+    function toggleShortcuts(): void {
+        const opening = !shortcutsOpen;
+        closeAll();
+        shortcutsOpen = opening;
     }
 
     function toggleSession(): void {
@@ -190,6 +198,7 @@ Singleton {
         function bluetooth(): void { root.openBluetooth(); }
         function session(): void { root.toggleSession(); }
         function wallpapers(): void { root.toggleWallpapers(); }
+        function shortcuts(): void { root.toggleShortcuts(); }
         function personalize(): void { root.personalize(); }
         function activityMonitor(): void { root.toggleActivity(); }
         function store(): void { root.openStore("", ""); }

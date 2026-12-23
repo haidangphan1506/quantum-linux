@@ -20,6 +20,7 @@ import "modules/personalize"
 import "modules/osd"
 import "modules/screenshot"
 import "modules/session"
+import "modules/shortcuts"
 import "modules/lock"
 import "modules/updates"
 import "modules/screensaver"
@@ -75,6 +76,7 @@ ShellRoot {
             ActivityMonitor {}
             About {}
             SessionMenu {}
+            Shortcuts {}
             RebootPrompt {}
             InstallPopup {}
             Screensaver {}

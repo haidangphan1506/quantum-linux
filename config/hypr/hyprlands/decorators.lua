@@ -113,6 +113,13 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
+    name  = "blur-quantum-shortcuts",
+    match = { namespace = "^quantum-shortcuts$" },
+    blur  = true,
+    ignore_alpha = 0.4,   -- chi blur bang phim tat, khong blur nen toi quanh no
+})
+
+hl.layer_rule({
     name  = "blur-quantum-wallpapers",
     match = { namespace = "^quantum-wallpapers$" },
     blur  = true,

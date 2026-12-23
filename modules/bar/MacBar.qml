@@ -231,7 +231,7 @@ Item {
             { text: I18n.t("Buscar apps") + "…", action: () => Shell.toggleSpotlight() },
             { text: I18n.t("Asistente de Quantum"), action: () => Shell.toggleAi() },
             { separator: true },
-            { text: I18n.t("Atajos de teclado"), action: () => Quickshell.execDetached(["kitty", "--title", I18n.t("Atajos de teclado"), "--hold", Quickshell.shellDir + "/scripts/keybinds.sh"]) }
+            { text: I18n.t("Atajos de teclado"), shortcut: "Super+S", action: () => Shell.toggleShortcuts() }
         ]
     }
 

@@ -14,8 +14,6 @@ ColumnLayout {
     readonly property var k: Settings.keyboard
     property int kbdMax: 0
     property int kbdNow: 0
-    property bool showShortcuts: false
-    property var shortcuts: []
 
     Component.onCompleted: kbd.running = true
     Process {
@@ -29,16 +27,6 @@ ColumnLayout {
         }
     }
     Process { id: kbdSet; onExited: kbd.running = true }
-    Process {
-        id: keys
-        command: ["sh", Quickshell.shellDir + "/scripts/keybinds.sh"]
-        stdout: StdioCollector {
-            onStreamFinished: page.shortcuts = text.split("\n").map(l => l.trim()).filter(l => l).map(l => {
-                const m = l.match(/^(\S+(?:\s\S+)*?)\s{2,}(.*)$/);
-                return m ? { k: m[1], a: m[2] } : { k: l, a: "" };
-            })
-        }
-    }
 
     // repetición y retardo lado a lado, con el título encima (como macOS)
     Group {
@@ -110,25 +98,7 @@ ColumnLayout {
             Layout.bottomMargin: 10
             implicitHeight: 28
             text: I18n.t("Atajos de teclado…")
-            onClicked: { page.showShortcuts = !page.showShortcuts; if (page.showShortcuts && page.shortcuts.length === 0) keys.running = true; }
-        }
-    }
-
-    Group {
-        visible: page.showShortcuts
-        title: I18n.t("Atajos de teclado")
-        help: I18n.t("Se cambian en ~/.config/hypr/variable.lua.")
-        Repeater {
-            model: page.shortcuts
-            OptionRow {
-                required property var modelData
-                title: modelData.a
-                Rectangle {
-                    implicitWidth: kt.implicitWidth + 14; implicitHeight: 22; radius: 5
-                    color: Theme.alpha(Theme.fg, 0.08)
-                    Txt { id: kt; anchors.centerIn: parent; text: modelData.k; font.pixelSize: Theme.textSmall; font.family: "monospace" }
-                }
-            }
+            onClicked: Shell.toggleShortcuts()
         }
     }
 
