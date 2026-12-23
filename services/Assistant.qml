@@ -107,8 +107,8 @@ Singleton {
 
     function setOption(key: string, value: var): void {
         Settings.set("assistant", key, value);
-        if (key === "model")
-            messages.clear();       // đổi model là bắt đầu cuộc mới
+        if (key === "model" || key === "actions")
+            messages.clear();       // đổi những thứ này là bắt đầu cuộc mới
         _sync();
     }
 
@@ -135,13 +135,59 @@ Singleton {
     }
 
     // ------------------------------------------------------------- tiến trình
+    // Claude nhờ làm một việc (apps/assistant/actions.py). Việc cần hỏi thì hiện nút xác nhận trong khung:
+    // chỉ nhận bấm chuột, không nhận giọng nói, để TV hay người khác không đồng ý thay được.
+    property var confirm: null              // { id, text, run }
+    function answer(yes: bool): void {
+        const c = confirm;
+        confirm = null;
+        if (c)
+            _result(c.id, yes ? c.run() : "Người dùng không đồng ý.");
+    }
+    function _result(id: int, text: string): void { send({ cmd: "result", id: id, text: text }); }
+    function _action(id: int, name: string, args: var): void {
+        let r;
+        try {
+            r = Settings.assistant.actions ? AssistantActions.run(name, args) : "Chưa bật quyền điều khiển máy.";
+        } catch (e) {
+            console.warn("assistant:", name, e);
+            r = "Không làm được.";
+        }
+        if (typeof r === "string") {
+            _result(id, r);
+        } else if (r.confirm) {
+            confirm = { id: id, text: r.confirm, run: r.run };
+            open = true;
+            send({ cmd: "say", text: "Bạn bấm xác nhận giúp mình nhé." });
+        } else {
+            poll.start_(id, r.poll);
+        }
+    }
+    // việc phải đợi (thời tiết): hỏi lại mỗi 0,3 giây, tối đa 9 giây
+    Timer {
+        id: poll
+        property int req: 0
+        property int left: 0
+        property var ask: null
+        interval: 300
+        repeat: true
+        function start_(id: int, fn: var): void { req = id; ask = fn; left = 30; restart(); }
+        onTriggered: {
+            const text = ask() || (--left <= 0 ? "Chưa lấy được, thử lại sau." : "");
+            if (text) {
+                stop();
+                root._result(req, text);
+            }
+        }
+    }
+
     property var _queue: []
     property int _crashes: 0
     Timer { id: restart; interval: 3000; onTriggered: root._sync() }
 
     function _config(): var {
         const s = Settings.assistant;
-        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge };
+        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge, actions: s.actions };
     }
 
     function send(o: var): void {
@@ -172,6 +218,15 @@ Singleton {
             break;
         case "level":
             level = d.v;
+            break;
+        case "action":
+            _action(d.id, d.name, d.args);
+            break;
+        case "action-cancel":
+            if (confirm?.id === d.id)
+                confirm = null;
+            if (poll.req === d.id)
+                poll.stop();
             break;
         case "mic":
             micOpen = d.open;
@@ -235,6 +290,8 @@ Singleton {
             root.state = "idle";
             root.level = 0;
             root.micOpen = false;
+            root.confirm = null;
+            poll.stop();
             if (root.waking && ++root._crashes <= 3)
                 restart.start();
         }

@@ -47,6 +47,7 @@ Scope {
                 { id: "display", g: 4, t: I18n.t("Displays"), h: I18n.t("Tamaño del texto, brillo, Night Shift y color."), i: "light_mode", k: "#007AFF", c: displayPage },
                 { id: "wallpaper", g: 4, t: I18n.t("Wallpaper"), h: I18n.t("Fondos de Quantum, el fondo vivo y tus fotos."), i: "wallpaper", k: "#32ADE6", c: wallpaperPage },
                 { id: "pet", g: 4, t: I18n.t("Mascota"), h: I18n.t("Una mascota que pasea por tu escritorio."), i: "pets", k: "#FF9500", c: petPage },
+                { id: "assistant", g: 4, t: I18n.t("Asistente"), h: I18n.t("Habla con Claude, despertar por voz y qué puede hacer."), i: "graphic_eq", k: "#54C9B8", c: assistantPage },
                 { id: "lock", g: 4, t: I18n.t("Lock Screen"), h: I18n.t("Salvapantallas, bloquear y tarjetas de la pantalla bloqueada."), i: "lock", k: "#3A3A3C", c: lockPage },
                 { id: "battery", g: 4, t: I18n.t("Battery"), h: I18n.t("Nivel, modo de bajo consumo y salud de la batería."), i: "battery_full", k: "#34C759", c: batteryPage },
                 { id: "keyboard", g: 5, t: I18n.t("Keyboard"), h: I18n.t("Repetición de teclas, luz del teclado, atajos y distribución."), i: "keyboard", k: "#8E8E93", c: keyboardPage },
@@ -113,6 +114,7 @@ Scope {
             Component { id: soundsPage; SoundsPage {} }
             Component { id: lockPage; LockPage {} }
             Component { id: petPage; PetPage {} }
+            Component { id: assistantPage; AssistantPage {} }
             Component { id: keyboardPage; KeyboardPage {} }
             Component { id: mousePage; MousePage {} }
             Component { id: trackpadPage; TrackpadPage {} }

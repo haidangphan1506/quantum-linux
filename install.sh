@@ -9,6 +9,7 @@
 #   ./install.sh --no-hypr    không đụng tới ~/.config/hypr
 #   ./install.sh --no-extras  bỏ qua gói dev (docker, lazygit, bun, opencode...)
 #   ./install.sh --no-dotfiles không chép config fish/Thunar/pavucontrol/kitty
+#   ./install.sh --no-voice   không cài bộ giọng nói của trợ lý (tải khoảng 130 MB)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -18,7 +19,7 @@ BIN="$HOME/.local/bin"
 USER="${USER:-$(id -un)}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
-YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1
+YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1 VOICE=1
 for a in "$@"; do
   case "$a" in
     -y|--yes) YES=1 ;;
@@ -27,7 +28,8 @@ for a in "$@"; do
     --no-hypr) HYPR=0 ;;
     --no-extras) EXTRAS=0 ;;
     --no-dotfiles) DOTS=0 ;;
-    -h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-voice) VOICE=0 ;;
+    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Tuỳ chọn không hợp lệ: $a" >&2; exit 2 ;;
   esac
 done
@@ -266,6 +268,23 @@ if ((DOTS)); then
   fi
 fi
 
+# ---------- trợ lý giọng nói ----------
+# Bộ nghe và đọc tiếng Việt nằm trong ~/.local/share/quantum/assistant; thiếu thì trợ lý vẫn gõ chữ được.
+if ((VOICE)); then
+  if ((!YES && !DRY)); then
+    if [[ -t 0 ]]; then
+      read -rp "Cài bộ giọng nói cho trợ lý (Super+D, tải khoảng 130 MB)? [Y/n] " ans || ans=n
+      [[ "$ans" =~ ^[Nn] ]] && VOICE=0
+    else VOICE=0; w "Bỏ qua bộ giọng nói của trợ lý (không có terminal để hỏi): chạy scripts/assistant-setup.sh sau"; fi
+  fi
+fi
+if ((VOICE)); then
+  c "Cài bộ giọng nói cho trợ lý"
+  run bash "$REPO/scripts/assistant-setup.sh" || w "Cài giọng nói thất bại - chạy lại: $REPO/scripts/assistant-setup.sh"
+fi
+command -v claude >/dev/null || [[ -x "$BIN/claude" ]] \
+  || w "Chưa có lệnh claude: trợ lý (Super+D) cần Claude Code đã đăng nhập để trả lời."
+
 # ---------- kiểm tra cuối ----------
 if ! ((DRY)); then
   c "Kiểm tra"
@@ -285,6 +304,6 @@ Hoàn tất. Cách chạy:
   • Từ TTY (đăng nhập bằng user thường):   Hyprland
   • Đang trong một phiên Hyprland:          qs -c caelestia      (xem log: qs -c caelestia log)
   • Phím tắt mặc định: Super+Space (launcher), Super+A (control center), Super+Tab (overview),
-    Super+L (khoá), Super+I (Personalize), Super+Enter hoặc Ctrl+Alt+T (terminal kitty + fish).
+    Super+D (trợ lý giọng nói), Super+L (khoá), Super+I (Personalize), Super+Enter hoặc Ctrl+Alt+T (terminal kitty + fish).
     Xem config/hypr/variable.lua. Bộ gõ Việt: chạy fcitx5-configtool để thêm Unikey.
 MSG

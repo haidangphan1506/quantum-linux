@@ -141,6 +141,35 @@ Card {
             }
         }
 
+        // việc cần người dùng đồng ý
+        Rectangle {
+            Layout.fillWidth: true
+            visible: Assistant.confirm !== null
+            implicitHeight: askCol.implicitHeight + 24
+            radius: 12
+            color: Theme.alpha(Theme.macOrange, 0.16)
+            ColumnLayout {
+                id: askCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+                Txt {
+                    Layout.fillWidth: true
+                    text: Assistant.confirm?.text ?? ""
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Item { Layout.fillWidth: true }
+                    PillButton { implicitHeight: 34; text: I18n.t("No permitir"); onClicked: Assistant.answer(false) }
+                    PillButton { implicitHeight: 34; primary: true; text: I18n.t("Permitir"); onClicked: Assistant.answer(true) }
+                }
+            }
+        }
+
         // lỗi + việc cần làm
         Rectangle {
             Layout.fillWidth: true

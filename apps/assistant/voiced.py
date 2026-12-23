@@ -9,17 +9,20 @@ Nhận (stdin):
   {"cmd":"stop"}                     ngừng mọi thứ: nghe, nghĩ, nói
   {"cmd":"text","text":"..."}        hỏi bằng chữ
   {"cmd":"reset"}                    quên cuộc nói chuyện
-  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true}
+  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true,"actions":true}
+  {"cmd":"result","id":1,"text":"..."}     kết quả của event action
+  {"cmd":"say","text":"..."}         đọc thêm một câu trong lượt đang chạy
 Gửi (stdout), khoá "event":
   state (idle|listening|thinking|speaking), level (0..1), heard, delta, done, error (code, detail),
-  mic (open: micro đang mở hay không, tính cả lúc chờ gọi tên)
+  mic (open: micro đang mở hay không, tính cả lúc chờ gọi tên),
+  action (id, name, args: Claude nhờ shell làm một việc), action-cancel (id)
 
 Rảnh tay:
   wake   lúc nghỉ, micro mở và chờ câu «Trợ lý ơi». Mọi lời khác bị bỏ ngay trên máy: không ghi, không gửi.
   barge  lúc trợ lý đang nói, nghe qua micro đã khử vọng (echo.conf) để người dùng chen ngang được.
 
 Âm thanh chỉ ở trong bộ nhớ, không ghi ra đĩa và không gửi đi; chỉ phần chữ được gửi tới Claude.
-Claude chạy không có công cụ nào: không đọc file, không chạy lệnh.
+Claude không đọc được file và không chạy được lệnh. Bật "actions" thì có thêm danh sách cố định trong actions.py.
 """
 import array
 import collections
@@ -29,14 +32,17 @@ import queue
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
 from speech import Splitter, after_wake, is_stop
 
 HOME = os.path.expanduser("~")
+APP = os.path.dirname(os.path.realpath(__file__))
 MODELS = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "quantum/assistant/models")
 WORKDIR = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "quantum/assistant")
 ASR = MODELS + "/sherpa-onnx-zipformer-vi-int8-2025-04-20"
@@ -49,6 +55,7 @@ SILENCE = 0.7           # im chừng này giây là nói xong
 WAIT_SPEECH = 7         # mở micro mà không ai nói
 MAX_SPEECH = 30
 IDLE_QUIT = 600         # nghỉ 10 phút thì thoát, trả lại RAM; lần sau là cuộc nói chuyện mới
+ACTION_WAIT = 35        # shell phải trả lời, kể cả lúc chờ người dùng bấm xác nhận
 CLAUDE_QUIET = 45       # Claude không gửi gì trong chừng này giây
 BARGE = 5               # số khối (32 ms) có tiếng người liên tiếp thì coi là chen ngang, không phải tiếng động
 BARGE_PREROLL = RATE * 8 // 10  # lúc hai bên cùng nói, đầu câu nhỏ và nhận ra muộn hơn: lấy lùi nhiều hơn
@@ -63,8 +70,17 @@ PROMPT = (
     "đặt nó trong một khối ``` riêng (hiện trên màn hình, không đọc). "
     "Câu của người dùng thường do máy nghe chép lại: thiếu dấu câu, từ tiếng Anh hay bị nghe thành từ khác. "
     "Hãy đoán ý theo ngữ cảnh; không chắc thì hỏi lại một câu ngắn. "
+)
+NO_ACTIONS = (
     "Bạn không có công cụ nào: không xem được file, màn hình, pin, giờ giấc và không điều khiển được máy. "
     "Nếu được nhờ việc đó, nói thẳng là chưa làm được."
+)
+ACTIONS = (
+    "Bạn có một số công cụ để xem tình trạng máy và điều khiển desktop. Chỉ dùng khi người dùng nhờ rõ ràng, và gọi luôn, "
+    "không nói trước là sắp làm. Làm xong thì báo lại bằng một câu rất ngắn theo đúng kết quả công cụ trả về; "
+    "nếu kết quả là không được hoặc bị từ chối thì nói thật, đừng thử cách khác. Muốn biết giờ, ngày, pin thì dùng công cụ status. "
+    "Ngoài các công cụ này bạn không xem được file hay màn hình, không chạy lệnh, không xoá gì và không tắt máy được: "
+    "được nhờ thì nói thẳng là không làm được."
 )
 SAY = {
     "offline": "Mình mất mạng rồi, bạn kiểm tra kết nối nhé.",
@@ -183,7 +199,7 @@ class EchoCancel:
             return
         try:
             self.proc = subprocess.Popen(
-                ["pipewire", "-c", os.path.join(os.path.dirname(os.path.realpath(__file__)), "echo.conf")],
+                ["pipewire", "-c", APP + "/echo.conf"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:         # không dùng PipeWire: chỉ ngắt bằng phím
             self.proc = None
@@ -511,12 +527,80 @@ def classify(text):
     return "claude"
 
 
+class Bridge:
+    """Chuyển lời gọi công cụ từ actions.py sang shell và đợi kết quả."""
+
+    def __init__(self, allowed):
+        self.allowed = allowed      # có đang trong một lượt không
+        self.lock = threading.Lock()
+        self.waiting = {}
+        self.count = 0
+        self.dir = tempfile.mkdtemp(prefix="quantum-assistant-", dir=os.environ.get("XDG_RUNTIME_DIR"))   # quyền 0700
+        self.path = self.dir + "/actions"
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.bind(self.path)
+        self.sock.listen(4)
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._one, args=(conn,), daemon=True).start()
+
+    def _one(self, conn):
+        try:
+            with conn, conn.makefile("rw", encoding="utf-8") as f:
+                d = json.loads(f.readline())
+                f.write(self._run(str(d["name"]), d["args"]).replace("\n", " ") + "\n")
+        except (OSError, ValueError, KeyError):
+            pass
+
+    def _run(self, name, args):
+        box = queue.Queue()
+        with self.lock:
+            if not self.allowed():
+                return "Người dùng đã ngắt."
+            self.count += 1
+            rid = self.count
+            self.waiting[rid] = box
+        emit("action", id=rid, name=name, args=args)
+        try:
+            return box.get(timeout=ACTION_WAIT)
+        except queue.Empty:
+            emit("action-cancel", id=rid)
+            return "Không làm được: hết giờ chờ."
+        finally:
+            with self.lock:
+                self.waiting.pop(rid, None)
+
+    def result(self, rid, text):
+        with self.lock:
+            box = self.waiting.get(rid)
+        if box:
+            box.put(text)
+
+    def cancel(self):
+        with self.lock:
+            boxes = list(self.waiting.items())
+        for rid, box in boxes:
+            emit("action-cancel", id=rid)
+            box.put("Người dùng đã ngắt.")
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
 class Brain:
     """Một tiến trình claude cho cả cuộc nói chuyện, nên câu sau nhớ câu trước."""
 
     def __init__(self, on_text, on_done, on_error):
         self.on_text, self.on_done, self.on_error = on_text, on_done, on_error
         self.model = "sonnet"
+        self.actions = None         # đường dẫn socket của Bridge, None là không cho điều khiển máy
+        self.more = False           # tin nhắn vừa xong dừng để gọi công cụ, còn phần sau
         self.proc = None
         self.turn = None            # lượt đang chờ trả lời
         self.free = threading.Event()
@@ -531,12 +615,22 @@ class Brain:
             raise Fail("no-claude")
         os.makedirs(WORKDIR, exist_ok=True)
         self.proc = subprocess.Popen(
-            [exe, "-p", "--safe-mode", "--restricted", "--strict-mcp-config", "--tools", "",
+            [exe, "-p", *self._limits(), "--restricted", "--strict-mcp-config", "--tools", "",
              "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-             "--include-partial-messages", "--effort", "low", "--model", self.model, "--system-prompt", PROMPT],
+             "--include-partial-messages", "--effort", "low", "--model", self.model,
+             "--system-prompt", PROMPT + (ACTIONS if self.actions else NO_ACTIONS)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             cwd=WORKDIR, env={**os.environ, "PATH": path})
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+
+    def _limits(self):
+        if not self.actions:
+            return ["--safe-mode"]
+        # --safe-mode tắt luôn MCP. Các cờ này vẫn chặn cài đặt, plugin và MCP riêng của người dùng.
+        server = {"command": sys.executable, "args": ["-B", os.path.join(APP, "actions.py")],
+                  "env": {"QUANTUM_ASSISTANT_SOCKET": self.actions}}
+        return ["--setting-sources", "", "--disable-slash-commands", "--allowedTools", "mcp__quantum",
+                "--mcp-config", json.dumps({"mcpServers": {"quantum": server}})]
 
     def _send(self, obj):
         self.proc.stdin.write(json.dumps(obj, ensure_ascii=False) + "\n")
@@ -602,6 +696,7 @@ class Brain:
 
     def _read(self, proc):
         errs = []
+        wrote = False       # tin nhắn đang nhận đã có chữ nào chưa
         t = threading.Thread(target=lambda: errs.extend(proc.stderr), daemon=True)
         t.start()
         for line in proc.stdout:
@@ -618,7 +713,15 @@ class Brain:
                 delta = ev.get("delta") or {}
                 turn = self.turn
                 if delta.get("type") == "text_delta" and turn is not None:
+                    wrote = True
                     self.on_text(turn, delta["text"])
+                elif ev.get("type") == "message_start":
+                    wrote = False
+                elif ev.get("type") == "message_delta":
+                    self.more = delta.get("stop_reason") == "tool_use"
+                elif ev.get("type") == "message_stop" and self.more:
+                    if turn is not None and wrote:
+                        self.on_text(turn, "\n")    # đọc luôn câu đã viết trước khi gọi công cụ
                 elif ev.get("type") == "message_stop" and turn is not None:
                     # chữ đã đủ; "result" còn đến sau hơn một giây, không chờ để đọc câu cuối
                     self.turn = None
@@ -661,6 +764,7 @@ class Assistant:
         self.engines = Engines()
         self.mouth = Mouth(self.engines, self._speaking, self._spoken, self._mouth_error)
         self.brain = Brain(self._text, self._done, self._error)
+        self.bridge = Bridge(lambda: self.brain.turn is not None)
         threading.Thread(target=self._watch, daemon=True).start()
 
     def _set(self, state):
@@ -709,6 +813,7 @@ class Assistant:
         self.asked = False
         self.mouth.stop(self.turn)
         self.brain.interrupt()
+        self.bridge.cancel()
         self.split = Splitter()
         return self.turn
 
@@ -747,8 +852,10 @@ class Assistant:
         self.brain.close()
 
     def config(self, d):
-        if d.get("model") and d["model"] != self.brain.model:
-            self.brain.model = str(d["model"])
+        model = str(d.get("model") or self.brain.model)
+        actions = self.bridge.path if d.get("actions", bool(self.brain.actions)) else None
+        if (model, actions) != (self.brain.model, self.brain.actions):
+            self.brain.model, self.brain.actions = model, actions
             self.reset()
         self.mouth.speed = min(2.0, max(0.5, float(d.get("speed", self.mouth.speed))))
         self.voice = bool(d.get("voice", self.voice))
@@ -761,7 +868,13 @@ class Assistant:
                 if self.state == "idle":
                     self._idle()
 
+    def say(self, text):
+        with self.lock:
+            if self.state != "idle":
+                self._speak(self.turn, [text])
+
     def quit(self, *_):
+        self.bridge.close()
         if self.ear:
             self.ear.cancel.set()
         for proc in (self.ear and self.ear.proc, self.mouth.proc, self.brain.proc, self.echo.proc):
@@ -964,6 +1077,10 @@ def main():
             app.text(str(d.get("text", "")))
         elif cmd == "config":
             app.config(d)
+        elif cmd == "result":
+            app.bridge.result(d.get("id"), str(d.get("text", "")))
+        elif cmd == "say":
+            app.say(str(d.get("text", "")))
         elif cmd in ("listen", "finish", "stop", "reset"):
             getattr(app, cmd)()
     app.quit()      # shell đóng stdin
