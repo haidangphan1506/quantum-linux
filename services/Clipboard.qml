@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Historial del portapapeles (cliphist), para Super + V.
+// Clipboard history (cliphist), for Super + V.
 Singleton {
     id: root
 

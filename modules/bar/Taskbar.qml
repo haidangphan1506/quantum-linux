@@ -6,57 +6,57 @@ import Quickshell.Widgets
 import qs.services
 import qs.components
 
-// Apps fijadas + abiertas, agrupadas por app como en Windows.
-// Clic: abrir / enfocar / minimizar (o elegir ventana si hay varias).
-// Clic central: nueva ventana. Clic derecho: menú.
-// En el dock vertical (izquierda / derecha) las apps van en columna.
+// Pinned + open apps, grouped by app as in Windows.
+// Click: open / focus / minimize (or choose a window if there are several).
+// Middle click: new window. Right click: menu.
+// On a vertical dock (left / right) apps go in a column.
 GridLayout {
     id: root
 
     required property var dock
     readonly property bool vertical: dock.vertical
-    // hacia afuera del dock (el lado del borde): -1 = izquierda o arriba, +1 = derecha o abajo
+    // outward from the dock (the edge side): -1 = left or top, +1 = right or bottom
     readonly property real outSign: dock.pos === "bottom" || dock.pos === "left" ? -1 : 1
     flow: vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
-    // en vertical (TopToBottom) «rows» es cuántos elementos caben en la columna: todos los de la barra
+    // vertical (TopToBottom): "rows" is how many elements fit in the column: all those in the bar
     rows: vertical ? itemCount : 1
     columns: vertical ? 0 : itemCount
     rowSpacing: 2
     columnSpacing: 2
     function buttonAt(i: int): Item { return rep.itemAt(i); }
-    // tamaño de un botón sin ampliar, y centro de un botón en la fila sin ampliar: la ampliación se mide
-    // contra estas posiciones fijas (no contra la posición ya ampliada), así no se realimenta al crecer
+    // size of a button without magnification, and center of a button in the unmagnified row: magnification is measured
+    // against these fixed positions (not the magnified position), so it does not feed back while growing
     readonly property real baseSize: Math.round(50 * Theme.dockScale)
     function baseCenter(i: int): real {
         const gs = Wm.groups;
         let p = i * (baseSize + (vertical ? rowSpacing : columnSpacing));
-        for (let k = 1; k <= i; k++) if (gs[k] && !gs[k].pinned && gs[k - 1].pinned) p += 12;   // divisor entre fijadas y abiertas
+        for (let k = 1; k <= i; k++) if (gs[k] && !gs[k].pinned && gs[k - 1].pinned) p += 12;   // divider between pinned and open
         return p + baseSize / 2;
     }
-    // elementos de la fila: botones de apps + divisor y minimizadas (GridLayout necesita el conteo)
+    // row elements: app buttons + divider and minimized (GridLayout needs the count)
     readonly property int itemCount: Math.max(1, rep.count + (minRep.count > 0 ? minRep.count + 1 : 0))
-    // posición del mouse a lo largo de la barra, en coordenadas de esta fila (para la magnificación según la distancia)
+    // mouse position along the bar, in this row's coordinates (for distance-based magnification)
     readonly property real pointerRow: {
         if (dock.pointerPos < 0) return -1e6;
         const p = vertical ? mapFromItem(dock.cardItem, 0, dock.pointerPos) : mapFromItem(dock.cardItem, dock.pointerPos, 0);
         return vertical ? p.y : p.x;
     }
 
-    // Arrastre para reordenar: índice que se arrastra, cuánto se movió a lo largo de la barra y a qué posición caería
+    // Drag to reorder: dragged index, how far it moved along the bar and where it would drop
     property int dragFrom: -1
     property real dragAlong: 0
-    // Arrastrar una app fijada hacia afuera de la barra la quita de la barra (como macOS)
+    // Dragging a pinned app off the bar removes it from the bar (like macOS)
     property real dragCross: 0
     property bool dragPinned: false
     readonly property real dragOut: outSign * dragCross
     readonly property real unpinDist: Math.round(60 * Theme.dockScale)
     readonly property bool unpinning: dragFrom >= 0 && dragPinned && dragOut > unpinDist
-    // hasta dónde puede seguir al mouse hacia afuera: lo que queda de la ventana del dock (360 px)
-    // por encima de la barra; una app sin fijar apenas se despega (no se puede quitar)
+    // how far it can follow the mouse outward: what remains of the dock window (360 px)
+    // above the bar; an unpinned app barely lifts (it cannot be removed)
     readonly property real maxOut: Math.max(unpinDist + 20, 360 - dock.barH - dock.gap - Math.round(70 * Theme.dockScale))
     readonly property real slot: (rep.itemAt(0) ? (vertical ? rep.itemAt(0).height : rep.itemAt(0).width) : 46) + (vertical ? rowSpacing : columnSpacing)
-    // posición de caída: el botón cuyo centro (en el layout) queda más cerca del centro del arrastrado
-    // (tiene en cuenta el margen del divisor entre fijadas y abiertas, que un paso fijo no ve)
+    // drop position: the button whose center (in the layout) is closest to the dragged one's center
+    // (accounts for the divider margin between pinned and open, which a fixed step misses)
     readonly property int dragTo: {
         if (dragFrom < 0) return -1;
         const a = rep.itemAt(dragFrom);
@@ -71,7 +71,7 @@ GridLayout {
         }
         return best;
     }
-    // mientras se arrastra, la lista de apps no se recalcula (recrearía los botones y cortaría el arrastre)
+    // while dragging, the app list is not recalculated (it would recreate the buttons and cut the drag)
     onDragFromChanged: Wm.holdGroups = dragFrom >= 0
     function resetDrag(): void { dragFrom = -1; dragAlong = 0; dragCross = 0; dragPinned = false; }
 
@@ -87,7 +87,7 @@ GridLayout {
             readonly property bool running: g.wins.length > 0
             readonly property bool focused: g.wins.some(w => w.activated && !Wm.isMinimized(w))
             property bool launching: false
-            // posicion del icono para el efecto genie (solo el dock de la pantalla principal)
+            // icon position for the genie effect (only the main screen's dock)
             property string regId: ""
             Component.onCompleted: if (root.dock.modelData === Quickshell.screens[0]) { regId = g.id; DockTargets.register(regId, btn); }
             Component.onDestruction: {
@@ -97,7 +97,7 @@ GridLayout {
 
             active: focused
             flat: true
-            // divisor entre las apps fijadas y las que solo estan abiertas (como macOS)
+            // divider between pinned apps and ones that are only open (like macOS)
             readonly property bool firstUnpinned: index > 0 && !g.pinned && Wm.groups[index - 1].pinned
             Layout.leftMargin: firstUnpinned && !root.vertical ? 12 : 0
             Layout.topMargin: firstUnpinned && root.vertical ? 12 : 0
@@ -109,16 +109,16 @@ GridLayout {
                 height: root.vertical ? 1 : Math.round(34 * Theme.dockScale)
                 color: Theme.alpha(Theme.fg, 0.2)
             }
-            // mientras la app abre, el puntero del mouse sobre el botón muestra la espera (como macOS)
+            // while the app opens, the mouse pointer over the button shows waiting (like macOS)
             busy: launching
-            // el rebote sigue hasta que haya una ventana visible (no solo una ventana oculta o en proceso de abrir)
+            // bouncing continues until there is a visible window (not just a hidden or still-opening one)
             readonly property bool shown: g.wins.some(w => !Wm.isMinimized(w))
             onShownChanged: if (shown) launching = false
 
-            // reordenar arrastrando: el que se arrastra sigue al mouse y los demás se corren
+            // reorder by dragging: the dragged one follows the mouse and the others shift
             draggable: true
             z: dragging ? 10 : 0
-            // al soltar fuera de la barra, una app fijada se quita; si no, se reordena
+            // on release outside the bar, a pinned app is removed; otherwise it is reordered
             readonly property bool unpinHere: btn.index === root.dragFrom && root.unpinning
             onDragMoved: (dx, dy) => {
                 root.dragFrom = index;
@@ -138,18 +138,18 @@ GridLayout {
             }
             transform: Translate {
                 id: shift
-                // desplazamiento a lo largo de la barra (reordenar)
+                // displacement along the bar (reorder)
                 readonly property real along: {
                     if (root.dragFrom < 0) return 0;
                     if (btn.index === root.dragFrom) return root.dragAlong;
-                    // fuera del dock (se va a quitar) los demás vuelven a su sitio: no se reordena
+                    // outside the dock (about to be removed) the others return to place: no reorder
                     if (root.unpinning) return 0;
                     const f = root.dragFrom, t = root.dragTo;
                     if (f < t && btn.index > f && btn.index <= t) return -root.slot;
                     if (f > t && btn.index < f && btn.index >= t) return root.slot;
                     return 0;
                 }
-                // la app arrastrada sigue al mouse también hacia afuera (sin entrar a la barra)
+                // the dragged app also follows the mouse outward (without entering the bar)
                 readonly property real cross: btn.index === root.dragFrom
                     ? root.outSign * Math.max(0, Math.min(root.dragPinned ? root.maxOut : root.unpinDist / 2, root.dragOut)) : 0
                 x: root.vertical ? cross : along
@@ -191,17 +191,17 @@ GridLayout {
             }
             Timer { id: launchTimer; interval: 8000; onTriggered: btn.launching = false }
 
-            // magnificación continua: cuanto más cerca del mouse, más grande (suavizado de Hermite),
-            // así el icono crece y se achica mientras el mouse pasa de una app a otra.
-            // Se mide desde la posición sin ampliar (+ lo que se desplaza al reordenar).
+            // continuous magnification: the closer to the mouse, the bigger (Hermite smoothing),
+            // so the icon grows and shrinks as the mouse moves from one app to another.
+            // Measured from the unmagnified position (+ the reorder displacement).
             readonly property real near: {
                 const c = root.baseCenter(index) + shift.along;
                 const d = Math.abs(c - root.pointerRow);
                 const t = Math.max(0, 1 - d / (Math.round(130 * Theme.dockScale)));
                 return t * t * (3 - 2 * t);
             }
-            // la celda también crece: los vecinos se apartan para dejar sitio, como en el dock de macOS
-            // (no se amplía mientras se arrastra, para que la fila no se mueva bajo el mouse)
+            // the cell grows too: neighbors move aside to make room, as in the macOS dock
+            // (no magnification while dragging, so the row does not move under the mouse)
             property real cell: root.baseSize * (1 + ((Settings.dock.magnify && root.dragFrom < 0) ? Settings.dock.magnifyAmount * near : 0))
             Behavior on cell { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
             Layout.preferredWidth: root.vertical ? -1 : cell
@@ -211,12 +211,12 @@ GridLayout {
                 id: icon
                 anchors.centerIn: parent
                 size: Math.round(38 * Theme.dockScale)
-                // kitty: icono de Terminal de macOS (el del tema trae el gato)
+                // kitty: macOS Terminal icon (the theme one has the cat)
                 name: ["kitty", "kitty-open"].includes(btn.g.icon) ? "utilities-terminal" : btn.g.icon
                 opacity: (btn.running && btn.g.wins.every(w => Wm.isMinimized(w)) ? 0.6 : 1) * (btn.unpinHere ? 0.45 : 1)
                 Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-                // como macOS: el icono salta varias veces mientras la app abre, con una pausa entre saltos
-                // (el salto se mueve hacia el lado del borde del dock)
+                // like macOS: the icon bounces several times while the app opens, with a pause between bounces
+                // (the bounce moves toward the dock's edge side)
                 property real lift: 0
                 transform: Translate {
                     x: root.dock.pos === "left" ? -icon.lift : root.dock.pos === "right" ? icon.lift : 0
@@ -237,7 +237,7 @@ GridLayout {
                 Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
             }
 
-            // Sacada del dock (como macOS «Quitar»): un cartel junto al icono avisa que al soltar se desfija
+            // Dragged off the dock (like macOS "Remove"): a label by the icon warns that releasing unpins it
             Rectangle {
                 id: unpinTag
                 z: 5
@@ -250,18 +250,18 @@ GridLayout {
                 color: Theme.alpha(Theme.surface, 0.92)
                 border.width: 1
                 border.color: Theme.alpha(Theme.fg, 0.15)
-                // del lado de afuera del icono (arriba con el dock abajo, a la derecha con el dock a la izquierda…)
+                // on the outer side of the icon (above with a bottom dock, to the right with a left dock…)
                 x: root.vertical ? (root.outSign > 0 ? btn.width + 6 : -width - 6) : (btn.width - width) / 2
                 y: root.vertical ? (btn.height - height) / 2 : (root.outSign > 0 ? btn.height + 6 : -height - 6)
                 Txt {
                     id: unpinText
                     anchors.centerIn: parent
-                    text: I18n.t("Quitar de la barra")
+                    text: I18n.t("Unpin from the bar")
                     font.weight: Font.DemiBold
                 }
             }
 
-            // Indicador como en macOS: un punto en el borde del dock si la app está abierta
+            // Indicator as in macOS: a dot on the dock edge if the app is open
             Rectangle {
                 anchors.bottom: root.dock.pos === "bottom" ? parent.bottom : undefined
                 anchors.top: root.dock.pos === "top" ? parent.top : undefined
@@ -270,7 +270,7 @@ GridLayout {
                 anchors.horizontalCenter: root.vertical ? undefined : parent.horizontalCenter
                 anchors.verticalCenter: root.vertical ? parent.verticalCenter : undefined
                 anchors.margins: 2
-                // mientras abre (aún sin ventana) el punto parpadea suave, como el de macOS
+                // while opening (no window yet) the dot blinks softly, like macOS
                 visible: (btn.running || btn.launching) && Settings.dock.showIndicators
                 width: 5; height: 5
                 radius: 2.5
@@ -286,7 +286,7 @@ GridLayout {
         }
     }
 
-    // Ventanas minimizadas: a la derecha (abajo, en vertical) de un divisor, un icono por ventana (clic = restaurar)
+    // Minimized windows: right of (below, when vertical) a divider, one icon per window (click = restore)
     Rectangle {
         visible: Wm.minimizedItems.length > 0
         Layout.leftMargin: root.vertical ? 0 : 6
@@ -310,12 +310,12 @@ GridLayout {
                 if (hovered) {
                     root.dock.cancelHide();
                     root.dock.hoverItem = mbtn;
-                    root.dock.hoverGroup = { name: modelData.title || I18n.t("Ventana minimizada"), wins: [], entry: null, pinned: false, icon: modelData.icon };
+                    root.dock.hoverGroup = { name: modelData.title || I18n.t("Minimized window"), wins: [], entry: null, pinned: false, icon: modelData.icon };
                 } else if (root.dock.hoverItem === mbtn) {
                     root.dock.scheduleHide();
                 }
             }
-            // miniatura real de la ventana (preview en vivo) con la insignia de la app, como en macOS
+            // real window thumbnail (live preview) with the app badge, as in macOS
             implicitWidth: Math.round(64 * Theme.dockScale)
             ClippingRectangle {
                 anchors.centerIn: parent
@@ -331,7 +331,7 @@ GridLayout {
                     captureSource: mbtn.modelData.win
                     live: true
                 }
-                // sin captura disponible: se queda el icono de la app
+                // no capture available: the app icon stays
                 AppIcon {
                     visible: !shot.hasContent
                     anchors.centerIn: parent

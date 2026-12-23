@@ -5,21 +5,21 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Paquetes de íconos (bienvenida y Personalizar → Colores y fondo). Vienen del repo
-// [quantum]: el que no está instalado se descarga al elegirlo (pide la contraseña).
-// quantum-theme elige la variante (carpetas violetas;
-// oscura o clara) y recarga el escritorio, porque el shell toma sus íconos al arrancar.
+// Icon packs (welcome and Personalize → Colors and wallpaper). They come from the
+// [quantum] repo: one not installed is downloaded when chosen (asks for the password).
+// quantum-theme picks the variant (violet folders;
+// dark or light) and reloads the desktop, because the shell takes its icons at startup.
 Singleton {
     id: root
 
     readonly property var packs: [
-        { id: "papirus", name: "Papirus", desc: I18n.t("Los de siempre: claros y completos."), pkg: "papirus-icon-theme", size: "" },
-        { id: "tela", name: "Tela", desc: I18n.t("Redondeados y muy coloridos."), pkg: "tela-icon-theme", size: "19 MB" },
-        { id: "fluent", name: "Fluent", desc: I18n.t("Como Windows 11."), pkg: "fluent-icon-theme", size: "11 MB" },
-        { id: "whitesur", name: "WhiteSur", desc: I18n.t("Como macOS."), pkg: "whitesur-icon-theme", size: "10 MB" },
-        { id: "colloid", name: "Colloid", desc: I18n.t("Planos, suaves y modernos."), pkg: "colloid-icon-theme", size: "21 MB" },
-        { id: "candy", name: "Candy", desc: I18n.t("Degradados de neón, para gamers."), pkg: "candy-icons-git", size: "2 MB" },
-        { id: "mactahoe", name: "MacTahoe", desc: I18n.t("Los de macOS Tahoe."), pkg: "mactahoe-icon-theme", size: "" },
+        { id: "papirus", name: "Papirus", desc: I18n.t("The classic ones: clear and complete."), pkg: "papirus-icon-theme", size: "" },
+        { id: "tela", name: "Tela", desc: I18n.t("Rounded and very colorful."), pkg: "tela-icon-theme", size: "19 MB" },
+        { id: "fluent", name: "Fluent", desc: I18n.t("Like Windows 11."), pkg: "fluent-icon-theme", size: "11 MB" },
+        { id: "whitesur", name: "WhiteSur", desc: I18n.t("Like macOS."), pkg: "whitesur-icon-theme", size: "10 MB" },
+        { id: "colloid", name: "Colloid", desc: I18n.t("Flat, soft and modern."), pkg: "colloid-icon-theme", size: "21 MB" },
+        { id: "candy", name: "Candy", desc: I18n.t("Neon gradients, for gamers."), pkg: "candy-icons-git", size: "2 MB" },
+        { id: "mactahoe", name: "MacTahoe", desc: I18n.t("The macOS Tahoe ones."), pkg: "mactahoe-icon-theme", size: "" },
     ]
     readonly property string current: Settings.appearance.iconTheme || "papirus"
     property var installed: ({})
@@ -35,8 +35,8 @@ Singleton {
         if (!pk) return;
         if (installed[id]) { Settings.set("appearance", "iconTheme", id); return; }
         installing = id;
-        Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", "folder-download", I18n.t("Descargando los íconos ") + pk.name,
-                                 I18n.t("Te pedirá tu contraseña. El escritorio se recarga un segundo al terminar.")]);
+        Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", "folder-download", I18n.t("Downloading icons ") + pk.name,
+                                 I18n.t("It will ask for your password. The desktop reloads for a second when done.")]);
         install.command = ["pkexec", "pacman", "-S", "--needed", "--noconfirm", pk.pkg];
         install.running = true;
     }
@@ -44,7 +44,7 @@ Singleton {
     Component.onCompleted: refresh()
     Process {
         id: check
-        // instalado con pacman, o puesto a mano en ~/.local/share/icons o /usr/share/icons
+        // installed with pacman, or put by hand in ~/.local/share/icons or /usr/share/icons
         command: ["sh", "-c", "for x in papirus-icon-theme:Papirus mactahoe-icon-theme:MacTahoe tela-icon-theme:Tela fluent-icon-theme:Fluent whitesur-icon-theme:WhiteSur colloid-icon-theme:Colloid candy-icons-git:candy-icons; do " +
                   "p=${x%%:*}; d=${x#*:}; if pacman -Q $p >/dev/null 2>&1 || [ -e \"${XDG_DATA_HOME:-$HOME/.local/share}/icons/$d/index.theme\" ] || [ -e /usr/share/icons/$d/index.theme ]; then echo $p; fi; done"]
         stdout: StdioCollector {
@@ -65,8 +65,8 @@ Singleton {
                 Settings.set("appearance", "iconTheme", pk.id);
             } else if (pk) {
                 Sounds.play("warning");
-                Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", "dialog-warning", I18n.t("No se pudieron descargar los íconos ") + pk.name,
-                                         I18n.t("Revisa tu internet e inténtalo de nuevo en Personalizar → Colores y fondo.")]);
+                Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", "dialog-warning", I18n.t("Could not download icons ") + pk.name,
+                                         I18n.t("Check your internet and try again in Personalize → Colors and wallpaper.")]);
             }
             root.installing = "";
         }

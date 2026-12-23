@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 
-// Barra de uso de un límite de Claude con una marca del tiempo transcurrido de la ventana:
-// si la barra pasa la marca, se está gastando más rápido de lo que avanza el tiempo.
+// Usage bar of a Claude limit with a mark for the elapsed time of the window:
+// if the bar passes the mark, usage is going faster than time.
 Item {
     id: pm
 
-    property real value: 0          // 0-1, uso
-    property real mark: -1          // 0-1, tiempo transcurrido (-1: sin marca)
+    property real value: 0          // 0-1, usage
+    property real mark: -1          // 0-1, elapsed time (-1: no mark)
     property color accent: Theme.primary
 
     Layout.fillWidth: true

@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Fila de un Group (estilo macOS): título (y ayuda) a la izquierda, el control a la
-// derecha y una línea fina encima si hay otra fila visible antes.
+// Row of a Group (macOS style): title (and help) on the left, the control on the
+// right and a thin line above if another visible row precedes it.
 Item {
     id: root
 
@@ -12,12 +12,12 @@ Item {
     property string help: ""
     property string icon: ""
     property color iconColor: "#007aff"
-    property string appIcon: ""            // ícono de una app (en vez del cuadro de color)
+    property string appIcon: ""            // an app's icon (instead of the color square)
     property bool advanced: false
-    property bool dim: false               // atenuada (opción que no se aplica ahora)
+    property bool dim: false               // dimmed (option that does not apply now)
     default property alias control: holder.data
 
-    // primera fila visible del recuadro: sin línea encima
+    // first visible row of the box: no line above
     readonly property bool first: {
         const kids = parent ? parent.children : [];
         for (let i = 0; i < kids.length; i++)

@@ -1,5 +1,5 @@
-// Barra lateral de Ajustes del Sistema (estilo macOS): buscador, cuenta del usuario y
-// las páginas en grupos con ícono en cuadro de color; la elegida va en azul de acento.
+// System Settings sidebar (macOS style): search box, user account and
+// pages in groups with a color-square icon; the chosen one in accent blue.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -12,10 +12,10 @@ Rectangle {
     readonly property string user: Quickshell.env("USER") ?? ""
     Layout.fillHeight: true
     Layout.preferredWidth: 240
-    // gris claro/oscuro translúcido, como la barra lateral de vidrio de macOS
+    // translucent light/dark gray, like the macOS glass sidebar
     color: Theme.dark ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(0, 0, 0, 0.035)
 
-    // línea que separa la barra lateral del contenido (con vidrio líquido el panel ya se separa solo)
+    // line separating the sidebar from the content (with liquid glass the panel already stands apart)
     Rectangle {
         anchors.right: parent.right
         width: 1
@@ -37,7 +37,7 @@ Rectangle {
             width: parent.width
             spacing: 1
 
-            // botones de ventana (rojo / amarillo / verde)
+            // window buttons (red / yellow / green)
             WinButtons {
                 Layout.leftMargin: 6
                 Layout.topMargin: 2
@@ -45,7 +45,7 @@ Rectangle {
                 onCloseRequested: Shell.personalizeOpen = false
             }
 
-            // buscador
+            // search box
             Rectangle {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 10
@@ -66,13 +66,13 @@ Rectangle {
                     onTextChanged: side.host.query = text.trim()
                     Txt {
                         visible: !searchIn.text && !searchIn.activeFocus
-                        text: I18n.t("Buscar")
+                        text: I18n.t("Search")
                         color: Theme.fgMuted
                     }
                 }
             }
 
-            // cuenta (como «Apple Account»)
+            // account (like "Apple Account")
             Rectangle {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 8
@@ -114,24 +114,24 @@ Rectangle {
                     id: nav
                     required property var modelData
                     required property int index
-                    // una subpágina (General → Acerca de) deja marcada a su página
+                    // a subpage (General → About) keeps its page highlighted
                     readonly property bool on: side.host.current === modelData.id || side.host.page.p === modelData.id
-                    // al buscar también salen las subpáginas y cuenta la descripción
+                    // searching also shows subpages and matches the description
                     readonly property string q: side.host.query.toLowerCase()
                     readonly property bool matches: q === "" ? !modelData.p
                         : (modelData.t + " " + (modelData.h ?? "")).toLowerCase().indexOf(q) >= 0
-                    // espacio entre grupos
+                    // space between groups
                     readonly property bool newGroup: index > 0 && side.host.pages[index - 1].g !== modelData.g
                     visible: matches
                     Layout.fillWidth: true
                     Layout.topMargin: newGroup && side.host.query === "" ? 17 : 0
                     implicitHeight: 34
                     radius: 7
-                    // la página elegida va en azul de acento con texto blanco, como macOS
+                    // the chosen page is accent blue with white text, like macOS
                     color: on ? Theme.accent : navArea.containsMouse ? Theme.alpha(Theme.fg, 0.05) : "transparent"
-                    // selección con brillo de vidrio líquido encima del azul de acento
+                    // selection with a liquid glass shine over the accent blue
                     Glass { active: nav.on }
-                    // línea fina que separa los grupos
+                    // thin line separating the groups
                     Rectangle {
                         visible: nav.newGroup && side.host.query === ""
                         y: -9
@@ -145,7 +145,7 @@ Rectangle {
                         anchors.leftMargin: 6
                         anchors.rightMargin: 8
                         spacing: 12
-                        // ícono en cuadro de color redondeado, como en macOS
+                        // icon in a rounded color square, as in macOS
                         Rectangle {
                             Layout.preferredWidth: 26; Layout.preferredHeight: 26
                             radius: 7

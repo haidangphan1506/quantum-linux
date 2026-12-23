@@ -4,12 +4,12 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Papelera al estilo macOS: ícono lleno si hay algo en la papelera. Clic: abrirla.
+// macOS-style trash: full icon if there is something in the trash. Click: open it.
 DockButton {
     id: root
 
-    tip: I18n.t("Papelera")
-    // ~/.local/share/Trash/files (o XDG_DATA_HOME); se revisa cada 5 s (solo un ls | head -1)
+    tip: I18n.t("Trash")
+    // ~/.local/share/Trash/files (or XDG_DATA_HOME); checked every 5 s (just an ls | head -1)
     property bool full: false
 
     onClicked: Quickshell.execDetached(["gio", "open", "trash:///"])

@@ -1,5 +1,5 @@
 .pragma library
-// Iconos para los "stacks" del dock (archivos y carpetas fijados junto a la papelera).
+// Icons for the dock "stacks" (files and folders pinned next to the trash).
 
 function baseName(path) {
     const p = String(path || "").replace(/\/+$/, "");
@@ -10,7 +10,7 @@ function isImage(mime) {
     return /^image\/(png|jpeg|gif|webp|bmp|svg\+xml|x-portable|tiff|avif)/.test(mime || "");
 }
 
-// icono de carpeta según su nombre (Descargas, Documentos…), como las carpetas de macOS
+// folder icon by its name (Downloads, Documents…), like macOS folders
 function folderIcon(path, home) {
     if (path === home) return "user-home";
     const n = baseName(path).toLowerCase();
@@ -26,14 +26,14 @@ function folderIcon(path, home) {
     return map[n] || "folder";
 }
 
-// nombre del icono del tema para un tipo MIME (image/png -> image-png)
+// theme icon name for a MIME type (image/png -> image-png)
 function mimeIcon(mime) {
     if (!mime) return "unknown";
     if (mime === "inode/directory") return "folder";
     return mime.replace("/", "-");
 }
 
-// respaldo genérico si el tema no tiene el icono exacto del tipo
+// generic fallback if the theme lacks the exact type icon
 function mimeFallback(mime) {
     const top = String(mime || "").split("/")[0];
     if (top === "image") return "image-x-generic";
@@ -47,7 +47,7 @@ function mimeFallback(mime) {
     return "application-x-generic";
 }
 
-// glifo de Material Symbols si no hay ningún archivo de icono
+// Material Symbols glyph if there is no icon file
 function mimeGlyph(mime) {
     const top = String(mime || "").split("/")[0];
     if (mime === "inode/directory") return "folder";

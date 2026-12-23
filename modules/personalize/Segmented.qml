@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Control segmentado de macOS: [{ v: valor, t: "Texto", i: "ícono" }].
-// Fondo gris, la opción elegida en una pastilla blanca (gris claro en modo oscuro).
+// macOS segmented control: [{ v: value, t: "Text", i: "icon" }].
+// Gray background, the chosen option in a white pill (light gray in dark mode).
 Rectangle {
     id: root
 

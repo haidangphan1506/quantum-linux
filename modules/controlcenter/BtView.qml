@@ -4,14 +4,14 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Página «Bluetooth» del centro de control: dispositivos emparejados,
-// búsqueda de dispositivos cercanos y emparejamiento (igual que WifiView).
+// "Bluetooth" page of the control center: paired devices,
+// nearby device search and pairing (same as WifiView).
 ColumnLayout {
     id: root
 
     spacing: 12
 
-    // ------------------------------------------------------------ encabezado
+    // ------------------------------------------------------------ header
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -40,17 +40,17 @@ ColumnLayout {
 
     readonly property string subtitle: {
         if (!Bt.available)
-            return I18n.t("Este equipo no tiene adaptador Bluetooth");
+            return I18n.t("This computer has no Bluetooth adapter");
         if (!Bt.enabled)
-            return I18n.t("El Bluetooth está apagado");
+            return I18n.t("Bluetooth is off");
         if (Bt.discovering)
-            return I18n.t("Buscando dispositivos…");
+            return I18n.t("Searching for devices…");
         if (Bt.connected.length > 0)
-            return I18n.t("Conectado a ") + Bt.connected[0].name;
-        return I18n.t("Encendido");
+            return I18n.t("Connected to ") + Bt.connected[0].name;
+        return I18n.t("On");
     }
 
-    // -------------------------------------------------------------- estado
+    // -------------------------------------------------------------- state
     Rectangle {
         Layout.fillWidth: true
         visible: !Bt.available || !Bt.enabled
@@ -72,7 +72,7 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: !Bt.available ? I18n.t("No se encontró un adaptador Bluetooth") : I18n.t("El Bluetooth está apagado")
+                text: !Bt.available ? I18n.t("No Bluetooth adapter found") : I18n.t("Bluetooth is off")
                 font.weight: Font.DemiBold
             }
             IconButton {
@@ -84,7 +84,7 @@ ColumnLayout {
         }
     }
 
-    // ------------------------------------------------------- dispositivos
+    // ------------------------------------------------------- devices
     component Section: Txt {
         Layout.fillWidth: true
         Layout.topMargin: 2
@@ -155,7 +155,7 @@ ColumnLayout {
                 color: Theme.primary
             }
 
-            // Olvidar (solo emparejados)
+            // Forget (paired only)
             IconButton {
                 visible: row.dev.paired || row.dev.bonded
                 icon: "delete"
@@ -167,7 +167,7 @@ ColumnLayout {
 
     Section {
         visible: Bt.enabled && Bt.paired.length > 0
-        text: I18n.t("Mis dispositivos")
+        text: I18n.t("My devices")
     }
     Repeater {
         model: Bt.enabled ? Bt.paired : []
@@ -176,14 +176,14 @@ ColumnLayout {
 
     Section {
         visible: Bt.enabled
-        text: I18n.t("Otros dispositivos")
+        text: I18n.t("Other devices")
     }
     Repeater {
         model: Bt.enabled ? Bt.nearby : []
         delegate: DeviceRow {}
     }
 
-    // Sin dispositivos nuevos todavía
+    // No new devices yet
     Rectangle {
         Layout.fillWidth: true
         visible: Bt.enabled && Bt.nearby.length === 0
@@ -205,13 +205,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: Bt.discovering ? I18n.t("Buscando dispositivos… Pon el dispositivo en modo de emparejamiento.") : I18n.t("Pulsa actualizar para buscar dispositivos")
+                text: Bt.discovering ? I18n.t("Searching… Put your device in pairing mode.") : I18n.t("Press refresh to search for devices")
                 color: Theme.fgMuted
             }
         }
     }
 
-    // ------------------------------------------------------ mensaje/error
+    // ------------------------------------------------------ message/error
     Rectangle {
         Layout.fillWidth: true
         visible: Bt.status !== ""
@@ -240,7 +240,7 @@ ColumnLayout {
         }
     }
 
-    // --------------------------------------------------------- avanzado
+    // --------------------------------------------------------- advanced
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 4
@@ -252,7 +252,7 @@ ColumnLayout {
         }
         Txt {
             Layout.fillWidth: true
-            text: I18n.t("Configuración avanzada de Bluetooth")
+            text: I18n.t("Advanced Bluetooth settings")
             color: Theme.fgMuted
             font.pixelSize: Theme.textSmall
         }

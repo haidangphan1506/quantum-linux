@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Trạng thái linh vật desktop (lưu ở ~/.config/quantum/buddy.json): dùng chung cho
-// modules/buddy (linh vật) và trang Linh vật trong Ajustes del Sistema.
+// modules/buddy (linh vật) và trang Linh vật trong System Settings.
 Singleton {
     id: root
 

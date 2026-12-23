@@ -16,7 +16,7 @@ const LABEL = "quantum-learn=1";
 const sessions = new Map(); // key → { name, vt, pty, offset, ... }
 const wanted = new Map();
 const pending = new Map();  // lab đang dựng (để dừng được giữa chừng)
-const GW_IP = "172.17.0.1";   // key → [rows, cols] pedido por la UI mientras el contenedor aún se prepara
+const GW_IP = "172.17.0.1";   // key → [rows, cols] requested by the UI while the container is still being prepared
 
 function sh(cmd, args, { input, timeout = 60000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -54,7 +54,7 @@ function provisionScript(simSh, user) {
   out.push(`[ ${q(user)} = root ] || usermod -aG sudo,adm,systemd-journal ${q(user)}`);
   out.push(`install -m644 -o ${q(user)} /dev/null ${q(user === "root" ? "/root" : "/home/" + user)}/.sudo_as_admin_successful`);
   const after = [];
-  // Binarios y unit files del sistema son los REALES de la imagen: los falsos del simulador ("ELF…") no se copian.
+  // System binaries and unit files are the REAL ones from the image: the simulator's fakes ("ELF…") are not copied.
   const isSystem = (p) => /^\/(usr\/(bin|sbin|lib|lib64|share)|bin|sbin|lib|lib64)(\/|$)/.test(p);
   const STUB = "const http=require('http');const fs=require('fs');let port=8888;try{const m=/^PORT=(\\d+)/m.exec(fs.readFileSync(__dirname+'/../.env','utf8'));if(m)port=+m[1];}catch(e){}\nif(process.env.PORT)port=+process.env.PORT;\nhttp.createServer((q,r)=>{r.end('ok from '+__filename+'\\n');}).listen(port,()=>console.log('listening on '+port));\n";
   for (const p of paths) {
@@ -198,7 +198,7 @@ export async function start({ key, simSh, host, user, emit, rows = 28, cols = 10
     const m = /^777;ql;(-?\d+);(.*)$/.exec(o);
     if (!m) return;
     s.pwd = m[2];
-    if (s.ready) scheduleGrade(s); else s.ready = true;   // el primer prompt no cuenta
+    if (s.ready) scheduleGrade(s); else s.ready = true;   // the first prompt does not count
   };
   let acc = "";
   pty.stdout.on("data", (d) => {
@@ -325,7 +325,7 @@ async function runGrade(s) {
         const cmd = c.join("\t").trim();
         if (!cmd) continue;
         histLines.push({ cmd, code: parseInt(rc, 10) || 0 });
-        // cada comando simple de la línea es una entrada (como en el shell simulado)
+        // each simple command in the line is one entry (as in the simulated shell)
         for (const part of cmd.split(/\s*(?:\|\||&&|\||;)\s*/).filter(Boolean)) {
           hist.push({ cmd: part.replace(/^sudo\s+/, "sudo "), code: parseInt(rc, 10) || 0, sudo: /^sudo\b/.test(part), out: "" });
         }
@@ -376,7 +376,7 @@ function bridgeWorld(simSh, procs, units, listens, nodes) {
     l.units[u.name] = Object.assign({ since: now, loadedText: text, cfg, kind: /\.timer$/.test(u.name) ? "timer" : "service", dirty: false },
       prev, { name: u.name, file, active: u.active, sub: u.sub, enabled: u.enabled === "enabled-runtime" ? "enabled" : u.enabled, pid: u.pid, restarts: u.restarts, result: u.result, loadedText: text });
   }
-  // crontab: los archivos reales de /var/spool/cron/crontabs/<user>
+  // crontab: the real files in /var/spool/cron/crontabs/<user>
   l.cron = {};
   for (const [path, e] of Object.entries(nodes)) {
     const m = /^\/var\/spool\/cron\/crontabs\/([^/]+)$/.exec(path);

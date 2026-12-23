@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Fondo de cada tarjeta de la pantalla de bloqueo (vidrio oscuro redondeado).
+// Background of each lock screen card (rounded dark glass).
 Rectangle {
     default property alias content: inner.data
     radius: 28

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Casilla redonda + texto + interruptor opcional (estilo macOS)
+// Round checkbox + text + optional switch (macOS style)
 RowLayout {
     id: cr
     property string label: ""

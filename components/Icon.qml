@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Ícono de Material Symbols Rounded (por ligadura: text: "wifi").
+// Material Symbols Rounded icon (by ligature: text: "wifi").
 Text {
     id: root
 

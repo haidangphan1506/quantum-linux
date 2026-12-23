@@ -6,7 +6,7 @@ import qs.services
 import "../i18n/strings.js" as Strings
 
 // Ngon ngu giao dien (Settings.ui.lang: "vi" | "en").
-// Dung: text: I18n.t("Chuoi goc") - khoa la chuoi tieng Tay Ban Nha goc; neu chua dich thi hien chuoi goc.
+// Dung: text: I18n.t("Source string") - khoa la chuoi tieng Anh goc; neu chua dich thi hien chuoi goc.
 // Binding nao goi I18n.t() se tu cap nhat khi doi ngon ngu (vi t() doc root.lang).
 Singleton {
     id: root
@@ -29,7 +29,7 @@ Singleton {
         return root.locale.toString(d, fmt);
     }
 
-    // "31 de octubre de 2026" -> theo ngon ngu
+    // "October 31, 2026" -> theo ngon ngu
     readonly property string longDate: lang === "en" ? "MMMM d, yyyy" : "d MMMM, yyyy"
     readonly property string dayMonth: lang === "en" ? "dddd, MMMM d" : "dddd, d MMMM"
     readonly property string dayMonthShort: lang === "en" ? "dddd, MMM d" : "dddd, d MMM"

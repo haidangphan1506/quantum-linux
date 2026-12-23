@@ -6,16 +6,16 @@ import Quickshell.Services.Notifications
 import qs.services
 import qs.components
 
-// Tarjeta de notificación (emergente o en el historial).
+// Notification card (popup or in history).
 Rectangle {
     id: root
 
     required property Notification notif
     property bool popup: false
-    // Muchas apps (y notify-send -i) mandan el ícono como "imagen": entonces
-    // se usa como ícono y no como imagen grande.
-    // Si appIcon ya es una ruta absoluta (notify-send -i /ruta/icono.png) se usa
-    // directamente: no pasa por el proveedor de íconos del tema (QIcon/SVG).
+    // Many apps (and notify-send -i) send the icon as an "image": in that case
+    // it is used as an icon, not as a large image.
+    // If appIcon is already an absolute path (notify-send -i /path/icon.png) it is used
+    // directly: it does not go through the theme icon provider (QIcon/SVG).
     readonly property string iconSource: {
         const a = notif.appIcon;
         if (a && a.startsWith("/"))
@@ -33,7 +33,7 @@ Rectangle {
     border.width: popup ? 1 : 0
     border.color: notif.urgency === NotificationUrgency.Critical ? Theme.error : Theme.alpha(Theme.fg, 0.08)
 
-    // Clic en la tarjeta: acción por defecto (si existe)
+    // Click on the card: default action (if any)
     MouseArea {
         anchors.fill: parent
         onClicked: {
@@ -53,7 +53,7 @@ Rectangle {
         anchors.margins: 12
         spacing: 12
 
-        // Ícono de la app
+        // App icon
         Rectangle {
             Layout.alignment: Qt.AlignTop
             implicitWidth: 40
@@ -124,7 +124,7 @@ Rectangle {
                 asynchronous: true
             }
 
-            // Botones de acción
+            // Action buttons
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 4

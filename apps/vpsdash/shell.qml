@@ -14,7 +14,7 @@ ShellRoot {
     readonly property string dir: Quickshell.shellDir
     readonly property string cfgPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/quantum/vps.json"
 
-    // ------------------------------------------------------------------ ajustes del shell (solo lectura)
+    // ------------------------------------------------------------------ shell settings (read-only)
     property var settings: ({})
     property var colors: ({})
     FileView {

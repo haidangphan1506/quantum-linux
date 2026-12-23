@@ -4,15 +4,15 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Página «Wi-Fi» del centro de control: lista de redes, contraseña y errores.
+// "Wi-Fi" page of the control center: network list, password and errors.
 ColumnLayout {
     id: root
 
     spacing: 12
-    // dentro de Ajustes del Sistema: sin flecha para volver al centro de control
+    // inside System Settings: no arrow back to the control center
     property bool embedded: false
 
-    // ------------------------------------------------------------ encabezado
+    // ------------------------------------------------------------ header
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -47,17 +47,17 @@ ColumnLayout {
 
     readonly property string subtitle: {
         if (!Net.hasDevice)
-            return I18n.t("Este equipo no tiene adaptador Wi-Fi");
+            return I18n.t("This computer has no Wi-Fi adapter");
         if (!Net.wifiEnabled)
-            return I18n.t("El Wi-Fi está apagado");
+            return I18n.t("Wi-Fi is off");
         if (Net.connectedName)
-            return I18n.t("Conectado a ") + Net.connectedName;
+            return I18n.t("Connected to ") + Net.connectedName;
         if (Net.networks.length === 0)
-            return I18n.t("Buscando redes…");
-        return Net.networks.length + (Net.networks.length === 1 ? I18n.t(" red disponible") : I18n.t(" redes disponibles"));
+            return I18n.t("Searching for networks…");
+        return Net.networks.length + (Net.networks.length === 1 ? I18n.t(" network available") : I18n.t(" networks available"));
     }
 
-    // -------------------------------------------------------------- estado
+    // -------------------------------------------------------------- state
     Rectangle {
         Layout.fillWidth: true
         visible: !Net.hasDevice || !Net.wifiEnabled
@@ -79,7 +79,7 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: !Net.hasDevice ? I18n.t("No se encontró un adaptador Wi-Fi") : I18n.t("El Wi-Fi está apagado")
+                text: !Net.hasDevice ? I18n.t("No Wi-Fi adapter found") : I18n.t("Wi-Fi is off")
                 font.weight: Font.DemiBold
             }
             Txt {
@@ -87,8 +87,8 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: !Net.hasDevice
-                    ? I18n.t("Conéctate con un cable de red o revisa si el equipo tiene Wi-Fi.")
-                    : I18n.t("Enciéndelo para ver las redes de alrededor.")
+                    ? I18n.t("Connect with a network cable or check whether the computer has Wi-Fi.")
+                    : I18n.t("Turn it on to see nearby networks.")
                 color: Theme.fgMuted
                 font.pixelSize: Theme.textSmall
             }
@@ -101,7 +101,7 @@ ColumnLayout {
         }
     }
 
-    // ---------------------------------------------------------- contraseña
+    // ---------------------------------------------------------- password
     Rectangle {
         Layout.fillWidth: true
         visible: Net.pendingSsid !== ""
@@ -119,7 +119,7 @@ ColumnLayout {
 
             Txt {
                 Layout.fillWidth: true
-                text: I18n.t("Contraseña de «") + Net.pendingSsid + "»"
+                text: I18n.t("Password for «") + Net.pendingSsid + "»"
                 font.weight: Font.DemiBold
                 elide: Text.ElideMiddle
             }
@@ -156,8 +156,8 @@ ColumnLayout {
                             clip: true
                             onAccepted: Net.connectPending()
                             Keys.onEscapePressed: Net.cancelPending()
-                            // Lo que se escribe va al servicio (para poder
-                            // conectada por IPC) sin romper el binding.
+                            // What is typed goes to the service (so it can be
+                            // connected over IPC) without breaking the binding.
                             onTextChanged: {
                                 if (text !== Net.password)
                                     Net.password = text;
@@ -175,7 +175,7 @@ ColumnLayout {
 
                     Txt {
                         anchors.centerIn: parent
-                        text: I18n.t("Conectar")
+                        text: I18n.t("Connect")
                         color: Theme.primaryFg
                         font.weight: Font.DemiBold
                     }
@@ -190,7 +190,7 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true
                 visible: text !== ""
-                text: I18n.t("Cancelar")
+                text: I18n.t("Cancel")
                 color: Theme.primary
                 font.weight: Font.DemiBold
                 font.pixelSize: Theme.textSmall
@@ -205,12 +205,12 @@ ColumnLayout {
         onVisibleChanged: if (visible) pwInput.forceActiveFocus()
     }
 
-    // ------------------------------------------------------------- redes
+    // ------------------------------------------------------------- networks
     Flickable {
         id: netFlick
         Layout.fillWidth: true
         visible: Net.networks.length > 0
-        // Altura limitada (~5 filas) para que el popup no crezca con muchas redes
+        // Limited height (~5 rows) so the popup does not grow with many networks
         Layout.preferredHeight: Math.min(netCol.implicitHeight, 5 * 54 + 4 * netCol.spacing)
         contentHeight: netCol.implicitHeight
         clip: true
@@ -297,7 +297,7 @@ ColumnLayout {
         }
     }
 
-    // Sin redes todavía
+    // No networks yet
     Rectangle {
         Layout.fillWidth: true
         visible: Net.hasDevice && Net.wifiEnabled && Net.networks.length === 0
@@ -318,13 +318,13 @@ ColumnLayout {
             Txt {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: Net.scanning ? I18n.t("Buscando redes…") : I18n.t("No hay redes a la vista")
+                text: Net.scanning ? I18n.t("Searching for networks…") : I18n.t("No networks in sight")
                 color: Theme.fgMuted
             }
         }
     }
 
-    // ------------------------------------------------------ mensaje/error
+    // ------------------------------------------------------ message/error
     Rectangle {
         Layout.fillWidth: true
         visible: Net.status !== ""
@@ -353,7 +353,7 @@ ColumnLayout {
         }
     }
 
-    // --------------------------------------------------------- avanzado
+    // --------------------------------------------------------- advanced
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 4
@@ -365,15 +365,15 @@ ColumnLayout {
         }
         Txt {
             Layout.fillWidth: true
-            text: I18n.t("Configuración avanzada de red")
+            text: I18n.t("Advanced network settings")
             color: Theme.fgMuted
             font.pixelSize: Theme.textSmall
         }
     }
 
     // ------------------------------------------------------------- extras
-    // El servicio manda la contraseña (por IPC o al conectar): el campo la
-    // refleja y, si cambia la red pendiente, se limpia.
+    // The service sends the password (over IPC or on connect): the field
+    // reflects it and, if the pending network changes, it is cleared.
     Connections {
         target: Net
         function onPasswordChanged(): void {
@@ -399,20 +399,20 @@ ColumnLayout {
 
     function networkHint(net: var): string {
         if (net.connected === true)
-            return I18n.t("Conectada");
+            return I18n.t("Connected");
         if (Net.tracked === net && Net.connecting)
-            return I18n.t("Conectando…");
+            return I18n.t("Connecting…");
         if (Net.pendingSsid === net.name)
-            return I18n.t("Escribe la contraseña");
+            return I18n.t("Enter the password");
         const kind = Net.securityKind(net);
         if (kind === "open")
-            return I18n.t("Abierta");
+            return I18n.t("Open Network");
         if (kind === "enterprise")
-            return I18n.t("Red empresarial");
+            return I18n.t("Enterprise network");
         if (kind === "wep")
-            return I18n.t("WEP (no compatible)");
+            return I18n.t("WEP (not supported)");
         if (kind === "unknown")
-            return I18n.t("No se puede conectar desde aquí");
-        return net.known === true ? I18n.t("Guardada") : I18n.t("Protegida");
+            return I18n.t("Cannot connect from here");
+        return net.known === true ? I18n.t("Saved") : I18n.t("Secured");
     }
 }

@@ -3,9 +3,9 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Deslizador estilo macOS: pista fina, perilla blanca y, opcionalmente, etiquetas en
-// los extremos (minText / maxText, como «Lenta … Rápida») y el valor a la derecha (text).
-// Avisa el valor al soltar (y mientras arrastra si `live`), redondeado a `step`.
+// macOS-style slider: thin track, white knob and, optionally, labels at
+// the ends (minText / maxText, like "Slow … Fast") and the value on the right (text).
+// Reports the value on release (and while dragging if `live`), rounded to `step`.
 Item {
     id: root
 
@@ -17,9 +17,9 @@ Item {
     property string text: ""
     property string minText: ""
     property string maxText: ""
-    property string minIcon: ""            // ícono pequeño a la izquierda / derecha de la pista (como el altavoz de macOS)
+    property string minIcon: ""            // small icon left / right of the track (like the macOS speaker)
     property string maxIcon: ""
-    property int ticks: 0                  // marcas debajo de la pista (como en macOS)
+    property int ticks: 0                  // tick marks below the track (as in macOS)
     signal moved(real value)
 
     property real _shown: value

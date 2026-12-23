@@ -93,7 +93,7 @@
 
   <!-- robot agent -->
   <ellipse cx="256" cy="402" rx="66" ry="13" fill="#000" opacity="0.32" filter="url(#soft)"/>
-  <!-- tay -->
+  <!-- hand -->
   <ellipse cx="196" cy="350" rx="15" ry="26" transform="rotate(20 196 350)" fill="url(#shell)"/>
   <circle cx="186" cy="374" r="14" fill="url(#cap)"/>
   <ellipse cx="318" cy="318" rx="15" ry="26" transform="rotate(-150 318 318)" fill="url(#shell)"/>

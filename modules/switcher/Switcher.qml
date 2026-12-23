@@ -8,22 +8,22 @@ import qs.services
 import qs.components
 
 // Cambiar de ventana (như Cmd+Tab của macOS), solo ventanas del escritorio actual.
-//   Alt+Tab: abre con la ventana anterior (orden de uso reciente) seleccionada
-//   mantener Alt + Tab: siguiente     ·  Alt soltado: ir a la seleccionada
-//   ←/→, ratón (hover + clic), Enter = ir, Esc = cancelar
-// Las teclas las manda Hyprland (variable.lua) por IPC: switcher next | commit | cancel.
-// Gesto de 3 dedos (hyprlands/misc.lua): switcher swipe <id> <seq> <pasos+1000> … swipeEnd <id> <seq> <pasos+1000> <ir>
-//   Cada mensaje es un proceso `qs ipc` aparte y pueden llegar desordenados: seq descarta los viejos,
-//   los pasos son absolutos (no +1/-1) y el fin trae la posición final, así que el resultado no depende del orden.
+//   Alt+Tab: opens with the previous window (recent use order) selected
+//   hold Alt + Tab: next     ·  Alt released: go to the selected one
+//   ←/→, mouse (hover + click), Enter = go, Esc = cancel
+// Keys are sent by Hyprland (variable.lua) over IPC: switcher next | commit | cancel.
+// 3-finger gesture (hyprlands/misc.lua): switcher swipe <id> <seq> <steps+1000> … swipeEnd <id> <seq> <steps+1000> <go>
+//   Each message is a separate `qs ipc` process and they can arrive out of order: seq discards old ones,
+//   steps are absolute (not +1/-1) and the end carries the final position, so the result does not depend on order.
 Scope {
     id: root
 
     property bool open: false
-    property var wins: []          // HyprlandToplevel, más reciente primero
+    property var wins: []          // HyprlandToplevel, most recent first
     property int index: 0
 
-    // Modo "elegir pareja": tras ajustar una ventana a media pantalla (hyprlands/snap.lua) y haber 2+ ventanas más,
-    // se elige cuál ocupa la otra mitad. side = mitad que ocupará la elegida (left|right|top|bottom).
+    // "Choose partner" mode: after snapping a window to half screen (hyprlands/snap.lua) with 2+ more windows,
+    // you choose which one takes the other half. side = half the chosen one will take (left|right|top|bottom).
     property bool pickMode: false
     property string pickAnchor: ""
     property string pickSide: ""
@@ -36,7 +36,7 @@ Scope {
     function collect(): var {
         const ws = Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace;
         const id = ws?.id ?? 1;
-        // la activa SIEMPRE primero (dato en vivo); el resto por uso reciente (focusHistoryID)
+        // the active one ALWAYS first (live data); the rest by recent use (focusHistoryID)
         const act = Hyprland.activeToplevel;
         const rank = t => t === act ? -1 : (t.lastIpcObject?.focusHistoryID ?? 99);
         return Hyprland.toplevels.values
@@ -90,8 +90,8 @@ Scope {
                 Quickshell.execDetached(["hyprctl", "eval", `cael_snap_pair('${pickAnchor}','${p}','${pickSide}')`]);
             return;
         }
-        // Al cerrarse la capa (teclado Exclusive) Hyprland devuelve el foco a la ventana anterior:
-        // enfocar DESPUÉS, si no la elegida pierde el foco y hay que pulsar Tab otra vez.
+        // When the layer closes (Exclusive keyboard) Hyprland returns focus to the previous window:
+        // focus AFTERWARDS, otherwise the chosen one loses focus and Tab must be pressed again.
         pending = t?.wayland ?? null;
         if (pending) focusLater.restart();
     }
@@ -100,7 +100,7 @@ Scope {
         id: focusLater
         interval: 80
         onTriggered: {
-            // Alt+Tab: el cursor salta a la ventana elegida
+            // Alt+Tab: the cursor jumps to the chosen window
             if (root.pending) Wm.focus(root.pending, true);
             root.pending = null;
         }
@@ -108,13 +108,13 @@ Scope {
     function cancel(): void { open = false; gActive = false; pickMode = false; }
     property double openedAt: 0
 
-    // ---------------------------------------------------------------- gesto de 3 dedos
-    property string gId: ""         // gesto actual
-    property int gSeq: 0            // último mensaje aplicado
-    property int gSteps: 0          // pasos desde la ventana anterior (+ derecha, − izquierda)
+    // ---------------------------------------------------------------- 3-finger gesture
+    property string gId: ""         // current gesture
+    property int gSeq: 0            // last applied message
+    property int gSteps: 0          // steps from the previous window (+ right, − left)
     property bool gActive: false
-    property var gEnded: []         // gestos ya terminados: se ignora lo que llegue tarde
-    property int gPendingEnd: 0     // 1 = ir, -1 = cancelar, cuando termine de reordenar
+    property var gEnded: []         // gestures already finished: anything arriving late is ignored
+    property int gPendingEnd: 0     // 1 = go, -1 = cancel, once reordering finishes
     function applySteps(): void {
         const n = wins.length;
         index = n > 1 ? (((1 + gSteps) % n) + n) % n : 0;
@@ -136,14 +136,14 @@ Scope {
         swipe(gid, seq, steps);
         gEnded = [gid].concat(gEnded).slice(0, 8);
         if (!open) { gActive = false; return; }
-        // el orden por uso reciente aún no llegó (refreshToplevels es asíncrono): esperar a resort
+        // the recent-use order has not arrived yet (refreshToplevels is asynchronous): wait for resort
         if (resort.running) { gPendingEnd = go ? 1 : -1; return; }
         gActive = false;
         go ? commit() : cancel();
     }
 
-    // focusHistoryID llega con refreshToplevels (asíncrono): reordenar poco después de abrir,
-    // si el usuario aún no se movió
+    // focusHistoryID arrives with refreshToplevels (asynchronous): reorder shortly after opening,
+    // if the user has not moved yet
     property bool stepped: false
     Timer {
         id: resort
@@ -195,7 +195,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
 
             readonly property int n: root.wins.length
-            // miniaturas: alto fijo, ancho según la ventana; si no caben, se achican
+            // thumbnails: fixed height, width by window; if they do not fit, they shrink
             readonly property real maxRow: width - 160
             readonly property real baseH: 170
             readonly property real gap: 18
@@ -206,7 +206,7 @@ Scope {
             readonly property real k: Math.min(1, maxRow / Math.max(1, natW))
             readonly property real thumbH: Math.round(baseH * k)
 
-            // clic fuera: cancelar
+            // click outside: cancel
             MouseArea {
                 anchors.fill: parent
                 onClicked: root.cancel()
@@ -222,7 +222,7 @@ Scope {
                     else if (e.key === Qt.Key_Left || e.key === Qt.Key_Backtab) root.next(-1);
                     e.accepted = true;
                 }
-                // respaldo: si Alt se suelta y el aviso de Hyprland no llegó
+                // fallback: if Alt is released and the Hyprland notice did not arrive
                 Keys.onReleased: e => { if (e.key === Qt.Key_Alt) root.commit(); }
             }
 
@@ -242,7 +242,7 @@ Scope {
                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: 110 } }
 
-                MouseArea { anchors.fill: parent }   // no cancelar al hacer clic dentro
+                MouseArea { anchors.fill: parent }   // do not cancel on inside click
 
                 Row {
                     id: row
@@ -285,11 +285,11 @@ Scope {
                                 AppIcon {
                                     visible: !shot.hasContent
                                     anchors.centerIn: parent
-                                    size: 48     // fijo (tamaños ligados al marco hacían explotar la memoria)
+                                    size: 48     // fixed (sizes bound to the frame made memory explode)
                                     name: Wm.iconFor(cell.modelData.wayland?.appId ?? "", cell.modelData.wayland?.title ?? "")
                                 }
                             }
-                            // icono de la app en la esquina, como macOS
+                            // app icon in the corner, like macOS
                             AppIcon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.bottom
@@ -300,8 +300,8 @@ Scope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                // solo si el ratón se mueve de verdad: al abrirse (y con la animación) la
-                                // miniatura bajo el cursor quieto recibía "entered" y robaba la selección
+                                // only if the mouse really moves: on opening (and with the animation) the
+                                // thumbnail under the still cursor received "entered" and stole the selection
                                 onPositionChanged: {
                                     if (root.gActive || Date.now() - root.openedAt < 300 || cell.sel) return;
                                     root.stepped = true;
@@ -313,7 +313,7 @@ Scope {
                     }
                 }
 
-                // título de la seleccionada
+                // title of the selected one
                 Txt {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom

@@ -8,10 +8,10 @@ import qs.services
 import qs.components
 import "stack.js" as Stack
 
-// Contenido de una carpeta fijada en el dock, en abanico como los "stacks" de macOS:
-// lo más reciente junto al dock y arriba "Abrir en Archivos". En el dock vertical, una lista al lado.
-// También hace de menú del clic derecho de un stack (mode: "menu").
-// Capa propia (PanelWindow) como MacMenu: el dock mide solo 360 px y el abanico es más alto.
+// Contents of a folder pinned to the dock, fanned out like macOS "stacks":
+// the most recent next to the dock and "Open in Files" on top. On a vertical dock, a list beside it.
+// Also serves as a stack's right-click menu (mode: "menu").
+// Own layer (PanelWindow) like MacMenu: the dock is only 360 px and the fan is taller.
 PanelWindow {
     id: pop
 
@@ -31,13 +31,13 @@ PanelWindow {
     readonly property bool fan: pos === "bottom" || pos === "top"
     readonly property int rowH: 54
     readonly property int thumb: 46
-    readonly property int curve: fan ? 34 : 0        // cuánto se curva el abanico hacia la derecha arriba
+    readonly property int curve: fan ? 34 : 0        // how far the fan curves to the right at the top
     readonly property int pad: 10
 
     function key(): string { return mode + ":" + path; }
 
     function openStack(item: Item, p: string, t: string): void {
-        // el clic que cerró el abanico (al soltar el grab) no lo vuelve a abrir
+        // the click that closed the fan (on releasing the grab) does not reopen it
         if (!visible && closedKey === "stack:" + p && Date.now() - closedAt < 350) return;
         if (visible && mode === "stack" && path === p) { close(); return; }
         anchorItem = item; path = p; title = t; mode = "stack";
@@ -75,12 +75,12 @@ PanelWindow {
         close();
     }
 
-    // posición del icono en la pantalla (se calcula al abrir)
+    // icon position on screen (computed on opening)
     property real aCx: 0
     property real aCy: 0
     property real aTop: 0
     property real aBottom: 0
-    property real cardNear: 0      // borde de la barra del lado de la pantalla (dock vertical)
+    property real cardNear: 0      // bar edge on the screen side (vertical dock)
     function place(): void {
         const it = anchorItem;
         if (!it) return;
@@ -112,21 +112,21 @@ PanelWindow {
         }
     }
 
-    // filas del abanico, de arriba hacia abajo. «k» = distancia al dock (0 = junto al icono)
+    // fan rows, top to bottom. "k" = distance to the dock (0 = next to the icon)
     readonly property var rows: {
         if (mode !== "stack") return [];
         const more = Math.max(0, total - items.length);
-        const head = { kind: "open", name: I18n.t("Abrir en Archivos") + (more > 0 ? "  (+" + more + ")" : "") };
+        const head = { kind: "open", name: I18n.t("Open in Files") + (more > 0 ? "  (+" + more + ")" : "") };
         let body = items.map(x => Object.assign({ kind: "item" }, x));
-        if (loaded && total === 0) body = [{ kind: "empty", name: I18n.t("Carpeta vacía") }];
-        if (loaded && total < 0) body = [{ kind: "empty", name: I18n.t("No encontrado") }];
-        // abajo: lo más nuevo abajo (junto al dock); arriba: lo más nuevo arriba
+        if (loaded && total === 0) body = [{ kind: "empty", name: I18n.t("Empty folder") }];
+        if (loaded && total < 0) body = [{ kind: "empty", name: I18n.t("Not found") }];
+        // bottom: newest at the bottom (next to the dock); top: newest at the top
         if (pos === "bottom") return [head].concat(body.slice().reverse());
         if (pos === "top") return body.concat([head]);
         return [head].concat(body);
     }
 
-    // animación de apertura: las filas salen del icono hacia afuera
+    // opening animation: rows come out of the icon outward
     property real progress: 0
     NumberAnimation {
         id: intro
@@ -150,7 +150,7 @@ PanelWindow {
     readonly property real contentH: mode === "menu" ? menuCard.implicitHeight : stackCol.implicitHeight + 2 * pad
     implicitWidth: contentW
     implicitHeight: contentH
-    // centro de la columna de miniaturas: queda justo sobre el icono del dock
+    // center of the thumbnail column: sits right above the dock icon
     readonly property real thumbCx: pos === "left" ? pad + thumb / 2 : contentW - curve - pad - thumb / 2
     readonly property real wantX: {
         if (mode === "menu") {
@@ -183,7 +183,7 @@ PanelWindow {
         focus: true
         Keys.onEscapePressed: pop.close()
 
-        // ------------------------------------------------------------ abanico
+        // ------------------------------------------------------------ fan
         Column {
             id: stackCol
             visible: pop.mode === "stack"
@@ -207,8 +207,8 @@ PanelWindow {
                     width: pop.contentW
                     height: pop.rowH
 
-                    // abanico: cuanto más lejos del dock, más se corre a la derecha y más gira
-                    // entrada: cada fila sale desde el icono (escalonado según la distancia)
+                    // fan: the farther from the dock, the more it shifts right and rotates
+                    // entrance: each row comes out from the icon (staggered by distance)
                     readonly property real p: Math.max(0, Math.min(1, pop.progress * 1.6 - row.t * 0.6))
                     opacity: p
                     transform: [
@@ -231,7 +231,7 @@ PanelWindow {
                         spacing: 10
                         layoutDirection: pop.pos === "left" ? Qt.RightToLeft : Qt.LeftToRight
 
-                        // nombre en una pastilla (azul al pasar el mouse, como macOS)
+                        // name in a pill (blue on hover, like macOS)
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(260, nameText.implicitWidth + 20)
@@ -253,7 +253,7 @@ PanelWindow {
                             }
                         }
 
-                        // miniatura / icono
+                        // thumbnail / icon
                         Item {
                             width: pop.thumb
                             height: pop.thumb
@@ -262,7 +262,7 @@ PanelWindow {
                             scale: row.hot ? 1.08 : 1
                             Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
 
-                            // «Abrir en Archivos»: círculo con flecha
+                            // "Open in Files": circle with arrow
                             Rectangle {
                                 visible: row.isOpen
                                 anchors.centerIn: parent
@@ -281,7 +281,7 @@ PanelWindow {
                                 fallback: row.modelData.isDir ? "folder" : Stack.mimeFallback(row.modelData.mime)
                                 glyph: Stack.mimeGlyph(row.modelData.mime)
                             }
-                            // imágenes: miniatura real con marco blanco (como las vistas previas de macOS)
+                            // images: real thumbnail with white frame (like macOS previews)
                             Rectangle {
                                 visible: img.visible
                                 anchors.centerIn: parent
@@ -308,7 +308,7 @@ PanelWindow {
 
                     MouseArea {
                         id: rowArea
-                        // solo la pastilla y el icono (no el hueco transparente de la fila)
+                        // only the pill and the icon (not the transparent gap of the row)
                         x: rowContent.x
                         width: rowContent.width
                         height: parent.height
@@ -323,7 +323,7 @@ PanelWindow {
             }
         }
 
-        // --------------------------------------------------------- menú (clic derecho)
+        // --------------------------------------------------------- menu (right click)
         Card {
             id: menuCard
             visible: pop.mode === "menu"
@@ -356,11 +356,11 @@ PanelWindow {
 
                 Repeater {
                     model: pop.mode !== "menu" || !pop.anchorItem ? [] : [
-                        { icon: "open_in_new", text: I18n.t("Abrir"), show: !pop.anchorItem.missing && !pop.anchorItem.isDir,
+                        { icon: "open_in_new", text: I18n.t("Open"), show: !pop.anchorItem.missing && !pop.anchorItem.isDir,
                           run: () => pop.openPath(pop.path, false) },
-                        { icon: "folder_open", text: I18n.t("Abrir en Archivos"), show: !pop.anchorItem.missing,
+                        { icon: "folder_open", text: I18n.t("Open in Files"), show: !pop.anchorItem.missing,
                           run: () => pop.openPath(pop.anchorItem.isDir ? pop.path : pop.path.slice(0, pop.path.lastIndexOf("/")) || "/", true) },
-                        { icon: "keep_off", text: I18n.t("Quitar del Dock"), show: true,
+                        { icon: "keep_off", text: I18n.t("Remove from Dock"), show: true,
                           run: () => { const it = pop.anchorItem; pop.close(); it.removeRequested(); } },
                     ].filter(o => o.show)
 

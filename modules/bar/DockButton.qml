@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Botón cuadrado de la barra de tareas (Inicio, Buscar y apps).
+// Square taskbar button (Start, Search and apps).
 Rectangle {
     id: root
 
@@ -13,17 +13,17 @@ Rectangle {
     signal clicked
     signal rightClicked
     signal middleClicked
-    // Arrastrar para reordenar o quitar (solo si draggable): dragMoved(dx, dy) mientras se mueve, dropped() al soltar
+    // Drag to reorder or remove (only if draggable): dragMoved(dx, dy) while moving, dropped() on release
     property bool draggable: false
     property bool dragging: false
-    // mantener pulsado este tiempo (ms) levanta el icono sin tener que moverlo primero
+    // holding for this time (ms) lifts the icon without having to move it first
     property int holdDelay: 300
     signal dragMoved(real dx, real dy)
     signal dropped
 
-    // flat: sin fondo al pasar el mouse ni al estar activa (el dock de macOS solo usa un punto)
+    // flat: no background on hover or when active (the macOS dock only uses a dot)
     property bool flat: false
-    // busy: la app esta abriendo; el puntero del mouse muestra la espera
+    // busy: the app is opening; the mouse pointer shows waiting
     property bool busy: false
 
     implicitWidth: Math.round(50 * Theme.dockScale)
@@ -46,12 +46,12 @@ Rectangle {
         hoverEnabled: true
         cursorShape: root.busy ? Qt.BusyCursor : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-        // Se mide en coordenadas de la ventana (escena), no locales: el botón arrastrado se mueve
-        // con un Translate, y en coordenadas locales el desplazamiento se «anula» a sí mismo
-        // (el icono temblaba y saltaba de un lado a otro mientras se arrastraba).
+        // Measured in window (scene) coordinates, not local: the dragged button moves
+        // with a Translate, and in local coordinates the displacement "cancels" itself
+        // (the icon jittered back and forth while being dragged).
         property real startX: 0
         property real startY: 0
-        // hubo arrastre en esta pulsación: el clic que llega después de soltar no cuenta
+        // there was a drag during this press: the click arriving after release does not count
         property bool moved: false
         preventStealing: true
         onPressed: e => {

@@ -2,15 +2,15 @@ import QtQuick
 import qs.services
 import qs.components
 
-// Notificaciones agrupadas por app. Por privacidad, el contenido solo se muestra
-// si se activa en Personalizar.
+// Notifications grouped by app. For privacy, the content is only shown
+// if enabled in Personalize.
 LockCard {
     id: card
     implicitHeight: 300
     readonly property var groups: {
         const map = {}, out = [];
         for (const n of Notifs.list) {
-            const k = n.appName || I18n.t("Sistema");
+            const k = n.appName || I18n.t("System");
             if (!map[k]) { map[k] = { name: k, icon: n.appIcon, items: [] }; out.push(map[k]); }
             map[k].items.push(n);
         }
@@ -18,7 +18,7 @@ LockCard {
     }
     Txt {
         id: head
-        text: Notifs.count === 0 ? I18n.t("Sin notificaciones") : Notifs.count === 1 ? I18n.t("1 notificación") : Notifs.count + I18n.t(" notificaciones")
+        text: Notifs.count === 0 ? I18n.t("No notifications") : Notifs.count === 1 ? I18n.t("1 notification") : Notifs.count + I18n.t(" notifications")
         font.family: "monospace"; font.pixelSize: 16; color: Theme.fgMuted
     }
     Column {
@@ -61,7 +61,7 @@ LockCard {
                             required property var modelData
                             width: col.width
                             text: Settings.lock.showNotifContent ? (modelData.summary + "  " + (modelData.body || "")).replace(/<[^>]+>/g, "")
-                                                                 : (g.modelData.items.length === 1 ? I18n.t("Notificación nueva") : I18n.t("Notificaciones nuevas"))
+                                                                 : (g.modelData.items.length === 1 ? I18n.t("New notification") : I18n.t("New notifications"))
                             color: Theme.fgMuted; font.pixelSize: Theme.textSmall + 1
                             elide: Text.ElideRight
                         }

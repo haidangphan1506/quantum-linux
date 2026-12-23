@@ -3,18 +3,18 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Sección estilo Ajustes del Sistema de macOS: título en negrita fuera del recuadro,
-// las filas dentro de un recuadro gris redondeado (separadas por una línea fina, ver
-// OptionRow) y la nota de ayuda debajo, en gris pequeño.
+// Section in macOS System Settings style: bold title outside the box,
+// rows inside a rounded gray box (separated by a thin line, see
+// OptionRow) and the help note below, in small gray.
 ColumnLayout {
     id: root
 
     property string title: ""
     property string help: ""
-    property string icon: ""               // se mantiene por compatibilidad (no se dibuja)
-    property bool advanced: false          // solo con «Avanzado»
-    property bool shown: true              // para ocultar la sección según el estado
-    property bool boxed: true              // false: sin recuadro (contenido suelto)
+    property string icon: ""               // kept for compatibility (not drawn)
+    property bool advanced: false          // only with "Advanced"
+    property bool shown: true              // to hide the section depending on state
+    property bool boxed: true              // false: no box (loose content)
     default property alias content: body.data
 
     visible: shown && (!advanced || Settings.ui.advanced)
@@ -32,7 +32,7 @@ ColumnLayout {
             visible: root.advanced
             implicitWidth: advT.implicitWidth + 12; implicitHeight: 18; radius: 9
             color: Theme.alpha("#007aff", 0.14)
-            Txt { id: advT; anchors.centerIn: parent; text: I18n.t("Avanzado"); font.pixelSize: Theme.textSmall - 1; font.weight: Font.DemiBold; color: "#007aff" }
+            Txt { id: advT; anchors.centerIn: parent; text: I18n.t("Advanced"); font.pixelSize: Theme.textSmall - 1; font.weight: Font.DemiBold; color: "#007aff" }
         }
     }
 

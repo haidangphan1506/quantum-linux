@@ -6,27 +6,27 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
 
-// Gestor de ventanas (Wayfire) a través de protocolos estándar de Wayland:
-// ventanas abiertas para la barra de tareas y la pantalla donde mostrar paneles.
+// Window manager (Wayfire) through standard Wayland protocols:
+// open windows for the taskbar and the screen on which to show panels.
 Singleton {
     id: root
 
     readonly property var windows: ToplevelManager.toplevels.values
     readonly property var active: ToplevelManager.activeToplevel
 
-    // Los paneles se abren en la pantalla de la ventana activa (o en la primera).
+    // Panels open on the active window's screen (or the first).
     readonly property var screen: active?.screens?.[0] ?? Quickshell.screens[0]
 
-    // Las ventanas propias del shell (Personalizar) llegan como «org.quickshell», pero el
-    // sistema trae su propio org.quickshell.desktop (icono de Quickshell): hay que preferir
-    // el de Personalizar, si no, la ventana y la barra muestran el icono equivocado.
-    // Dentro de org.quickshell, la ventana «Claude Agents City» (apps/agentoffice) es de otra app:
-    // se distingue por el título y usa el .desktop claude-agentoffice.
+    // The shell's own windows (Personalize) arrive as "org.quickshell", but the
+    // system ships its own org.quickshell.desktop (Quickshell icon): prefer
+    // Personalize's, otherwise the window and bar show the wrong icon.
+    // Within org.quickshell, the "Claude Agents City" window (apps/agentoffice) belongs to another app:
+    // it is told apart by title and uses the claude-agentoffice .desktop.
     readonly property string officeTitle: "Claude Agents City"
-    // «Claude Agent HQ» (apps/agenthq) también es org.quickshell: usa el .desktop claude-agenthq.
+    // "Claude Agent HQ" (apps/agenthq) is also org.quickshell: uses the claude-agenthq .desktop.
     readonly property string hqTitle: "Claude Agent HQ"
 
-    // title (opcional): título de la ventana; hace falta para distinguir las ventanas org.quickshell.
+    // title (optional): window title; needed to tell org.quickshell windows apart.
     function entryFor(appId: string, title): var {
         if (appId === "org.quickshell") {
             if (title === root.officeTitle)
@@ -50,12 +50,12 @@ Singleton {
         return root.entryFor(appId, title)?.icon ?? appId;
     }
 
-    // Grupos de la barra de tareas: fijadas primero (en su orden) y luego las
-    // demás abiertas. Cada grupo: { id, name, icon, entry, pinned, wins }.
-    // Se cachea y solo se recalcula cuando cambia el estado real (evita parpadeo).
+    // Taskbar groups: pinned first (in their order), then the
+    // other open ones. Each group: { id, name, icon, entry, pinned, wins }.
+    // Cached and recalculated only when real state changes (avoids flicker).
     property var groups: []
-    // true mientras se arrastra un icono del dock: recalcular recrearía los botones a mitad del arrastre;
-    // los cambios quedan pendientes y se aplican al soltar
+    // true while a dock icon is being dragged: recalculating would recreate the buttons mid-drag;
+    // changes stay pending and apply on release
     property bool holdGroups: false
     property bool groupsPending: false
     onHoldGroupsChanged: if (!holdGroups && groupsPending) updateGroups()
@@ -75,8 +75,8 @@ Singleton {
         };
         for (let i = 0; i < pinned.length; i++) {
             const pid = pinned[i];
-            // solo apps que existen en el sistema (las desinstaladas no se muestran;
-            // Apps.cleanPinned() las quita de la lista)
+            // only apps that exist on the system (uninstalled ones are not shown;
+            // Apps.cleanPinned() removes them from the list)
             const e = DesktopEntries.byId(pid);
             if (e && !byId[e.id])
                 add(e.id, e, true);
@@ -90,15 +90,15 @@ Singleton {
             if (g.wins.indexOf(w) === -1)
                 g.wins.push(w);
         }
-        // las abiertas sin fijar siguen el orden que les diste al arrastrarlas (en memoria);
-        // las nuevas van al final, en el orden en que llegaron
+        // unpinned open apps keep the order you gave them by dragging (in memory);
+        // new ones go at the end, in the order they arrived
         const open = out.slice(nPinned);
         const rank = id => { const k = root.openOrder.indexOf(id); return k >= 0 ? k : 1e6; };
         open.sort((a, b) => rank(a.id) - rank(b.id));
         groups = out.slice(0, nPinned).concat(open);
     }
 
-    // Orden de las apps abiertas sin fijar (solo en memoria; se pierde al reiniciar el shell)
+    // Order of unpinned open apps (memory only; lost on shell restart)
     property var openOrder: []
 
     Component.onCompleted: updateGroups()
@@ -124,17 +124,17 @@ Singleton {
         Settings.setPinned(list);
     }
 
-    // Mueve una app de la barra a la posición «to» (índice entre todos los íconos, como se ve).
-    // Las fijadas van primero: si cae dentro del bloque de fijadas queda fijada; si cae después,
-    // se desfija (abierta sin fijar). Así arrastrar una app abierta (brave, herdr…) a la zona
-    // fijada la fija, y arrastrar una fijada a la zona de abiertas la quita.
+    // Moves a bar app to position "to" (index among all icons, as shown).
+    // Pinned ones go first: if dropped inside the pinned block it becomes pinned; if after,
+    // it is unpinned (open, unpinned). So dragging an open app (brave, herdr…) to the
+    // pinned area pins it, and dragging a pinned one to the open area unpins it.
     function moveGroup(id: string, to: int): void {
         const moved = root.groups.find(g => g.id === id);
         if (!moved) return;
         const others = root.groups.filter(g => g.id !== id);
         const pinnedOthers = others.filter(g => g.pinned).length;
         const t = Math.max(0, Math.min(others.length, to));
-        // solo se puede fijar una app que tenga .desktop (si no, no sobreviviría al recalcular)
+        // only an app with a .desktop can be pinned (otherwise it would not survive recalculation)
         const pinnedNow = t <= pinnedOthers && !!moved.entry;
         const ids = others.map(g => g.id);
         ids.splice(t, 0, id);
@@ -150,14 +150,14 @@ Singleton {
 
     function nameFor(appId: string, title): string {
         if (appId === "org.quickshell" && title === "Activity Monitor") return "Activity Monitor";
-        // apps aparte (su propio proceso de Quickshell): el nombre es el título de su ventana
+        // separate apps (their own Quickshell process): the name is their window title
         if (appId === "org.quickshell" && (title === "Quantum Store" || title === "Quantum Learn" || title === root.hqTitle)) return title;
-        if (appId === "org.quickshell" && title !== root.officeTitle) return I18n.t("Ajustes del Sistema");
+        if (appId === "org.quickshell" && title !== root.officeTitle) return I18n.t("System Settings");
         return root.entryFor(appId, title)?.name ?? appId;
     }
 
-    // Hyprland no tiene "minimizado": hyprlands/minimize.lua mueve la ventana al workspace
-    // oculto "special:minimized" cuando se pide minimizar. Aquí se lee de ahí.
+    // Hyprland has no "minimized": hyprlands/minimize.lua moves the window to the hidden
+    // workspace "special:minimized" when minimizing is requested. Read from there.
     readonly property string minimizedWs: "special:minimized"
     readonly property var minimizedWins: Hyprland.toplevels.values
         .filter(t => t.workspace?.name === root.minimizedWs)
@@ -167,15 +167,15 @@ Singleton {
         return !!win && (win.minimized || root.minimizedWins.indexOf(win) >= 0);
     }
 
-    // Como macOS: las ventanas minimizadas van a la derecha del divisor del dock,
-    // cada una con su propio icono (la app sigue en su sitio con el punto de «abierta»).
+    // Like macOS: minimized windows go right of the dock divider,
+    // each with its own icon (the app stays in place with the "open" dot).
     readonly property var minimizedItems: root.windows
         .filter(w => root.isMinimized(w))
         .map(w => ({ win: w, appId: w.appId, title: w.title,
                      icon: root.iconFor(w.appId, w.title) }))
 
-    // Clic en un icono del dock: alterna mostrar/ocultar. Si la app esta al frente se
-    // minimizan sus ventanas visibles; si no, se activa (o se restaura una minimizada).
+    // Click on a dock icon: toggles show/hide. If the app is in front, its visible windows
+    // are minimized; otherwise it is activated (or a minimized one restored).
     function activateGroup(g: var): void {
         if (g.wins.some(w => w.activated && !root.isMinimized(w))) {
             g.wins.filter(w => !root.isMinimized(w)).forEach(w => root.minimize(w));
@@ -185,13 +185,13 @@ Singleton {
         root.focus(w);
     }
 
-    // Minimizar / restaurar: se pide por wlr-foreign-toplevel y Hyprland (minimize.lua) lo hace.
+    // Minimize / restore: requested via wlr-foreign-toplevel and Hyprland (minimize.lua) does it.
     function minimize(win: Toplevel): void { win.minimized = true; }
     function restore(win: Toplevel): void { win.minimized = false; }
 
-    // Activar sin mover el cursor y subiendo la ventana encima de las demás: el «activate» de
-    // wlr-foreign-toplevel de Hyprland siempre lleva el cursor a la ventana, así que se usa
-    // cael_activate() de hyprlands/minimize.lua. Sin dirección de Hyprland, el activate normal.
+    // Activate without moving the cursor and raising the window above the others: the "activate" of
+    // Hyprland's wlr-foreign-toplevel always warps the cursor to the window, so
+    // cael_activate() from hyprlands/minimize.lua is used. Without a Hyprland address, the normal activate.
     function hyprAddress(win: Toplevel): string {
         const t = Hyprland.toplevels.values.find(h => h.wayland === win);
         const a = t?.address ?? "";
@@ -203,14 +203,14 @@ Singleton {
         else win.activate();
     }
 
-    // Enfocar una ventana; si está minimizada, primero vuelve del dock (como en macOS).
+    // Focus a window; if minimized, it first returns from the dock (as in macOS).
     function focus(win: Toplevel, warp = false): void {
         if (root.isMinimized(win)) root.restore(win);
         else root.activate(win, warp);
     }
 
-    // Clic en el encabezado del menú del dock: alterna 3/4 <-> completa para la ventana de la app
-    // (la activa, o la primera no minimizada). Usa cael_toggle_size de hyprlands/minimize.lua.
+    // Click on the dock menu header: toggles 3/4 <-> full for the app's window
+    // (the active one, or the first non-minimized). Uses cael_toggle_size from hyprlands/minimize.lua.
     function toggleSizeGroup(g: var): void {
         if (!g || g.wins.length === 0) return;
         const w = g.wins.find(x => x.activated && !root.isMinimized(x))
@@ -219,7 +219,7 @@ Singleton {
         if (a) Quickshell.execDetached(["hyprctl", "eval", `cael_toggle_size('${a}')`]);
     }
 
-    // Clic en el dock: si ya está activa se minimiza, si está minimizada vuelve, si no, se enfoca.
+    // Click on the dock: if already active it minimizes, if minimized it returns, otherwise it is focused.
     function toggle(win: Toplevel): void {
         if (root.isMinimized(win))
             root.restore(win);

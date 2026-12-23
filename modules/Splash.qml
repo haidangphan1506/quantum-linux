@@ -4,16 +4,16 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 
-// Pantalla de carga al iniciar sesión: continúa la animación de arranque (el átomo
-// de Quantum) mientras el escritorio carga de fondo, y luego se desvanece para que
-// aparezca todo de golpe. Es liviana a propósito (sin desenfoques ni formas) para
-// mostrarse enseguida aunque sea la primera vez o no haya tarjeta gráfica.
-// No aparece al recargar el shell (por ejemplo, tras una actualización).
+// Loading screen at login: continues the boot animation (the Quantum
+// atom) while the desktop loads underneath, then fades out so that
+// everything appears at once. It is deliberately lightweight (no blurs or shapes) so it
+// shows right away, even the first time or without a graphics card.
+// Does not appear when the shell reloads (for example, after an update).
 Scope {
     id: root
 
-    required property bool desktopReady       // el resto del shell ya cargó
-    signal sessionStarted                     // la pantalla se fue: es el inicio de la sesión
+    required property bool desktopReady       // the rest of the shell has loaded
+    signal sessionStarted                     // the screen is gone: this is the start of the session
 
     readonly property string marker: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/quantum-session-ready"
     property bool needed: false
@@ -21,7 +21,7 @@ Scope {
     property bool leaving: false
     property bool minTimePassed: false
 
-    // ¿Es el inicio de la sesión? (si el marcador no existe)
+    // Is this the start of the session? (if the marker does not exist)
     Process {
         running: true
         command: ["sh", "-c", "[ -e \"$1\" ]", "sh", root.marker]
@@ -33,7 +33,7 @@ Scope {
     Process { id: mark; command: ["sh", "-c", ": > \"$1\"", "sh", root.marker] }
 
     Timer { running: root.needed; interval: 1400; onTriggered: root.minTimePassed = true }
-    // espera a que el escritorio esté listo (y un respiro para que pinte su primer cuadro)
+    // waits for the desktop to be ready (plus a breather so it can paint its first frame)
     Timer {
         running: root.needed && root.desktopReady && root.minTimePassed && !root.leaving
         interval: 350
@@ -69,7 +69,7 @@ Scope {
                         GradientStop { position: 1; color: "#120B2E" }
                     }
                 }
-                // estrellas
+                // stars
                 Repeater {
                     model: 60
                     Rectangle {
@@ -81,7 +81,7 @@ Scope {
                         opacity: (0.15 + 0.45 * rnd(4)) * (0.55 + 0.45 * Math.sin(win.time * (1 + rnd(6) * 2) + index))
                     }
                 }
-                // el átomo: crece un poco al irse, como si el escritorio saliera de él
+                // the atom: grows a bit as it leaves, as if the desktop emerged from it
                 Item {
                     id: atom
                     anchors.centerIn: parent
@@ -125,7 +125,7 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: atom.bottom
                     anchors.topMargin: 40
-                    text: I18n.t("Preparando tu escritorio")
+                    text: I18n.t("Getting your desktop ready")
                     font.family: "Inter"
                     font.pixelSize: 17
                     color: "#9C95B8"

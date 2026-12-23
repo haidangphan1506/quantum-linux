@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 import qs.components
 
-// Botón pequeño de la barra de herramientas de Ajustes del Sistema
+// Small System Settings toolbar button
 Rectangle {
     id: tb
     property string icon

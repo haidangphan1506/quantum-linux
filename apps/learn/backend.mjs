@@ -354,7 +354,7 @@ function gradeNow(s, passed) {
 }
 
 // ---- Terminal thật (container docker/kiri): ver real/realterm.mjs
-const cleaned = real.cleanupStale().catch(() => {});   // borra contenedores huérfanos de ejecuciones anteriores, antes de crear el primero
+const cleaned = real.cleanupStale().catch(() => {});   // removes orphaned containers from previous runs, before creating the first one
 async function ropen({ key, lesson, debug, passed = [], rows, cols }) {
   await cleaned;
   if (!(await real.available())) throw new Error("Không kết nối được docker/kiri. Hãy chạy `kiri daemon` (hoặc dockerd) rồi bấm «Đặt lại».");
@@ -413,7 +413,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
 });
 
-// al salir (stdin cerrado o señal) se borran los contenedores de lab
+// on exit (stdin closed or signal) the lab containers are removed
 const bye = () => real.stopAll().finally(() => process.exit(0));
 process.stdin.on("end", bye);
 process.on("SIGTERM", bye);

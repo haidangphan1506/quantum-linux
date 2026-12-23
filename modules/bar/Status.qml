@@ -4,8 +4,8 @@ import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
-// Red, Bluetooth, volumen y batería. Cada ícono tiene su propio globo con la información al pasar
-// el mouse; clic en el fondo abre el centro de control (red: clic derecho, las redes).
+// Network, Bluetooth, volume and battery. Each icon has its own info bubble on
+// hover; clicking the background opens the control center (network: right click, the networks).
 Rectangle {
     id: root
 
@@ -14,15 +14,15 @@ Rectangle {
     readonly property real pct: battery?.percentage ?? 0
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging
     readonly property bool full: battery?.state === UPowerDeviceState.FullyCharged
-    // modo de bajo consumo activo (como macOS: batería amarilla)
+    // low power mode active (like macOS: yellow battery)
     readonly property bool lowPower: PowerProfiles.profile === PowerProfile.PowerSaver
-    // verde: enchufado/cargando o lleno · amarillo: bajo consumo · rojo/ámbar: batería baja · resto: normal
+    // green: plugged/charging or full · yellow: low power · red/amber: low battery · otherwise: normal
     readonly property color tint: charging || full ? Theme.success
         : lowPower ? "#FFCC00"
         : pct <= 0.2 ? Theme.error
         : pct <= 0.4 ? Theme.tertiary
         : Theme.fg
-    // cargando: mismo ícono con rayo, pero con el nivel real (20/30/50/60/80/90/full)
+    // charging: same icon with a bolt, but with the real level (20/30/50/60/80/90/full)
     readonly property string batIcon: {
         if (charging) {
             const lv = pct;
@@ -32,24 +32,24 @@ Rectangle {
         if (full || pct > 0.95) return "battery_full";
         return "battery_" + Math.min(6, Math.floor(pct * 7)) + "_bar";
     }
-    readonly property string batTip: I18n.t("Batería") + ": " + Math.round(pct * 100) + "%"
-        + (charging ? " · " + I18n.t("cargando") : "") + (lowPower ? " · " + I18n.t("ahorro de energía") : "")
+    readonly property string batTip: I18n.t("Battery") + ": " + Math.round(pct * 100) + "%"
+        + (charging ? " · " + I18n.t("charging") : "") + (lowPower ? " · " + I18n.t("low power mode") : "")
 
-    // Detalle de cada ícono de estado (tooltip al pasar el mouse)
-    readonly property var netLines: Net.wired ? [{ icon: "lan", text: I18n.t("Conectado por cable") }]
+    // Detail of each status icon (hover tooltip)
+    readonly property var netLines: Net.wired ? [{ icon: "lan", text: I18n.t("Connected by cable") }]
         : Net.connectedName !== "" ? [
             { icon: "wifi", text: Net.demoName || Net.connectedName },
-            { icon: "signal_cellular_alt", text: I18n.t("Señal") + " " + (Net.wifi ? Net.signalOf(Net.wifi) + "%" : "—") }
+            { icon: "signal_cellular_alt", text: I18n.t("Signal") + " " + (Net.wifi ? Net.signalOf(Net.wifi) + "%" : "—") }
         ]
-        : [{ icon: Net.wifiEnabled ? "wifi_find" : "wifi_off", text: Net.wifiEnabled ? I18n.t("Sin conexión") : I18n.t("Wi-Fi apagado") }]
-    readonly property var btLines: !Bt.available ? [{ icon: "bluetooth_disabled", text: I18n.t("No disponible") }]
-        : !Bt.enabled ? [{ icon: "bluetooth_disabled", text: I18n.t("Apagado") }]
-        : Bt.connected.length === 0 ? [{ icon: "bluetooth", text: I18n.t("Sin dispositivos conectados") }]
+        : [{ icon: Net.wifiEnabled ? "wifi_find" : "wifi_off", text: Net.wifiEnabled ? I18n.t("No connection") : I18n.t("Wi-Fi off") }]
+    readonly property var btLines: !Bt.available ? [{ icon: "bluetooth_disabled", text: I18n.t("Not available") }]
+        : !Bt.enabled ? [{ icon: "bluetooth_disabled", text: I18n.t("Off") }]
+        : Bt.connected.length === 0 ? [{ icon: "bluetooth", text: I18n.t("No devices connected") }]
         : Bt.connected.map(d => ({
             icon: Bt.deviceIcon(d),
             text: d.name + (d.batteryAvailable ? " · " + Math.round(d.battery * 100) + "%" : "")
         }))
-    // Ícono de estado bajo el mouse (lo calcula el área de toda la barra de estado, que va encima)
+    // Status icon under the mouse (computed by the whole status bar's area, which is on top)
     property Item hoverItem: null
     function pickHover(mx: real, my: real): Item {
         for (const it of [netItem, btItem, audioItem]) {
@@ -62,8 +62,8 @@ Rectangle {
         return null;
     }
     readonly property var audioLines: [
-        { icon: "speaker", text: Audio.sink ? (Audio.sink.description || Audio.sink.nickname || Audio.sink.name) : I18n.t("Sin salida") },
-        { icon: Audio.icon, text: Audio.muted ? I18n.t("Silenciado") : I18n.t("Volumen") + " " + Math.round(Audio.volume * 100) + "%" }
+        { icon: "speaker", text: Audio.sink ? (Audio.sink.description || Audio.sink.nickname || Audio.sink.name) : I18n.t("No output") },
+        { icon: Audio.icon, text: Audio.muted ? I18n.t("Muted") : I18n.t("Volume") + " " + Math.round(Audio.volume * 100) + "%" }
     ]
 
     implicitWidth: row.implicitWidth + 20
@@ -72,7 +72,7 @@ Rectangle {
     color: area.containsMouse || Shell.controlCenterOpen ? Theme.alpha(Theme.fg, 0.10) : "transparent"
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-    // Fondo: clic → centro de control; rueda → volumen. Va debajo de los íconos, que tienen su propio hover.
+    // Background: click → control center; wheel → volume. Sits below the icons, which have their own hover.
     MouseArea {
         id: area
         anchors.fill: parent
@@ -82,7 +82,7 @@ Rectangle {
         onWheel: e => Audio.setVolume(Audio.volume + (e.angleDelta.y > 0 ? 0.05 : -0.05))
     }
 
-    // Orden como en macOS: batería (% y luego el ícono) · notificaciones (punto rojo) · Wi-Fi · buscar · centro de control
+    // Order as in macOS: battery (% then icon) · notifications (red dot) · Wi-Fi · search · control center
     RowLayout {
         id: row
         anchors.centerIn: parent
@@ -97,7 +97,7 @@ Rectangle {
                 size: 17
                 fill: 1
                 iconColor: Theme.primary
-                tip: I18n.t("Modo de rendimiento")
+                tip: I18n.t("Performance mode")
             }
             Txt {
                 color: Theme.fg
@@ -123,9 +123,9 @@ Rectangle {
             icon: "sports_esports"
             iconColor: Theme.primary
             fill: 1
-            tip: I18n.t("Modo juego activo")
+            tip: I18n.t("Game mode on")
         }
-        // Notificaciones: campana con punto rojo si hay pendientes
+        // Notifications: bell with a red dot if any are pending
         Item {
             id: bellItem
             implicitWidth: 18
@@ -149,9 +149,9 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Shell.toggleControlCenter()
             }
-            HoverTip { target: bellItem; hovered: bellArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Notificaciones") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") }
+            HoverTip { target: bellItem; hovered: bellArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Notifications") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") }
         }
-        // Red: clic izquierdo abre el centro de control, clic derecho las redes
+        // Network: left click opens the control center, right click the networks
         Item {
             id: netItem
             implicitWidth: 18
@@ -165,9 +165,9 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: e => e.button === Qt.RightButton ? Shell.openWifi() : Shell.toggleControlCenter()
             }
-            HoverTip { target: netItem; hovered: netArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Red") + ": " + Net.label }
+            HoverTip { target: netItem; hovered: netArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Network") + ": " + Net.label }
         }
-        // Buscar (Spotlight)
+        // Search (Spotlight)
         Item {
             id: searchItem
             implicitWidth: 18
@@ -180,9 +180,9 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Shell.toggleSpotlight()
             }
-            HoverTip { target: searchItem; hovered: searchArea.containsMouse; text: I18n.t("Buscar") }
+            HoverTip { target: searchItem; hovered: searchArea.containsMouse; text: I18n.t("Search") }
         }
-        // Centro de control
+        // Control center
         Item {
             id: ccItem
             implicitWidth: 18
@@ -195,7 +195,7 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Shell.toggleControlCenter()
             }
-            HoverTip { target: ccItem; hovered: ccArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Centro de control") }
+            HoverTip { target: ccItem; hovered: ccArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Control Center") }
         }
     }
 }

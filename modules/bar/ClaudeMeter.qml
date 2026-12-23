@@ -5,9 +5,9 @@ import Quickshell.Hyprland
 import qs.services
 import qs.components
 
-// Uso de Claude Code en la barra superior: contexto del chat actual y el % ya usado de la
-// ventana de 5 h y de la semana. Clic: popup con el detalle (límites, ritmo, previsión,
-// tokens por tipo/día/modelo, sesión, coste…).
+// Claude Code usage in the top bar: current chat context and the % already used of the
+// 5 h window and of the week. Click: popup with details (limits, pace, forecast,
+// tokens by type/day/model, session, cost…).
 MouseArea {
     id: root
 
@@ -23,20 +23,20 @@ MouseArea {
     HoverTip {
         target: root
         hovered: root.containsMouse && !panel.visible
-        text: I18n.t("Uso de Claude Code: contexto y límites de 5 h y 7 días · clic para el detalle")
+        text: I18n.t("Claude Code usage: context and 5 h / 7-day limits · click for details")
     }
 
-    // el sondeo solo corre mientras la barra (o el popup) lo muestra
+    // polling only runs while the bar (or the popup) shows it
     Binding { target: ClaudeUsage; property: "active"; value: root.visible }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property real now: clock.date.getTime() / 1000
-    // reloj de segundos para la cuenta atrás del caché (solo se usa dentro del popup)
+    // seconds clock for the cache countdown (only used inside the popup)
     SystemClock { id: secClock; precision: SystemClock.Seconds }
     readonly property real cacheLeft: ClaudeUsage.cacheLeft(secClock.date.getTime() / 1000)
 
-    // "5 h 27%": porcentaje ya usado de cada ventana. Si aún no hay lectura de los límites
-    // (statusLine sin configurar o ventana reiniciada sin respuesta nueva) se muestra "—".
+    // "5 h 27%": percentage already used of each window. If there is no limit reading yet
+    // (statusLine not configured, or window reset with no new response) "—" is shown.
     function limPart(key: string, label: string): string {
         const u = ClaudeUsage.used(key);
         return label + " " + (u >= 0 ? Math.round(u) + "%" : "—");
@@ -45,13 +45,13 @@ MouseArea {
     function pill(): string {
         if (!ClaudeUsage.ready) return "Claude";
         const p = [];
-        if (ClaudeUsage.ctxPct >= 0) p.push(I18n.t("Contexto") + " " + Math.round(ClaudeUsage.ctxPct) + "%");
+        if (ClaudeUsage.ctxPct >= 0) p.push(I18n.t("Context") + " " + Math.round(ClaudeUsage.ctxPct) + "%");
         p.push(limPart("five_hour", I18n.t("5 h")));
-        p.push(limPart("seven_day", I18n.t("7 días")));
+        p.push(limPart("seven_day", I18n.t("7 days")));
         return p.join("   ");
     }
 
-    // Color según lo que se ha llenado del contexto
+    // Color according to how full the context is
     function ctxColor(p: real): color {
         return p > 85 ? Theme.macRed : p > 65 ? Theme.macOrange : Theme.macBlue;
     }
@@ -70,7 +70,7 @@ MouseArea {
         color: root.containsMouse || panel.visible ? Theme.alpha(Theme.fg, 0.12) : "transparent"
     }
 
-    // Fila de detalle: icono · etiqueta · valor
+    // Detail row: icon · label · value
     component InfoRow: RowLayout {
         property string icon
         property string label
@@ -83,7 +83,7 @@ MouseArea {
         Txt { text: parent.value; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; color: parent.valueColor }
     }
 
-    // Barra de progreso fina
+    // Thin progress bar
     component Meter: Rectangle {
         property real value: 0
         property color accent: Theme.macBlue
@@ -123,7 +123,7 @@ MouseArea {
         Rectangle {
             anchors.fill: parent
             radius: 12
-            color: Theme.popover   // popover de macOS
+            color: Theme.popover   // macOS popover
             Glass {}
             border.width: 1
             border.color: Theme.popoverBorder
@@ -134,7 +134,7 @@ MouseArea {
                 anchors.margins: 14
                 spacing: 10
 
-                // cabecera: Claude Code · modelo
+                // header: Claude Code · model
                 RowLayout {
                     Layout.fillWidth: true
                     Icon { text: "bolt"; size: 18; fill: 1; color: Theme.primary }
@@ -148,23 +148,23 @@ MouseArea {
                     wrapMode: Text.WordWrap
                     font.pixelSize: 12
                     color: Theme.fgMuted
-                    text: I18n.t("Sin datos de límites: hace falta una suscripción de Claude, el statusLine de Quantum en ~/.claude/settings.json y una respuesta de Claude Code.")
+                    text: I18n.t("No limit data: needs a Claude subscription, the Quantum statusLine in ~/.claude/settings.json and one Claude Code reply.")
                 }
 
                 ClaudeLimitCard {
                     now: root.now
-                    title: I18n.t("Ventana de 5 h"); key: "five_hour"; tok: ClaudeUsage.block
+                    title: I18n.t("5-hour window"); key: "five_hour"; tok: ClaudeUsage.block
                     ClaudeSubRow {
                         visible: ClaudeUsage.block.active && ClaudeUsage.block.burn_per_h > 0
-                        label: I18n.t("Ritmo")
+                        label: I18n.t("Burn rate")
                         value: ClaudeUsage.fmtTokens(ClaudeUsage.block.burn_per_h) + " " + I18n.t("tokens/h")
                         valueColor: Theme.fgMuted
                     }
                 }
                 ClaudeLimitCard {
                     now: root.now
-                    title: I18n.t("Semana"); key: "seven_day"; tok: ClaudeUsage.week
-                    // tokens por día, últimos 7 días (hoy a la derecha)
+                    title: I18n.t("Week"); key: "seven_day"; tok: ClaudeUsage.week
+                    // tokens per day, last 7 days (today on the right)
                     RowLayout {
                         id: days
                         readonly property var vals: ClaudeUsage.week.daily ?? []
@@ -201,7 +201,7 @@ MouseArea {
                             }
                         }
                     }
-                    // tokens por modelo (7 días)
+                    // tokens per model (7 days)
                     Repeater {
                         model: (ClaudeUsage.week.models ?? []).slice(0, 4)
                         ClaudeSubRow {
@@ -213,7 +213,7 @@ MouseArea {
                     }
                 }
 
-                // tokens y mensajes desde las 04:00 (reinicio diario del límite)
+                // tokens and messages since 04:00 (daily limit reset)
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: s4Col.implicitHeight + 20
@@ -226,7 +226,7 @@ MouseArea {
                         spacing: 4
                         RowLayout {
                             Layout.fillWidth: true
-                            Txt { Layout.fillWidth: true; text: I18n.t("Desde las 04:00"); font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Txt { Layout.fillWidth: true; text: I18n.t("Since 04:00"); font.pixelSize: 12; font.weight: Font.DemiBold }
                             Txt {
                                 text: ClaudeUsage.fmtTokens(ClaudeUsage.since4.tokens) + " · " + ClaudeUsage.since4.msgs + " " + I18n.t("msgs")
                                 font.pixelSize: 13; font.weight: Font.Bold; font.features: { "tnum": 1 }
@@ -234,12 +234,12 @@ MouseArea {
                             }
                         }
                         ClaudeSubRow {
-                            label: "  " + I18n.t("entrada / salida")
+                            label: "  " + I18n.t("input / output")
                             value: ClaudeUsage.fmtTokens(ClaudeUsage.since4.input) + " / " + ClaudeUsage.fmtTokens(ClaudeUsage.since4.output)
                             valueColor: Theme.fgMuted
                         }
                         ClaudeSubRow {
-                            label: "  " + I18n.t("caché: escritura / lectura")
+                            label: "  " + I18n.t("cache: write / read")
                             value: ClaudeUsage.fmtTokens(ClaudeUsage.since4.cache_write) + " / " + ClaudeUsage.fmtTokens(ClaudeUsage.since4.cache_read)
                             valueColor: Theme.fgMuted
                         }
@@ -255,7 +255,7 @@ MouseArea {
                     }
                 }
 
-                // contexto del chat actual
+                // current chat context
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: ctxCol.implicitHeight + 20
@@ -271,7 +271,7 @@ MouseArea {
                         spacing: 4
                         RowLayout {
                             Layout.fillWidth: true
-                            Txt { Layout.fillWidth: true; text: I18n.t("Contexto de este chat"); font.pixelSize: 12; color: Theme.fgMuted }
+                            Txt { Layout.fillWidth: true; text: I18n.t("Context of this chat"); font.pixelSize: 12; color: Theme.fgMuted }
                             Txt {
                                 text: ClaudeUsage.ctxPct >= 0 ? Math.round(ClaudeUsage.ctxPct) + "%" : "—"
                                 font.pixelSize: 12; font.weight: Font.DemiBold
@@ -287,7 +287,7 @@ MouseArea {
                     }
                 }
 
-                // detalle de la sesión
+                // session details
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: detCol.implicitHeight + 20
@@ -303,28 +303,28 @@ MouseArea {
                         spacing: 6
                         InfoRow {
                             visible: !!root.s?.name
-                            icon: "label"; label: I18n.t("Nombre"); value: root.s?.name ?? ""
+                            icon: "label"; label: I18n.t("Name"); value: root.s?.name ?? ""
                         }
                         InfoRow {
-                            icon: "folder"; label: I18n.t("Carpeta")
+                            icon: "folder"; label: I18n.t("Folder")
                             value: (root.s?.cwd ?? "").split("/").pop() || "—"
                         }
                         InfoRow {
                             visible: root.s?.cost_usd != null
-                            icon: "payments"; label: I18n.t("Coste de la sesión")
+                            icon: "payments"; label: I18n.t("Session cost")
                             value: "$" + (root.s?.cost_usd ?? 0).toFixed(2)
                         }
                         InfoRow {
                             visible: (root.s?.duration_ms ?? 0) > 0
-                            icon: "schedule"; label: I18n.t("Duración")
+                            icon: "schedule"; label: I18n.t("Duration")
                             value: ClaudeUsage.fmtDuration(root.s?.duration_ms ?? 0)
                         }
                         InfoRow {
                             visible: root.s?.lines_added != null
-                            icon: "code"; label: I18n.t("Líneas cambiadas")
+                            icon: "code"; label: I18n.t("Lines changed")
                             value: "+" + (root.s?.lines_added ?? 0) + "  −" + (root.s?.lines_removed ?? 0)
                         }
-                        // caché del prompt: pin verde = còn caché; cuenta atrás + thanh = tiempo que queda
+                        // prompt cache: green pin = cache still alive; countdown + bar = time left
                         RowLayout {
                             visible: ClaudeUsage.cache.last > 0
                             Layout.fillWidth: true
@@ -333,9 +333,9 @@ MouseArea {
                                 text: "keep"; size: 16; fill: root.cacheLeft > 0 ? 1 : 0
                                 color: root.cacheLeft > 0 ? Theme.macGreen : Theme.fgMuted
                             }
-                            Txt { Layout.fillWidth: true; text: I18n.t("Caché del prompt"); font.pixelSize: 13; color: Theme.fgMuted }
+                            Txt { Layout.fillWidth: true; text: I18n.t("Prompt cache"); font.pixelSize: 13; color: Theme.fgMuted }
                             Txt {
-                                text: root.cacheLeft > 0 ? ClaudeUsage.fmtCountdown(root.cacheLeft) : I18n.t("expirada")
+                                text: root.cacheLeft > 0 ? ClaudeUsage.fmtCountdown(root.cacheLeft) : I18n.t("expired")
                                 font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
                                 color: root.cacheLeft > 0 ? Theme.macGreen : Theme.fgMuted
                             }
@@ -356,7 +356,7 @@ MouseArea {
                     }
                 }
 
-                // totales de todas las sesiones y de los registros locales
+                // totals of all sessions and local logs
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: totCol.implicitHeight + 20
@@ -370,12 +370,12 @@ MouseArea {
                         anchors.margins: 10
                         spacing: 6
                         InfoRow {
-                            icon: "forum"; label: I18n.t("Sesiones activas (5 h)")
+                            icon: "forum"; label: I18n.t("Active sessions (5 h)")
                             value: String(ClaudeUsage.sessions5h)
                         }
                         InfoRow {
                             visible: ClaudeUsage.cost5h > 0
-                            icon: "payments"; label: I18n.t("Coste (5 h, aprox.)")
+                            icon: "payments"; label: I18n.t("Cost (5 h, approx.)")
                             value: "$" + ClaudeUsage.cost5h.toFixed(2)
                         }
                     }

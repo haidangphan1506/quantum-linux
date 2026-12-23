@@ -4,8 +4,8 @@ import Quickshell
 import qs.services
 import qs.components
 
-// General → Elementos de inicio (como «Ítems de inicio» de macOS): las apps que se
-// abren solas al iniciar sesión. Se agregan con + y se quitan con −.
+// General → Login Items (like macOS "Login Items"): the apps that
+// open by themselves at login. Added with + and removed with −.
 ColumnLayout {
     id: page
     spacing: 16
@@ -17,8 +17,8 @@ ColumnLayout {
     function setLogin(list: var): void { Settings.set("apps", "login", list); }
 
     Group {
-        title: I18n.t("Abrir al iniciar sesión")
-        help: I18n.t("Estas apps se abren solas cada vez que inicias sesión.")
+        title: I18n.t("Open at Login")
+        help: I18n.t("These apps open automatically every time you log in.")
         Repeater {
             model: page.login
             OptionRow {
@@ -35,12 +35,12 @@ ColumnLayout {
         }
         OptionRow {
             visible: page.login.length === 0
-            title: I18n.t("Ninguna app se abre al iniciar sesión.")
+            title: I18n.t("No apps open at login.")
         }
         OptionRow {
             title: ""
             PillButton {
-                text: page.adding ? I18n.t("Listo") : I18n.t("Agregar app…")
+                text: page.adding ? I18n.t("Done") : I18n.t("Add app…")
                 icon: page.adding ? "check" : "add"
                 implicitHeight: 28
                 onClicked: { page.adding = !page.adding; page.query = ""; }
@@ -50,7 +50,7 @@ ColumnLayout {
 
     Group {
         visible: page.adding
-        title: I18n.t("Elige una app")
+        title: I18n.t("Choose an app")
         Rectangle {
             Layout.fillWidth: true
             Layout.topMargin: 8
@@ -67,7 +67,7 @@ ColumnLayout {
                 color: Theme.fg
                 clip: true
                 onTextChanged: page.query = text
-                Txt { anchors.verticalCenter: parent.verticalCenter; visible: !q.text; text: I18n.t("Buscar"); color: Theme.fgMuted }
+                Txt { anchors.verticalCenter: parent.verticalCenter; visible: !q.text; text: I18n.t("Search"); color: Theme.fgMuted }
             }
         }
         Repeater {
@@ -78,7 +78,7 @@ ColumnLayout {
                 help: modelData.comment || ""
                 appIcon: modelData.icon || "application-x-executable"
                 PillButton {
-                    text: I18n.t("Agregar"); implicitHeight: 28
+                    text: I18n.t("Add"); implicitHeight: 28
                     onClicked: page.setLogin(page.login.concat([modelData.id]))
                 }
             }

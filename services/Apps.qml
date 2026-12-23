@@ -5,16 +5,16 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Lista de apps y búsqueda tolerante (sin tildes, por nombre, descripción y palabras clave).
+// App list and tolerant search (accent-insensitive, by name, description and keywords).
 Singleton {
     id: root
 
     property var lastLaunch: ({})
     property int launchCooldown: 500
 
-    // Todas las apps instaladas (también las NoDisplay), para la página «Aplicaciones».
-    // Quickshell no incluye las NoDisplay en `applications`, pero byId() sí las encuentra:
-    // se completan con los ids que encuentra el escaneo de .desktop (ver pkgProc).
+    // All installed apps (including NoDisplay ones), for the "Applications" page.
+    // Quickshell does not include NoDisplay ones in `applications`, but byId() does find them:
+    // they are completed with the ids found by the .desktop scan (see pkgProc).
     readonly property var everything: {
         const seen = {};
         const out = [];
@@ -33,10 +33,10 @@ Singleton {
         return out.sort((a, b) => a.name.localeCompare(b.name, I18n.lang));
     }
 
-    // Las que aparecen en el menú de apps, en el orden que eligió el usuario.
+    // Those shown in the app menu, in the order the user chose.
     readonly property var all: sortByOrder(everything.filter(a => root.isVisible(a)))
 
-    // Orden guardado (ids). Lo que no está en la lista va al final, en el orden de partida (A→Z).
+    // Saved order (ids). Anything not in the list goes at the end, in the starting order (A→Z).
     function sortByOrder(list: var): var {
         const o = Settings.apps.order ?? [];
         const rank = {};
@@ -48,7 +48,7 @@ Singleton {
         Settings.set("apps", "order", ids);
     }
 
-    // Visible = lo que eligió el usuario; si no eligió nada, lo que dice el .desktop.
+    // Visible = what the user chose; if nothing chosen, what the .desktop says.
     function isVisible(app: var): bool {
         const id = app?.id ?? "";
         if ((Settings.apps.hidden ?? []).indexOf(id) >= 0) return false;
@@ -61,7 +61,7 @@ Singleton {
         return (Settings.apps.hidden ?? []).indexOf(id) >= 0 || (Settings.apps.shown ?? []).indexOf(id) >= 0;
     }
 
-    // Guarda solo lo que difiere del .desktop: así, si el paquete cambia, se respeta.
+    // Stores only what differs from the .desktop: so if the package changes, it is respected.
     function setVisible(app: var, on: bool): void {
         const id = app.id;
         const hidden = (Settings.apps.hidden ?? []).filter(x => x !== id);
@@ -77,13 +77,13 @@ Singleton {
         Settings.set("apps", "shown", []);
     }
 
-    // Paquete dueño de cada .desktop: { "<id>": "firefox" | "flatpak" | "local" | "" }
+    // Package owning each .desktop: { "<id>": "firefox" | "flatpak" | "local" | "" }
     property var packages: ({})
     property bool packagesLoaded: false
     function loadPackages(): void {
         if (!pkgProc.running) pkgProc.running = true;
     }
-    // Al iniciar y cada vez que cambian las apps instaladas (pacman, flatpak…)
+    // At startup and whenever installed apps change (pacman, flatpak…)
     Component.onCompleted: loadPackages()
     Connections {
         target: DesktopEntries.applications
@@ -91,7 +91,7 @@ Singleton {
     }
     Process {
         id: pkgProc
-        // Busca los .desktop en los mismos directorios XDG y pregunta a pacman de una vez.
+        // Looks up .desktop files in the same XDG directories and asks pacman in one go.
         command: ["sh", "-c",
             "IFS=:; for d in ${XDG_DATA_HOME:-$HOME/.local/share} ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do " +
             "for f in \"$d\"/applications/*.desktop; do [ -e \"$f\" ] || continue; " +
@@ -103,7 +103,7 @@ Singleton {
                 const out = {};
                 for (const line of text.split("\n")) {
                     const i = line.indexOf("\t");
-                    if (i > 0 && !(line.substring(0, i) in out))   // el primero gana, como en XDG
+                    if (i > 0 && !(line.substring(0, i) in out))   // the first wins, as in XDG
                         out[line.substring(0, i)] = line.substring(i + 1);
                 }
                 root.packages = out;
@@ -150,9 +150,9 @@ Singleton {
         return out;
     }
 
-    // ---------- instaladas / más usadas / fijadas ----------
+    // ---------- installed / most used / pinned ----------
 
-    // ¿Existe esta app en el sistema? (.desktop encontrado por el escaneo o por Quickshell)
+    // Does this app exist on the system? (.desktop found by the scan or by Quickshell)
     function installed(id: string): bool {
         if (!id) return false;
         return (id in root.packages) || !!DesktopEntries.byId(id);
@@ -162,12 +162,12 @@ Singleton {
         return DesktopEntries.byId(id) ?? null;
     }
 
-    // Apps conocidas que se proponen si aún no hay historial de uso (solo las instaladas)
+    // Known apps suggested while there is no usage history yet (installed only)
     readonly property var suggested: ["brave-browser", "firefox", "chromium", "google-chrome", "org.gnome.Nautilus", "thunar",
         "org.kde.dolphin", "kitty", "foot", "Alacritty", "com.mitchellh.ghostty", "code", "code-oss", "codium", "nvim",
         "org.gnome.TextEditor", "spotify", "discord", "steam", "obsidian", "org.pulseaudio.pavucontrol"]
 
-    // Más usadas: por número de aperturas (con un poco de peso a lo reciente); se completa con sugeridas
+    // Most used: by launch count (with a little weight for recency); completed with suggested ones
     function frequent(count: int): var {
         const usage = Settings.apps.usage ?? {};
         const now = Date.now();
@@ -195,8 +195,8 @@ Singleton {
         return (Settings.dock.pinned ?? []).indexOf(id) >= 0;
     }
 
-    // Quita de la barra las apps fijadas que no están instaladas y, si quedan pocas,
-    // fija las instaladas más usadas. Se hace cuando el escaneo de .desktop terminó.
+    // Removes pinned apps that are not installed from the bar and, if few remain,
+    // pins the most used installed ones. Done once the .desktop scan has finished.
     function cleanPinned(): void {
         if (!root.packagesLoaded || DesktopEntries.applications.values.length === 0) return;
         const before = (Settings.dock.pinned ?? []).slice();
@@ -221,8 +221,8 @@ Singleton {
             usage[app.id] = { n: (usage[app.id]?.n ?? 0) + 1, t: now };
             Settings.setUsage(usage);
         }
-        // Ajustes del Sistema es parte del propio shell: se abre directo (sin `qs ... ipc`, cuyo
-        // nombre de configuración depende de cómo se instaló y que Quickshell lee solo al iniciar).
+        // System Settings is part of the shell itself: opened directly (without `qs ... ipc`, whose
+        // config name depends on how it was installed and which Quickshell reads only at startup).
         if (app.id === "quantum-activitymonitor") {
             Shell.toggleActivity();
             return;

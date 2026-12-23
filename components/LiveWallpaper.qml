@@ -4,16 +4,16 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import qs.services
 
-// Fondo vivo de Quantum: espacio profundo con estrellas, nebulosas de colores y el
-// logo de Quantum al centro, con el cubo que brilla y electrones que orbitan dejando
-// estela. `running` lo pausa (juegos, ventanas a pantalla completa) para no gastar.
+// Quantum live background: deep space with stars, colored nebulae and the
+// Quantum logo in the center, with the glowing cube and orbiting electrons leaving a
+// trail. `running` pauses it (games, full-screen windows) to avoid wasting resources.
 Item {
     id: root
 
     property bool running: true
     property real time: 0
     property real logoScale: Math.min(width, height) / 1080
-    // sin tarjeta gráfica (máquinas virtuales): 20 cuadros por segundo en vez de 60
+    // without a graphics card (virtual machines): 20 frames per second instead of 60
     readonly property bool lowPower: !!Quickshell.env("QUANTUM_SOFTWARE_GL")
     FrameAnimation {
         running: root.running && root.visible && !root.lowPower
@@ -29,7 +29,7 @@ Item {
     readonly property color cIndigo: "#6A5CFF"
     readonly property color cViolet: "#B14DFF"
 
-    // fondo
+    // background
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -39,7 +39,7 @@ Item {
         }
     }
 
-    // nebulosas que derivan
+    // drifting nebulae
     Repeater {
         model: [
             { c: root.cIndigo, x: 0.3, y: 0.35, r: 0.62, s: 0.05, o: 0.26 },
@@ -60,7 +60,7 @@ Item {
         }
     }
 
-    // estrellas que titilan (posiciones fijas, pseudoaleatorias)
+    // twinkling stars (fixed, pseudo-random positions)
     Repeater {
         model: root.lowPower ? 50 : 140
         Rectangle {
@@ -75,16 +75,16 @@ Item {
         }
     }
 
-    // ----------------------------------------------------- el átomo de Quantum
+    // ----------------------------------------------------- the Quantum atom
     Item {
         id: atom
         anchors.centerIn: parent
         width: 860 * root.logoScale; height: width
-        readonly property real k: width / 256          // el logo original mide 256
+        readonly property real k: width / 256          // the original logo measures 256
         scale: 1 + 0.015 * Math.sin(root.time * 0.5)
         rotation: Math.sin(root.time * 0.12) * 4
 
-        // halo del núcleo
+        // core halo
         Rectangle {
             anchors.centerIn: parent
             width: 120 * atom.k; height: width; radius: width / 2
@@ -95,7 +95,7 @@ Item {
             layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
         }
 
-        // órbitas (como en el logo: vertical y ±30°) con su electrón y estela
+        // orbits (as in the logo: vertical and ±30°) with their electron and trail
         Repeater {
             model: [90, -30, 30]
             Item {
@@ -118,7 +118,7 @@ Item {
                         PathAngleArc { centerX: atom.width / 2; centerY: atom.height / 2; radiusX: orb.rx; radiusY: orb.ry; startAngle: 0; sweepAngle: 360 }
                     }
                 }
-                // estela del electrón
+                // electron trail
                 Repeater {
                     model: root.lowPower ? 5 : 14
                     Rectangle {
@@ -132,7 +132,7 @@ Item {
                         opacity: index === 0 ? 1 : 0.5 * (1 - index / (root.lowPower ? 5 : 14))
                     }
                 }
-                // electrón con brillo
+                // glowing electron
                 Rectangle {
                     readonly property real sz: 9 * atom.k
                     x: atom.width / 2 + orb.rx * Math.cos(orb.a) - sz / 2
@@ -145,7 +145,7 @@ Item {
             }
         }
 
-        // el cubo (núcleo), con sus tres caras y un brillo que lo recorre
+        // the cube (core), with its three faces and a shine sweeping over it
         Shape {
             id: cube
             anchors.fill: parent
@@ -191,7 +191,7 @@ Item {
         }
     }
 
-    // viñeta suave
+    // soft vignette
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {

@@ -5,8 +5,8 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Trackpad como en Ajustes del Sistema de macOS: pestañas «Apuntar y hacer clic»,
-// «Desplazarse y zoom» y «Más gestos». Se aplica al instante en Hyprland (HyprApply).
+// Trackpad as in macOS System Settings: tabs "Point & Click",
+// "Scroll & Zoom" and "More Gestures". Applied instantly in Hyprland (HyprApply).
 ColumnLayout {
     id: page
     spacing: 16
@@ -23,13 +23,13 @@ ColumnLayout {
     Group {
         visible: !page.hasTouchpad
         OptionRow {
-            title: I18n.t("No se encontró ningún trackpad.")
-            help: I18n.t("Si conectas uno, sus opciones aparecen aquí.")
+            title: I18n.t("No trackpad found.")
+            help: I18n.t("If you connect one, its options appear here.")
             icon: "touchpad_mouse"; iconColor: "#8E8E93"
         }
     }
 
-    // cabecera y vista previa: el trackpad con dos puntos, y una pantalla de ejemplo
+    // header and preview: the trackpad with two dots, and a sample screen
     Txt { visible: page.hasTouchpad; text: I18n.t("Trackpad"); font.weight: Font.Bold; font.pixelSize: Theme.textNormal + 2 }
     RowLayout {
         visible: page.hasTouchpad
@@ -69,83 +69,83 @@ ColumnLayout {
 
     TabBar {
         visible: page.hasTouchpad
-        options: [{ v: "point", t: I18n.t("Apuntar y hacer clic") }, { v: "scroll", t: I18n.t("Desplazarse y zoom") }, { v: "gestures", t: I18n.t("Más gestos") }]
+        options: [{ v: "point", t: I18n.t("Point & Click") }, { v: "scroll", t: I18n.t("Scroll & Zoom") }, { v: "gestures", t: I18n.t("More Gestures") }]
         value: page.tab
         onPicked: v => page.tab = v
     }
 
-    // ------------------------------------------------- apuntar y hacer clic
+    // ------------------------------------------------- point and click
     Group {
         visible: page.hasTouchpad && page.tab === "point"
         Layout.topMargin: 0
         OptionRow {
-            title: I18n.t("Velocidad del puntero")
+            title: I18n.t("Pointer speed")
             Slider {
                 implicitWidth: 260
                 from: -1; to: 1; step: 0.05; live: true; ticks: 9
                 value: page.t.speed
-                minText: I18n.t("Lenta"); maxText: I18n.t("Rápida")
+                minText: I18n.t("Slow"); maxText: I18n.t("Fast")
                 onMoved: v => Settings.set("touchpad", "speed", v)
             }
         }
         OptionRow {
-            title: I18n.t("Clic secundario")
+            title: I18n.t("Secondary click")
             Choice {
-                options: [{ v: "clickfinger", t: I18n.t("Clic con dos dedos") }, { v: "button-areas", t: I18n.t("Clic en la esquina inferior derecha") }]
+                options: [{ v: "clickfinger", t: I18n.t("Click or tap with two fingers") }, { v: "button-areas", t: I18n.t("Click in bottom right corner") }]
                 value: page.t.clickMethod
                 onPicked: v => Settings.set("touchpad", "clickMethod", v)
             }
         }
         OptionRow {
-            title: I18n.t("Tocar para hacer clic")
-            help: I18n.t("Toca con un dedo para hacer clic.")
+            title: I18n.t("Tap to click")
+            help: I18n.t("Tap with one finger to click.")
             Toggle { checked: page.t.tapToClick; onToggled: c => Settings.set("touchpad", "tapToClick", c) }
         }
         OptionRow {
-            title: I18n.t("Desactivar mientras escribes")
-            help: I18n.t("Evita mover el puntero sin querer con la palma.")
+            title: I18n.t("Disable while typing")
+            help: I18n.t("Avoids moving the pointer by accident with your palm.")
             Toggle { checked: page.t.disableWhileTyping; onToggled: c => Settings.set("touchpad", "disableWhileTyping", c) }
         }
     }
 
-    // ------------------------------------------------- desplazarse y zoom
+    // ------------------------------------------------- scroll and zoom
     Group {
         visible: page.hasTouchpad && page.tab === "scroll"
         Layout.topMargin: 0
         OptionRow {
-            title: I18n.t("Desplazamiento natural")
-            help: I18n.t("El contenido sigue el movimiento de los dedos.")
+            title: I18n.t("Natural scrolling")
+            help: I18n.t("Content tracks finger movement.")
             Toggle { checked: page.t.natural; onToggled: c => Settings.set("touchpad", "natural", c) }
         }
         OptionRow {
-            title: I18n.t("Velocidad de desplazamiento")
+            title: I18n.t("Scrolling speed")
             Slider {
                 implicitWidth: 260
                 from: 0.25; to: 3; step: 0.05; live: true
                 value: page.t.scrollSpeed
-                minText: I18n.t("Lenta"); maxText: I18n.t("Rápida")
+                minText: I18n.t("Slow"); maxText: I18n.t("Fast")
                 onMoved: v => Settings.set("touchpad", "scrollSpeed", v)
             }
         }
         OptionRow {
-            title: I18n.t("Ampliar o reducir")
-            help: I18n.t("Pellizca con dos dedos (en las apps que lo admiten).")
-            Txt { text: I18n.t("Siempre activo"); color: Theme.fgMuted }
+            title: I18n.t("Zoom in or out")
+            help: I18n.t("Pinch with two fingers (in apps that support it).")
+            Txt { text: I18n.t("Always on"); color: Theme.fgMuted }
         }
     }
 
-    // ------------------------------------------------- más gestos
-    // Solo informativo: los gestos se definen en Hyprland, aquí se muestran como en macOS.
+    // ------------------------------------------------- more gestures
+    // Informational only: gestures are defined in Hyprland, shown here as in macOS.
     Group {
         visible: page.hasTouchpad && page.tab === "gestures"
         Layout.topMargin: 0
-        help: I18n.t("Los gestos se configuran en ~/.config/hypr/hyprlands/misc.lua.")
+        help: I18n.t("Gestures are configured in ~/.config/hypr/hyprlands/misc.lua.")
         Repeater {
             model: [
-                { t: I18n.t("Mission Control"), v: I18n.t("Desliza hacia arriba con tres dedos") },
-                { t: I18n.t("Launchpad"), v: I18n.t("Desliza hacia abajo con tres dedos") },
-                { t: I18n.t("Pasar de una ventana a otra"), v: I18n.t("Desliza a la izquierda o a la derecha con tres dedos") },
-                { t: I18n.t("Pasar de un escritorio a otro"), v: I18n.t("Desliza a la izquierda o a la derecha con cuatro dedos") },
+                { t: I18n.t("Mission Control"), v: I18n.t("Swipe up with three fingers") },
+                { t: I18n.t("Launchpad"), v: I18n.t("Swipe down with three fingers") },
+                { t: I18n.t("Swipe between windows"), v: I18n.t("Swipe left or right with three fingers") },
+                { t: I18n.t("Swipe between desktops"), v: I18n.t("Swipe left or right with four fingers") },
             ]
             OptionRow {
                 required property var modelData

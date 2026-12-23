@@ -5,8 +5,8 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Teclado como en Ajustes del Sistema de macOS: velocidad de repetición, retardo,
-// luz del teclado, atajos de teclado y fuentes de entrada (distribución y Fcitx5).
+// Keyboard as in macOS System Settings: repeat rate, delay,
+// keyboard light, keyboard shortcuts and input sources (layout and Fcitx5).
 ColumnLayout {
     id: page
     spacing: 16
@@ -40,7 +40,7 @@ ColumnLayout {
         }
     }
 
-    // repetición y retardo lado a lado, con el título encima (como macOS)
+    // repeat and delay side by side, with the title above (like macOS)
     Group {
         RowLayout {
             Layout.fillWidth: true
@@ -51,12 +51,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 2
-                Txt { text: I18n.t("Repetición de teclas") }
+                Txt { text: I18n.t("Key repeat rate") }
                 Slider {
                     Layout.fillWidth: true
                     from: 5; to: 60; step: 1
                     value: page.k.repeatRate
-                    minText: I18n.t("Lenta"); maxText: I18n.t("Rápida")
+                    minText: I18n.t("Slow"); maxText: I18n.t("Fast")
                     onMoved: v => Settings.set("keyboard", "repeatRate", Math.round(v))
                 }
             }
@@ -64,12 +64,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 spacing: 2
-                Txt { text: I18n.t("Retardo hasta repetir") }
+                Txt { text: I18n.t("Delay until repeat") }
                 Slider {
                     Layout.fillWidth: true
                     from: 0; to: 1; step: 0.02
                     value: (1000 - page.k.repeatDelay) / 850
-                    minText: I18n.t("Largo"); maxText: I18n.t("Corto")
+                    minText: I18n.t("Long"); maxText: I18n.t("Short")
                     onMoved: v => Settings.set("keyboard", "repeatDelay", Math.round(1000 - v * 850))
                 }
             }
@@ -78,7 +78,7 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Prueba aquí")
+            title: I18n.t("Try it here")
             Rectangle {
                 implicitWidth: 260; implicitHeight: 28; radius: 7
                 color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : "white"
@@ -89,13 +89,13 @@ ColumnLayout {
                     verticalAlignment: TextInput.AlignVCenter
                     font.family: Theme.font; font.pixelSize: Theme.textNormal
                     color: Theme.fg; clip: true
-                    Txt { anchors.verticalCenter: parent.verticalCenter; visible: !tryIn.text; text: I18n.t("Mantén pulsada una tecla"); color: Theme.fgMuted }
+                    Txt { anchors.verticalCenter: parent.verticalCenter; visible: !tryIn.text; text: I18n.t("Hold down a key"); color: Theme.fgMuted }
                 }
             }
         }
         OptionRow {
             visible: page.kbdMax > 0
-            title: I18n.t("Brillo del teclado")
+            title: I18n.t("Keyboard Brightness")
             Slider {
                 implicitWidth: 240
                 from: 0; to: page.kbdMax; step: 1; live: false
@@ -109,15 +109,15 @@ ColumnLayout {
             Layout.topMargin: 6
             Layout.bottomMargin: 10
             implicitHeight: 28
-            text: I18n.t("Atajos de teclado…")
+            text: I18n.t("Keyboard Shortcuts…")
             onClicked: { page.showShortcuts = !page.showShortcuts; if (page.showShortcuts && page.shortcuts.length === 0) keys.running = true; }
         }
     }
 
     Group {
         visible: page.showShortcuts
-        title: I18n.t("Atajos de teclado")
-        help: I18n.t("Se cambian en ~/.config/hypr/variable.lua.")
+        title: I18n.t("Keyboard Shortcuts")
+        help: I18n.t("Change them in ~/.config/hypr/variable.lua.")
         Repeater {
             model: page.shortcuts
             OptionRow {
@@ -133,12 +133,12 @@ ColumnLayout {
     }
 
     Group {
-        title: I18n.t("Fuentes de entrada")
-        help: I18n.t("Para escribir en vietnamita (Telex, VNI) se usa Fcitx5; cambia de método con su atajo (por defecto Ctrl + Mayús).")
+        title: I18n.t("Input Sources")
+        help: I18n.t("Vietnamese typing (Telex, VNI) uses Fcitx5; switch input method with its shortcut (Ctrl + Shift by default).")
         OptionRow {
-            title: I18n.t("Distribución del teclado")
+            title: I18n.t("Keyboard layout")
             Choice {
-                options: [{ v: "", t: I18n.t("La de Hyprland (us)") }, { v: "us", t: "English (US)" }, { v: "gb", t: "English (UK)" },
+                options: [{ v: "", t: I18n.t("Hyprland's (us)") }, { v: "us", t: "English (US)" }, { v: "gb", t: "English (UK)" },
                           { v: "us(intl)", t: "English (US, intl.)" }, { v: "fr", t: "Français" }, { v: "de", t: "Deutsch" },
                           { v: "es", t: "Español" }, { v: "latam", t: "Español (Latinoamérica)" }, { v: "jp", t: "日本語" }, { v: "kr", t: "한국어" }]
                 value: page.k.layout === "us" && page.k.variant === "intl" ? "us(intl)" : page.k.layout
@@ -149,8 +149,8 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Métodos de entrada")
-            PillButton { text: I18n.t("Configurar Fcitx5…"); implicitHeight: 28; onClicked: Quickshell.execDetached(["fcitx5-configtool"]) }
+            title: I18n.t("Input methods")
+            PillButton { text: I18n.t("Configure Fcitx5…"); implicitHeight: 28; onClicked: Quickshell.execDetached(["fcitx5-configtool"]) }
         }
     }
 }

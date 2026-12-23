@@ -3,9 +3,9 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Mouse como en Ajustes del Sistema de macOS: velocidad del puntero, desplazamiento
-// natural, clic secundario, velocidad de desplazamiento y aceleración; además el tamaño
-// del puntero. Se aplica al instante en Hyprland (HyprApply).
+// Mouse as in macOS System Settings: pointer speed, natural
+// scrolling, secondary click, scroll speed and acceleration; also pointer
+// size. Applied instantly in Hyprland (HyprApply).
 ColumnLayout {
     id: page
     spacing: 16
@@ -14,35 +14,35 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Velocidad del puntero")
+            title: I18n.t("Pointer speed")
             Slider {
                 implicitWidth: 260
                 from: -1; to: 1; step: 0.05; live: true; ticks: 9
                 value: page.m.speed
-                minText: I18n.t("Lenta"); maxText: I18n.t("Rápida")
+                minText: I18n.t("Slow"); maxText: I18n.t("Fast")
                 onMoved: v => Settings.set("mouse", "speed", v)
             }
         }
         OptionRow {
-            title: I18n.t("Desplazamiento natural")
-            help: I18n.t("El contenido sigue el movimiento de la rueda, como en un celular.")
+            title: I18n.t("Natural scrolling")
+            help: I18n.t("Content follows the wheel, like on a phone.")
             Toggle { checked: page.m.natural; onToggled: c => Settings.set("mouse", "natural", c) }
         }
         OptionRow {
-            title: I18n.t("Clic secundario")
+            title: I18n.t("Secondary click")
             Choice {
-                options: [{ v: false, t: I18n.t("Clic en el lado derecho") }, { v: true, t: I18n.t("Clic en el lado izquierdo") }]
+                options: [{ v: false, t: I18n.t("Click Right Side") }, { v: true, t: I18n.t("Click Left Side") }]
                 value: page.m.leftHanded
                 onPicked: v => Settings.set("mouse", "leftHanded", v)
             }
         }
         OptionRow {
-            title: I18n.t("Velocidad de desplazamiento")
+            title: I18n.t("Scrolling speed")
             Slider {
                 implicitWidth: 260
                 from: 0.25; to: 3; step: 0.05; live: true
                 value: page.m.scrollSpeed
-                minText: I18n.t("Lenta"); maxText: I18n.t("Rápida")
+                minText: I18n.t("Slow"); maxText: I18n.t("Fast")
                 onMoved: v => Settings.set("mouse", "scrollSpeed", v)
             }
         }
@@ -50,14 +50,14 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Aceleración del puntero")
-            help: page.m.accel ? I18n.t("El puntero llega más lejos si mueves el mouse rápido.") : I18n.t("El puntero se mueve siempre igual. Ideal para juegos.")
+            title: I18n.t("Pointer acceleration")
+            help: page.m.accel ? I18n.t("The pointer goes farther if you move the mouse fast.") : I18n.t("The pointer always moves the same. Great for games.")
             Toggle { checked: page.m.accel; onToggled: c => Settings.set("mouse", "accel", c) }
         }
         OptionRow {
-            title: I18n.t("Tamaño del puntero")
+            title: I18n.t("Pointer size")
             Segmented {
-                options: [{ v: 24, t: I18n.t("Normal") }, { v: 32, t: I18n.t("Grande") }, { v: 48, t: I18n.t("Muy grande") }]
+                options: [{ v: 24, t: I18n.t("Normal") }, { v: 32, t: I18n.t("Large") }, { v: 48, t: I18n.t("Very large") }]
                 value: page.m.cursorSize
                 onPicked: v => Settings.set("mouse", "cursorSize", v)
             }

@@ -1,9 +1,9 @@
 import QtQuick
 import qs.services
 
-// Vidrio líquido (estilo macOS Tahoe): borde de luz doble y un brillo que cae desde arriba.
-// Va como hijo de un Rectangle translúcido, que es el que dibuja el color; toma su radio de ahí.
-// Solo se ve con el vidrio líquido activado (Ajustes > Apariencia) y si «active» es verdadero.
+// Liquid glass (macOS Tahoe style): double light edge and a shine falling from the top.
+// Goes as a child of a translucent Rectangle, which draws the color; takes its radius from it.
+// Only visible with liquid glass enabled (Settings > Appearance) and if "active" is true.
 Item {
     id: glass
     anchors.fill: parent
@@ -11,7 +11,7 @@ Item {
     readonly property real r: (parent && parent.radius !== undefined) ? parent.radius : Theme.radius
     visible: Theme.liquid && active
 
-    // borde de luz exterior
+    // outer light edge
     Rectangle {
         anchors.fill: parent
         radius: glass.r
@@ -28,7 +28,7 @@ Item {
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.07 : 0.3)
     }
-    // brillo especular arriba que se apaga hacia el centro, y sombra suave abajo
+    // specular shine at the top fading toward the center, and soft shadow at the bottom
     Rectangle {
         anchors.fill: parent
         anchors.margins: 2

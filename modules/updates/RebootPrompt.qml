@@ -4,10 +4,10 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Aviso «Reinicia para terminar de actualizar»: aparece cuando una actualización
-// (quantum-update, Quantum Store, yay o pacman) termina. «Más tarde» lo vuelve a mostrar
-// a las 2 horas; mientras tanto la barra muestra un botón para reiniciar.
-// Para probar: qs ipc call updates rebootPrompt
+// "Restart to finish updating" notice: appears when an update
+// (quantum-update, Quantum Store, yay or pacman) finishes. "Later" shows it again
+// after 2 hours; meanwhile the bar shows a restart button.
+// To test: qs ipc call updates rebootPrompt
 PanelWindow {
     id: win
 
@@ -34,7 +34,7 @@ PanelWindow {
     }
     NumberAnimation { id: anim; target: win; property: "k" }
 
-    MouseArea { anchors.fill: parent }        // el aviso pide una respuesta
+    MouseArea { anchors.fill: parent }        // the notice asks for a response
 
     Rectangle {
         id: card
@@ -47,7 +47,7 @@ PanelWindow {
         scale: 0.9 + 0.1 * win.k
         clip: true
 
-        // halo / brillo del degradado
+        // halo / glow of the gradient
         Rectangle {
             width: 520; height: 520; radius: 260; x: card.width - 260; y: -300
             color: Theme.alpha(Theme.primary, 0.08)
@@ -58,7 +58,7 @@ PanelWindow {
             id: col
             x: 32; y: 32; width: card.width - 64; spacing: 16
 
-            // ícono que gira despacio
+            // slowly rotating icon
             Rectangle {
                 width: 72; height: 72; radius: 36
                 gradient: Gradient {
@@ -74,20 +74,20 @@ PanelWindow {
             }
             Txt {
                 width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone
-                text: I18n.t("Reinicia para terminar de actualizar")
+                text: I18n.t("Restart to finish updating")
                 font.pixelSize: 24; font.weight: Font.Bold
                 color: Theme.fg
             }
             Txt {
                 width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone
                 readonly property string what: Updates.friendly()
-                text: I18n.t("Quantum se actualizó") + (what ? " (" + what + ")" : "") +
-                      I18n.t(". Los cambios se aplican al reiniciar. Guarda lo que estés haciendo antes.")
+                text: I18n.t("Quantum was updated") + (what ? " (" + what + ")" : "") +
+                      I18n.t(". Changes apply after restarting. Save your work first.")
                 font.pixelSize: 15; lineHeight: 1.15
                 color: Theme.fgMuted
             }
             Txt {
-                text: Updates.rebootPackages.length === 1 ? I18n.t("1 paquete actualizado") : Updates.rebootPackages.length + I18n.t(" paquetes actualizados")
+                text: Updates.rebootPackages.length === 1 ? I18n.t("1 package updated") : Updates.rebootPackages.length + I18n.t(" packages updated")
                 font.pixelSize: 12
                 color: Theme.fgMuted
                 opacity: 0.8
@@ -114,14 +114,14 @@ PanelWindow {
                     }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
                 }
-                Btn { label: I18n.t("Más tarde"); onClicked: Updates.snoozeReboot() }
-                Btn { label: I18n.t("Reiniciar ahora"); icon: "restart_alt"; primary: true; onClicked: Updates.reboot() }
+                Btn { label: I18n.t("Later"); onClicked: Updates.snoozeReboot() }
+                Btn { label: I18n.t("Restart now"); icon: "restart_alt"; primary: true; onClicked: Updates.reboot() }
             }
         }
     }
 
     Item {
         focus: win.open
-        Keys.onEscapePressed: Updates.snoozeReboot()     // sin Enter: alguien escribiendo podría reiniciar sin querer
+        Keys.onEscapePressed: Updates.snoozeReboot()     // no Enter: someone typing could restart by accident
     }
 }

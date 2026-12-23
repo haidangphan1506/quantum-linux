@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Activity Monitor collector: lee /proc y emite 1 línea JSON por intervalo.
+"""Activity Monitor collector: reads /proc and emits 1 JSON line per interval.
 stdin: "interval <s>", "term <pid>", "kill <pid>"."""
 import json, os, pwd, re, select, signal, sys, time
 
@@ -27,7 +27,7 @@ def user_of(uid):
 
 
 def exec_key(v):
-    """Binario (o id de flatpak) que lanza una línea Exec= de un .desktop."""
+    """Binary (or flatpak id) launched by a .desktop Exec= line."""
     toks = [t.strip("\"'") for t in v.split()]
     if toks and os.path.basename(toks[0]) == "flatpak":
         ids = [t for t in toks if t.count(".") >= 2 and not t.startswith("-")]
@@ -40,7 +40,7 @@ def exec_key(v):
 
 
 def load_apps():
-    """Clave (binario, clase de ventana o id) -> nombre visible, según los .desktop instalados."""
+    """Key (binary, window class or id) -> visible name, according to the installed .desktop files."""
     names = {}
     for d in APP_DIRS:
         try:
@@ -78,7 +78,7 @@ def load_apps():
 
 
 def unit_app(pid):
-    """Id de app lanzada como unidad systemd (app-<nombre>-<pid>.scope: GNOME, flatpak, KDE)."""
+    """Id of an app launched as a systemd unit (app-<name>-<pid>.scope: GNOME, flatpak, KDE)."""
     for line in read("/proc/%d/cgroup" % pid).splitlines():
         m = UNIT_RE.search(line)
         if m:
@@ -92,7 +92,7 @@ def unit_app(pid):
 
 
 def own_app(p, names):
-    """Nombre de app si el propio proceso lo es (unidad systemd, binario o nombre)."""
+    """App name if the process itself is one (systemd unit, binary or name)."""
     if p["unit"]:
         return names.get(p["unit"], p["unit"])
     for k in (p["exe"], p["name"].lower()):
@@ -105,10 +105,10 @@ KIND_TYPES = {"renderer": "Tab", "gpu-process": "GPU", "zygote": "Zygote"}
 
 
 def proc_kind(pid):
-    """Tipo de proceso de Chromium/Brave según su línea de comandos: pestaña, extensión, GPU, utilidad."""
+    """Chromium/Brave process type from its command line: tab, extension, GPU, utility."""
     try:
         with open("/proc/%d/cmdline" % pid, "rb") as f:
-            # Chromium reescribe el título del proceso: los argumentos llegan separados por espacios, no por NUL
+            # Chromium rewrites the process title: arguments arrive separated by spaces, not NUL
             args = f.read().decode("utf-8", "replace").replace("\0", " ").split()
     except OSError:
         return ""
@@ -126,7 +126,7 @@ def proc_kind(pid):
 
 
 def assign_apps(procs, names):
-    """Cada proceso hereda la app de sí mismo o, si no lo es, del ancestro más alto que lo sea."""
+    """Each process inherits its own app or, if it has none, that of the highest ancestor that has one."""
     own = {pid: own_app(p, names) for pid, p in procs.items()}
     for pid, p in procs.items():
         app = own[pid]
@@ -145,7 +145,7 @@ SHELL_NAMES = ("qs", "quickshell")
 
 
 def shell_set(procs):
-    """Procesos del propio shell: el collector y sus ancestros hasta quickshell. No se pueden terminar."""
+    """The shell's own processes: the collector and its ancestors up to quickshell. They cannot be killed."""
     me = os.getpid()
     chain = [me]
     cur = me
@@ -201,7 +201,7 @@ def disk_bytes():
     for line in read("/proc/diskstats").splitlines():
         f = line.split()
         name = f[2]
-        # solo discos enteros (sda, nvme0n1, vda), no particiones/loop/ram
+        # whole disks only (sda, nvme0n1, vda), no partitions/loop/ram
         if name.startswith(("loop", "ram", "dm-", "zram")):
             continue
         if name[-1].isdigit() and not name.startswith("nvme") and not name.startswith("mmcblk"):
@@ -280,7 +280,7 @@ def main():
                 if cmd[0] == "interval":
                     interval = max(0.5, min(10.0, float(cmd[1])))
                 elif cmd[0] in ("term", "kill"):
-                    # una o varias pids separadas por coma (p. ej. todos los procesos de un grupo)
+                    # one or several comma-separated pids (e.g. all the processes of a group)
                     sig = signal.SIGTERM if cmd[0] == "term" else signal.SIGKILL
                     for pid in cmd[1].split(","):
                         try:
@@ -333,7 +333,7 @@ def main():
                    cached=max(0, cached), swapTotal=mi.get("SwapTotal", 0),
                    swapUsed=mi.get("SwapTotal", 0) - mi.get("SwapFree", 0),
                    buffers=mi.get("Buffers", 0))
-        # presión de memoria (como macOS): % realmente en uso
+        # memory pressure (like macOS): % actually in use
         mem["pressure"] = 100 * (mtotal - avail) / mtotal if mtotal else 0
 
         procs = scan_procs()

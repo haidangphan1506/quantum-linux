@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Menú de apagado: bloquear, cerrar sesión, suspender, reiniciar y apagar.
-// Pantalla completa oscurecida con el reloj arriba; los botones suben uno tras otro.
+// Power menu: lock, log out, suspend, restart and shut down.
+// Darkened full screen with the clock on top; buttons rise one after another.
 PanelWindow {
     id: win
 
@@ -23,18 +23,18 @@ PanelWindow {
     color: Theme.alpha(Theme.scrim, 0.62 * Math.min(1, progress))
 
     readonly property var actions: [
-        { icon: "lock", label: I18n.t("Bloquear"), hint: "Super + L", run: () => Shell.lock() },
-        { icon: "logout", label: I18n.t("Cerrar sesión"), hint: "", run: () => Wm.logout() },
-        { icon: "bedtime", label: I18n.t("Suspender"), hint: "", run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
-        { icon: "restart_alt", label: I18n.t("Reiniciar"), hint: "", run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
-        { icon: "power_settings_new", label: I18n.t("Apagar"), hint: "", run: () => Quickshell.execDetached(["systemctl", "poweroff"]) },
+        { icon: "lock", label: I18n.t("Lock"), hint: "Super + L", run: () => Shell.lock() },
+        { icon: "logout", label: I18n.t("Log out"), hint: "", run: () => Wm.logout() },
+        { icon: "bedtime", label: I18n.t("Sleep"), hint: "", run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
+        { icon: "restart_alt", label: I18n.t("Restart"), hint: "", run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
+        { icon: "power_settings_new", label: I18n.t("Shut Down"), hint: "", run: () => Quickshell.execDetached(["systemctl", "poweroff"]) },
     ]
     property int current: 0
-    // Los botones se achican en pantallas angostas
+    // Buttons shrink on narrow screens
     readonly property int buttonSize: Math.max(72, Math.min(124, Math.floor((width - 80) / actions.length) - 30))
     readonly property string user: Quickshell.env("USER") ?? ""
 
-    // abrir con rebote; cerrar rápido
+    // open with a bounce; close fast
     onOpenChanged: {
         anim.to = open ? 1 : 0;
         anim.duration = open ? 620 : 200;
@@ -43,7 +43,7 @@ PanelWindow {
         if (open) { current = 0; row.forceActiveFocus(); }
     }
     NumberAnimation { id: anim; target: win; property: "progress" }
-    // 0 → 1 para el elemento i (el reloj es -1, los botones 0..4)
+    // 0 → 1 for element i (the clock is -1, buttons 0..4)
     function stage(i: int): real { return Math.max(0, Math.min(1, (progress - 0.1 - (i + 1) * 0.08) / 0.4)); }
 
     function run(i: int): void {
@@ -58,7 +58,7 @@ PanelWindow {
         onClicked: Shell.sessionOpen = false
     }
 
-    // reloj y saludo
+    // clock and greeting
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: row.top
@@ -77,7 +77,7 @@ PanelWindow {
         Txt {
             Layout.alignment: Qt.AlignHCenter
             readonly property int h: clock.date.getHours()
-            text: (h < 20 && h >= 6 ? I18n.t("Hasta luego") : I18n.t("Buenas noches")) + (win.user ? ", " + win.user : "")
+            text: (h < 20 && h >= 6 ? I18n.t("See you later") : I18n.t("Good night")) + (win.user ? ", " + win.user : "")
             font.pixelSize: Theme.textTitle
             font.weight: Font.DemiBold
             color: Theme.alpha("white", 0.75)
@@ -116,7 +116,7 @@ PanelWindow {
                     scale: (item.selected ? 1.08 : 1) * (0.7 + 0.3 * item.k)
                     Behavior on scale { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutBack } }
 
-                    // brillo detrás del botón elegido
+                    // glow behind the chosen button
                     Rectangle {
                         anchors.centerIn: parent
                         width: parent.width + 26
@@ -140,7 +140,7 @@ PanelWindow {
                         border.width: 1
                         border.color: Theme.alpha("white", item.selected ? 0.3 : 0.1)
 
-                        // degradado de Quantum en el elegido
+                        // Quantum gradient on the chosen one
                         Rectangle {
                             anchors.fill: parent
                             radius: parent.radius
@@ -188,12 +188,12 @@ PanelWindow {
         }
     }
 
-    // ayuda abajo
+    // help at the bottom
     Txt {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 40
-        text: I18n.t("← → para elegir · Enter para confirmar · Esc para volver")
+        text: I18n.t("← → to choose · Enter to confirm · Esc to go back")
         color: Theme.alpha("white", 0.45)
         opacity: win.stage(5)
     }

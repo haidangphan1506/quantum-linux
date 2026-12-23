@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import qs.services
 
-// Globo de información que aparece bajo un ícono de la barra al pasar el mouse (tras un breve
-// retardo) y se oculta al salir. Se declara dentro del componente del ícono:
+// Info bubble that appears under a bar icon on mouse hover (after a short
+// delay) and hides on leave. Declared inside the icon component:
 //   HoverTip { target: root; hovered: area.containsMouse; text: "…" }
 PopupWindow {
     id: tip
@@ -14,7 +14,7 @@ PopupWindow {
     property int delay: 400
 
     anchor.item: target
-    // si el ícono está junto al borde de la pantalla, el globo se desliza hacia dentro en vez de cortarse
+    // if the icon is next to the screen edge, the bubble slides inward instead of being clipped
     anchor.adjustment: PopupAdjustment.SlideX
     anchor.rect.x: (target ? target.width : 0) / 2 - implicitWidth / 2
     anchor.rect.y: (target ? target.height : 0) + 6

@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Icono del Centro de control (Tahoe): dos interruptores, el de arriba con borde y el de abajo relleno.
+// Control Center icon (Tahoe): two switches, the top one outlined and the bottom one filled.
 Canvas {
     id: root
     property color color: Theme.fg

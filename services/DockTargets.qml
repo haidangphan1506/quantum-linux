@@ -3,15 +3,15 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Dónde está cada icono del dock en la pantalla, para el efecto genie (modules/effects/GenieFx.qml):
-// como en macOS, la ventana vuela a su icono (abrir/cerrar) o al final del dock (minimizar/restaurar).
-// Solo el dock de la pantalla principal se registra.
+// Where each dock icon is on screen, for the genie effect (modules/effects/GenieFx.qml):
+// as in macOS, the window flies to its icon (open/close) or to the end of the dock (minimize/restore).
+// Only the main screen's dock registers.
 Singleton {
     id: root
 
-    property var dock: null           // PanelWindow del dock (Dock.qml)
-    property var taskbar: null        // fila de apps (Taskbar.qml)
-    property var buttons: ({})        // id del grupo (id del .desktop) -> DockButton
+    property var dock: null           // dock PanelWindow (Dock.qml)
+    property var taskbar: null        // app row (Taskbar.qml)
+    property var buttons: ({})        // group id (.desktop id) -> DockButton
 
     function register(id: string, item: var): void {
         if (id) root.buttons[id] = item;
@@ -20,14 +20,14 @@ Singleton {
         if (id && root.buttons[id] === item) delete root.buttons[id];
     }
 
-    // Centro del icono de la app en coordenadas de pantalla, o null si no está en el dock
+    // Center of the app icon in screen coordinates, or null if not in the dock
     function appPoint(id: string): var {
         const b = root.buttons[id];
         if (!b || !root.dock) return null;
         return root.dock.screenPoint(b, b.width / 2, b.height / 2);
     }
 
-    // Justo después del último icono: ahí aparecen las ventanas minimizadas
+    // Right after the last icon: minimized windows appear there
     function endPoint(): var {
         const t = root.taskbar;
         if (!t || !root.dock) return null;

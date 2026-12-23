@@ -13,32 +13,32 @@ ColumnLayout {
     readonly property int cols: width > 640 ? 3 : 2
     // hành vi riêng của từng nhân vật (khoá theo id trong draw.js)
     readonly property var about: ({
-        mochi: I18n.t("Un compañero alegre que saluda y juega."),
-        may: I18n.t("Te cuenta el tiempo y cambia con la lluvia o el sol."),
-        dom: I18n.t("Arde más cuando la CPU está ocupada."),
-        bit: I18n.t("Avisa de la batería, notificaciones y actualizaciones."),
-        muop: I18n.t("Sigue al puntero con la mirada y se acerca."),
-        nam: I18n.t("Te recuerda beber agua y descansar la vista.")
+        mochi: I18n.t("A cheerful buddy that waves and plays."),
+        may: I18n.t("Tells you the weather and changes with rain or sun."),
+        dom: I18n.t("Burns brighter when the CPU is busy."),
+        bit: I18n.t("Tells you about battery, notifications and updates."),
+        muop: I18n.t("Watches the pointer and walks over to it."),
+        nam: I18n.t("Reminds you to drink water and rest your eyes.")
     })
 
     Group {
-        title: I18n.t("Mascota")
+        title: I18n.t("Desktop pet")
         OptionRow {
-            title: I18n.t("Mostrar la mascota en el escritorio")
-            help: I18n.t("Arrástrala para moverla; clic derecho para su menú.")
+            title: I18n.t("Show the pet on the desktop")
+            help: I18n.t("Drag it to move it; right-click for its menu.")
             Toggle { checked: BuddyState.enabled; onToggled: c => BuddyState.setEnabled(c) }
         }
         OptionRow {
-            title: I18n.t("Pasear por los bordes de la pantalla")
-            help: I18n.t("Si está apagado, solo camina de lado a lado.")
+            title: I18n.t("Walk around the screen edges")
+            help: I18n.t("When off, it only walks side to side.")
             dim: !BuddyState.enabled
             Toggle { checked: BuddyState.roam; onToggled: c => BuddyState.setRoam(c) }
         }
     }
 
     Group {
-        title: I18n.t("Personaje")
-        help: I18n.t("Al elegir uno se muestra la mascota.")
+        title: I18n.t("Character")
+        help: I18n.t("Picking one also shows the pet.")
         boxed: false
         GridLayout {
             Layout.fillWidth: true

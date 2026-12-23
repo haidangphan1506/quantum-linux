@@ -5,23 +5,23 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Avisa cuando hay actualizaciones. Usa checkupdates (copia aparte de la base de
-// pacman: no toca el sistema ni pide contraseña) y revisa cada 3 días.
+// Notifies when updates are available. Uses checkupdates (a separate copy of the pacman
+// database: does not touch the system or ask for a password) and checks every 3 days.
 Singleton {
     id: root
 
     property int count: 0
-    property int quantumCount: 0        // de ellas, cuántas son de Quantum
+    property int quantumCount: 0        // how many of them are Quantum's
     property var list: []               // [{ name, from, to, quantum }]
     property bool checking: false
     property int notifiedFor: 0
 
-    // ---- reinicio pendiente: el hook de pacman quantum-reboot.hook anota en /run qué se
-    // actualizó (con quantum-update, la Tienda, yay o pacman). /run se borra al reiniciar.
+    // ---- pending restart: the pacman hook quantum-reboot.hook records in /run what was
+    // updated (with quantum-update, the Store, yay or pacman). /run is cleared on restart.
     readonly property string rebootFile: Quickshell.env("QUANTUM_REBOOT_FILE") || "/run/quantum/reboot-required"
     property var rebootPackages: []
     readonly property bool rebootNeeded: rebootPackages.length > 0
-    property bool rebootAsk: false          // se muestra el aviso
+    property bool rebootAsk: false          // the notice is shown
     property double snoozedUntil: 0
     signal rebootPrompt()
 
@@ -29,21 +29,21 @@ Singleton {
     function snoozeReboot(): void { rebootAsk = false; snoozedUntil = Date.now() + 2 * 3600 * 1000; }
     function reboot(): void { Quickshell.execDetached(["systemctl", "reboot"]); }
 
-    // Nombres que entiende cualquiera, para el aviso
+    // Names anyone understands, for the notice
     function friendly(): string {
-        const names = { "linux-zen": I18n.t("el kernel"), "linux": I18n.t("el kernel"), "mesa": I18n.t("los drivers de video"), "nvidia-open-dkms": I18n.t("el driver de NVIDIA"),
-                        "quantum-shell": I18n.t("el escritorio"), "wayfire": I18n.t("el gestor de ventanas"), "systemd": I18n.t("el sistema base"),
-                        "glibc": I18n.t("el sistema base"), "firefox": "Firefox", "steam": "Steam" };
+        const names = { "linux-zen": I18n.t("the kernel"), "linux": I18n.t("the kernel"), "mesa": I18n.t("the video drivers"), "nvidia-open-dkms": I18n.t("the NVIDIA driver"),
+                        "quantum-shell": I18n.t("the desktop"), "wayfire": I18n.t("the window manager"), "systemd": I18n.t("the base system"),
+                        "glibc": I18n.t("the base system"), "firefox": "Firefox", "steam": "Steam" };
         const out = [];
         for (const p of rebootPackages) {
-            const n = names[p] ?? (p.startsWith("quantum-") ? I18n.t("las apps de Quantum") : null);
+            const n = names[p] ?? (p.startsWith("quantum-") ? I18n.t("Quantum apps") : null);
             if (n && !out.includes(n)) out.push(n);
             if (out.length >= 3) break;
         }
         return out.length ? out.join(", ") : "";
     }
     Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.checkReboot() }
-    Timer {     // «Más tarde»: vuelve a preguntar a las 2 horas
+    Timer {     // "Later": asks again after 2 hours
         interval: 60000; running: root.rebootNeeded && !root.rebootAsk; repeat: true
         onTriggered: if (Date.now() >= root.snoozedUntil) root.rebootAsk = true
     }
@@ -67,8 +67,8 @@ Singleton {
         }
     }
 
-    // Abre una terminal con paru / pacman (solo Arch + Hyprland + Caelestia, sin quantum-update).
-    // Al terminar el comando se vuelve a revisar solo (IPC inmediato + al cerrarse la terminal).
+    // Opens a terminal with paru / pacman (Arch + Hyprland + Caelestia only, without quantum-update).
+    // When the command finishes it rechecks by itself (immediate IPC + when the terminal closes).
     function update(): void {
         if (updateProc.running) return;
         updateProc.pkgArg = "";
@@ -124,11 +124,11 @@ Singleton {
         onExited: { root.selected = ({}); root.check(); root.checkReboot(); }
     }
 
-    // primera revisión 2 min después de iniciar sesión, luego cada 3 días
+    // first check 2 min after login, then every 3 days
     Timer { interval: 120000; running: true; onTriggered: root.check() }
     Timer { interval: 3 * 24 * 3600 * 1000; running: true; repeat: true; onTriggered: root.check() }
 
-    // quantum-update avisa al terminar: qs -c quantum ipc call updates check
+    // quantum-update reports when done: qs -c quantum ipc call updates check
     IpcHandler {
         target: "updates"
         function check(): void { root.check(); root.checkReboot(); }
@@ -156,11 +156,11 @@ Singleton {
                 root.checking = false;
                 if (root.count > 0 && root.count !== root.notifiedFor) {
                     root.notifiedFor = root.count;
-                    const extra = root.quantumCount > 0 ? I18n.t(", con ") + root.quantumCount + I18n.t(" mejoras de Quantum") : "";
-                    // ícono PNG propio (no uno SVG del tema): evita el crash de QtSvg
+                    const extra = root.quantumCount > 0 ? I18n.t(", with ") + root.quantumCount + I18n.t(" Quantum improvements") : "";
+                    // own PNG icon (not a theme SVG one): avoids the QtSvg crash
                     Quickshell.execDetached(["notify-send", "-a", "Quantum Linux", "-i", Quickshell.shellDir + "/assets/system-software-update.png",
-                                             I18n.t("Hay ") + root.count + I18n.t(" actualizaciones") + extra,
-                                             I18n.t("Toca el ícono de actualizaciones en la barra para instalarlas.")]);
+                                             I18n.t("") + root.count + I18n.t(" updates") + extra,
+                                             I18n.t("Tap the updates icon in the bar to install them.")]);
                 }
             }
         }

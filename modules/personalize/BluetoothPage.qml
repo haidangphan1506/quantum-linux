@@ -4,20 +4,20 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Bluetooth como en macOS: encabezado, interruptor (el equipo es visible mientras esta
-// página está abierta), «Mis dispositivos» con detalles al tocar (conectar, confiar,
-// bloquear, renombrar, enviar archivos, olvidar) y «Dispositivos cercanos».
+// Bluetooth as in macOS: header, switch (the computer is visible while this
+// page is open), "My Devices" with details on tap (connect, trust,
+// block, rename, send files, forget) and "Nearby Devices".
 ColumnLayout {
     id: page
 
     spacing: 16
     readonly property var ad: Bt.adapter
-    // dirección del dispositivo abierto (detalles)
+    // address of the open device (details)
     property string expanded: ""
 
-    // Como en macOS: mientras la página está abierta se busca y el equipo es visible
+    // As in macOS: while the page is open it searches and the computer is visible
     property bool wasDiscoverable: false
-    // La búsqueda dura 15 s y se detiene sola (el spinner se detiene con ella)
+    // The search lasts 15 s and stops by itself (the spinner stops with it)
     function scan(): void { Bt.startScan(); scanTimer.restart(); }
     Timer { id: scanTimer; interval: 15000; onTriggered: Bt.stopScan() }
     Connections {
@@ -34,7 +34,7 @@ ColumnLayout {
         if (ad && !wasDiscoverable) ad.discoverable = false;
     }
 
-    // Campo de texto con botón «Guardar»
+    // Text field with a "Save" button
     component NameField: RowLayout {
         id: nf
         property string value: ""
@@ -65,29 +65,29 @@ ColumnLayout {
         }
         PillButton {
             implicitHeight: 28
-            text: I18n.t("Guardar")
+            text: I18n.t("Save")
             enabled_: input.text.trim() !== "" && input.text !== nf.value
             onClicked: nf.saved(input.text.trim())
         }
     }
 
-    // ------------------------------------------------------------ adaptador
+    // ------------------------------------------------------------ adapter
     Group {
         OptionRow {
             visible: Bt.available
             title: "Bluetooth"
-            help: I18n.t("Conecta accesorios como auriculares, teclados, mouse y mandos para escuchar música, escribir o jugar.")
+            help: I18n.t("Connect to accessories you can use for activities such as streaming music, typing and gaming.")
             icon: "bluetooth"
             iconColor: "#007AFF"
             Toggle { checked: Bt.enabled; onToggled: c => { if (page.ad) page.ad.enabled = c; } }
         }
         OptionRow {
             visible: !Bt.available
-            title: I18n.t("No se encontró un adaptador Bluetooth")
+            title: I18n.t("No Bluetooth adapter found")
             icon: "bluetooth_disabled"
             iconColor: "#8E8E93"
         }
-        // nota de visibilidad dentro del recuadro, como en macOS
+        // visibility note inside the box, as in macOS
         Item {
             visible: Bt.available && Bt.enabled
             Layout.fillWidth: true
@@ -97,7 +97,7 @@ ColumnLayout {
                 id: visNote
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: I18n.t("Este equipo es visible como «") + (page.ad?.name ?? "") + I18n.t("» mientras los ajustes de Bluetooth están abiertos.")
+                text: I18n.t("This computer is discoverable as “") + (page.ad?.name ?? "") + I18n.t("” while Bluetooth Settings is open.")
                 color: Theme.fgMuted
                 font.pixelSize: Theme.textSmall
                 wrapMode: Text.WordWrap
@@ -106,7 +106,7 @@ ColumnLayout {
         }
     }
 
-    // ------------------------------------------------------ dispositivos
+    // ------------------------------------------------------ devices
     component DeviceCard: ColumnLayout {
         id: card
         required property var modelData
@@ -119,7 +119,7 @@ ColumnLayout {
         spacing: 0
         Rectangle { visible: card.index > 0; Layout.fillWidth: true; implicitHeight: 1; color: Theme.alpha(Theme.fg, 0.08) }
 
-        // fila principal
+        // main row
         Item {
             Layout.fillWidth: true
             implicitHeight: 56
@@ -160,7 +160,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
                         Txt {
-                            text: (card.dev.connected ? I18n.t("Conectado") : Bt.busy(card.dev) ? Bt.hint(card.dev) : I18n.t("No conectado")) + (card.dev.blocked ? " · " + I18n.t("Bloqueado") : "")
+                            text: (card.dev.connected ? I18n.t("Connected") : Bt.busy(card.dev) ? Bt.hint(card.dev) : I18n.t("Not Connected")) + (card.dev.blocked ? " · " + I18n.t("Blocked") : "")
                             color: Theme.fgMuted
                             font.pixelSize: Theme.textSmall
                         }
@@ -177,11 +177,11 @@ ColumnLayout {
                 PillButton {
                     implicitHeight: 28
                     visible: hov.hovered || Bt.busy(card.dev)
-                    text: !card.isPaired ? I18n.t("Conectar") : card.dev.connected ? I18n.t("Desconectar") : I18n.t("Conectar")
+                    text: !card.isPaired ? I18n.t("Connect") : card.dev.connected ? I18n.t("Disconnect") : I18n.t("Connect")
                     enabled_: !Bt.busy(card.dev) && !card.dev.blocked
                     onClicked: Bt.activate(card.dev)
                 }
-                // botón (i) de detalles
+                // (i) details button
                 Item {
                     visible: card.isPaired
                     implicitWidth: 28; implicitHeight: 28
@@ -195,7 +195,7 @@ ColumnLayout {
             }
         }
 
-        // detalles (solo emparejados)
+        // details (paired only)
         ColumnLayout {
             visible: card.open
             Layout.fillWidth: true
@@ -203,7 +203,7 @@ ColumnLayout {
             spacing: 0
 
             OptionRow {
-                title: I18n.t("Nombre")
+                title: I18n.t("Name")
                 NameField {
                     implicitWidth: 300
                     value: card.dev.name
@@ -212,17 +212,17 @@ ColumnLayout {
                 }
             }
             OptionRow {
-                title: I18n.t("Dirección")
+                title: I18n.t("Address")
                 Txt { text: card.dev.address + (card.dev.icon ? "  ·  " + card.dev.icon : ""); color: Theme.fgMuted }
             }
             OptionRow {
-                title: I18n.t("De confianza")
-                help: I18n.t("Se conecta solo, sin pedir permiso.")
+                title: I18n.t("Trusted")
+                help: I18n.t("Connects automatically without asking.")
                 Toggle { checked: card.dev.trusted; onToggled: c => card.dev.trusted = c }
             }
             OptionRow {
-                title: I18n.t("Bloquear")
-                help: I18n.t("Rechaza cualquier conexión de este dispositivo.")
+                title: I18n.t("Lock")
+                help: I18n.t("Refuse any connection from this device.")
                 Toggle { checked: card.dev.blocked; onToggled: c => card.dev.blocked = c }
             }
             OptionRow {
@@ -231,13 +231,13 @@ ColumnLayout {
                     spacing: 8
                     PillButton {
                         visible: card.dev.connected
-                        text: I18n.t("Enviar archivo")
+                        text: I18n.t("Send file")
                         icon: "upload_file"
                         implicitHeight: 28
                         onClicked: Quickshell.execDetached(["blueman-sendto", "--device=" + card.dev.address])
                     }
                     PillButton {
-                        text: I18n.t("Olvidar este dispositivo…")
+                        text: I18n.t("Forget This Device…")
                         icon: "delete"
                         danger: true
                         implicitHeight: 28
@@ -250,14 +250,14 @@ ColumnLayout {
 
     Group {
         visible: Bt.enabled
-        title: I18n.t("Mis dispositivos")
+        title: I18n.t("My devices")
         Repeater {
             model: Bt.paired
             delegate: DeviceCard {}
         }
         OptionRow {
             visible: Bt.paired.length === 0
-            title: I18n.t("Todavía no hay dispositivos emparejados.")
+            title: I18n.t("No paired devices yet.")
             dim: true
         }
     }
@@ -272,19 +272,19 @@ ColumnLayout {
             Layout.topMargin: 8
             Layout.leftMargin: 4
             Layout.rightMargin: 8
-            Txt { Layout.fillWidth: true; text: I18n.t("Dispositivos cercanos"); font.weight: Font.Bold }
-            // indicador de búsqueda (clic: detener / buscar)
+            Txt { Layout.fillWidth: true; text: I18n.t("Nearby Devices"); font.weight: Font.Bold }
+            // search indicator (click: stop / search)
             Item {
                 implicitWidth: Bt.discovering ? 24 : refreshTxt.implicitWidth; implicitHeight: 24
                 Txt {
                     id: refreshTxt
                     visible: !Bt.discovering
                     anchors.centerIn: parent
-                    text: I18n.t("Actualizar lista")
+                    text: I18n.t("Refresh")
                     color: Theme.primary
                     font.pixelSize: Theme.textSmall
                 }
-                // spinner de rayos como en macOS
+                // ray spinner as in macOS
                 Item {
                     id: spin
                     visible: Bt.discovering
@@ -320,13 +320,13 @@ ColumnLayout {
             }
             OptionRow {
                 visible: Bt.nearby.length === 0
-                title: Bt.discovering ? I18n.t("Buscando dispositivos… Pon el dispositivo en modo de emparejamiento.") : I18n.t("No hay dispositivos cercanos")
+                title: Bt.discovering ? I18n.t("Searching… Put your device in pairing mode.") : I18n.t("No nearby devices")
                 dim: true
             }
         }
     }
 
-    // mensaje de la última acción
+    // message of the last action
     Rectangle {
         Layout.fillWidth: true
         visible: Bt.status !== ""

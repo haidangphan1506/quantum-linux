@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Búsqueda estilo Spotlight (icono de búsqueda de la barra): una barra compacta
-// en el centro; los resultados aparecen debajo solo cuando se escribe algo.
+// Spotlight-style search (the bar's search icon): a compact bar
+// in the center; results appear below only when something is typed.
 PanelWindow {
     id: win
 
@@ -50,17 +50,17 @@ PanelWindow {
         onClicked: Shell.spotlightOpen = false
     }
 
-    // Botones redondos junto a la búsqueda (como Spotlight de macOS Tahoe)
+    // Round buttons next to the search (like macOS Tahoe Spotlight)
     readonly property var navButtons: [
-        { icon: "apps", label: I18n.t("Aplicaciones"), run: () => Shell.launchpadRequest("open") },
-        { icon: "folder", label: I18n.t("Archivos"), run: () => Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) },
-        { icon: "layers", label: I18n.t("Acciones"), run: () => Shell.overviewRequest("open") },
-        { icon: "content_paste", label: I18n.t("Portapapeles"), run: () => Shell.toggleClipboard() },
+        { icon: "apps", label: I18n.t("Applications"), run: () => Shell.launchpadRequest("open") },
+        { icon: "folder", label: I18n.t("Files"), run: () => Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) },
+        { icon: "layers", label: I18n.t("Actions"), run: () => Shell.overviewRequest("open") },
+        { icon: "content_paste", label: I18n.t("Clipboard"), run: () => Shell.toggleClipboard() },
         { icon: "mood", label: "Emoji", run: () => Quickshell.execDetached(["sh", "-c", "for c in smile wofi-emoji rofimoji emote gnome-characters; do command -v $c >/dev/null && exec $c; done"]) }
     ]
     property string hoverLabel: ""
     Timer { id: hoverClear; interval: 350; onTriggered: win.hoverLabel = "" }
-    readonly property bool joined: results.length > 0      // con resultados la píldora ocupa todo el ancho y los botones se ocultan
+    readonly property bool joined: results.length > 0      // with results the pill takes the full width and the buttons hide
 
     Item {
         id: card
@@ -76,7 +76,7 @@ PanelWindow {
             id: bar
             spacing: 12
 
-            // píldora de búsqueda
+            // search pill
             Card {
                 id: pill
                 width: win.joined ? card.width : card.width - 5 * 60
@@ -119,7 +119,7 @@ PanelWindow {
                 }
             }
 
-            // cinco botones redondos
+            // five round buttons
             Repeater {
                 model: win.navButtons
                 Card {
@@ -146,7 +146,7 @@ PanelWindow {
             }
         }
 
-        // resultados: tarjeta aparte debajo de la píldora
+        // results: separate card below the pill
         Card {
             id: resCard
             y: 48 + 8

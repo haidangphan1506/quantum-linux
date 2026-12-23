@@ -5,11 +5,11 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Uso del sistema en tiempo real: CPU, RAM, disco, temperaturas (CPU/GPU/SSD),
-// red, carga y tiempo encendido. Solo mide mientras alguien lo usa:
-//  - `active`: el panel de rendimiento / tarjeta de bloqueo
-//  - `barUsers`: la barra superior (contador, cada monitor suma 1)
-//  - `detail`: el panel desplegable de la barra (añade la lista de procesos)
+// Real-time system usage: CPU, RAM, disk, temperatures (CPU/GPU/SSD),
+// network, load and uptime. Only measures while someone uses it:
+//  - `active`: the performance panel / lock card
+//  - `barUsers`: the top bar (counter, each monitor adds 1)
+//  - `detail`: the bar's drop-down panel (adds the process list)
 Singleton {
     id: root
 
@@ -29,20 +29,20 @@ Singleton {
     property real disk: 0           // 0..1
     property real diskUsedGb: 0
     property real diskTotalGb: 0
-    property real temp: 0           // °C de la CPU (0 si no hay sensor)
+    property real temp: 0           // CPU °C (0 if no sensor)
     property real gpuTemp: 0
     property real ssdTemp: 0
     property real netDown: 0        // bytes/s
     property real netUp: 0
-    property real uptime: 0         // segundos
+    property real uptime: 0         // seconds
     property string load: ""        // "0.52  0.61  0.70"
-    property var cpuHistory: []     // últimos 30 valores (0..1)
+    property var cpuHistory: []     // last 30 values (0..1)
     property var ramHistory: []
     property var tempHistory: []    // °C
-    property var procs: []          // [{ name, cpu, mem }] (solo con `detail`): los 5 que más CPU usan
-    property var apps: []           // [{ name, cpu, mem, count }]: suma de todos los procesos de cada programa (solo con `detail`)
+    property var procs: []          // [{ name, cpu, mem }] (only with `detail`): the 5 using the most CPU
+    property var apps: []           // [{ name, cpu, mem, count }]: sum of all processes of each program (only with `detail`)
 
-    // GPU (AMD, sysfs: gpu_busy_percent); gpuOk = false si no hay datos
+    // GPU (AMD, sysfs: gpu_busy_percent); gpuOk = false if no data
     property bool gpuOk: false
     property real gpuBusy: 0        // 0..1
     property real gpuMhz: 0
@@ -56,7 +56,7 @@ Singleton {
     property var _prev: null
     property var _prevNet: null
 
-    // Rutas de los sensores (hwmon cambia de número en cada arranque: se buscan por nombre)
+    // Sensor paths (hwmon changes number on every boot: looked up by name)
     property string cpuSensor: ""
     property string gpuSensor: ""
     property string ssdSensor: ""
@@ -72,7 +72,7 @@ Singleton {
         return (d > 0 ? d + " " + I18n.t("d") + " " : "") + (d > 0 || h > 0 ? h + " " + I18n.t("h") + " " : "") + m + " " + I18n.t("min");
     }
 
-    // Nivel según la temperatura: 0 normal, 1 caliente, 2 muy caliente
+    // Level by temperature: 0 normal, 1 hot, 2 very hot
     function tempLevel(t: real): int {
         return t >= 85 ? 2 : t >= 70 ? 1 : 0;
     }
@@ -96,7 +96,7 @@ Singleton {
         }
     }
 
-    // El disco cambia despacio: cada 30 s
+    // Disk changes slowly: every 30 s
     Timer {
         interval: 30000
         repeat: true
@@ -105,7 +105,7 @@ Singleton {
         onTriggered: if (!df.running) df.running = true
     }
 
-    // Procesos que más CPU usan (solo con el panel abierto)
+    // Processes using the most CPU (only with the panel open)
     Timer {
         interval: 3000
         repeat: true
@@ -153,7 +153,7 @@ Singleton {
         }
     }
 
-    // Red: suma de las interfaces reales (sin lo, ifb de netprio ni puentes/veth de contenedores), bytes/s desde la última lectura
+    // Network: sum of real interfaces (without lo, netprio's ifb or container bridges/veth), bytes/s since the last reading
     FileView {
         id: net
         path: "/proc/net/dev"
@@ -189,7 +189,7 @@ Singleton {
         onLoaded: root.load = text().split(" ").slice(0, 3).join("  ")
     }
 
-    // Frecuencia media de los núcleos
+    // Average core frequency
     FileView {
         id: cpuinfo
         path: "/proc/cpuinfo"
@@ -222,7 +222,7 @@ Singleton {
         printErrors: false
         onLoaded: root.ssdTemp = Number(text().trim()) / 1000
     }
-    // Respaldo si no hay sensor de CPU conocido: la primera zona térmica
+    // Fallback if there is no known CPU sensor: the first thermal zone
     FileView {
         id: thermal
         path: "/sys/class/thermal/thermal_zone0/temp"
@@ -230,7 +230,7 @@ Singleton {
         onLoaded: root.setTemp(Number(text().trim()) / 1000)
     }
 
-    // Busca los sensores: «nombre|etiqueta|ruta» por cada temp*_input de hwmon
+    // Finds the sensors: "name|label|path" for each hwmon temp*_input
     Process {
         running: true
         command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for i in $h/temp*_input; do [ -f \"$i\" ] || continue; l=\"${i%_input}_label\"; echo \"$n|$(cat $l 2>/dev/null)|$i\"; done; done"]
@@ -272,18 +272,18 @@ Singleton {
 
     Process {
         id: ps
-        // top con dos muestras: la segunda es el uso actual (ps da el promedio desde que arrancó)
+        // top with two samples: the second is current usage (ps gives the average since it started)
         command: ["sh", "-c", "top -bn2 -d0.6 -o %CPU -w 300 | awk '/^top -/{f++} f==2 && $1 ~ /^[0-9]+$/ {print $12\"|\"$9\"|\"$10}'"]
         stdout: StdioCollector {
             onStreamFinished: {
-                // %CPU de top es por núcleo: se divide para que sume como el total
+                // top's %CPU is per core: divided so it adds up like the total
                 const n = Math.max(1, root.cores);
                 const all = text.trim().split("\n").filter(x => x).map(l => {
                     const p = l.split("|");
                     return { name: p[0], cpu: Number(p[1].replace(",", ".")) / n, mem: Number(p[2].replace(",", ".")) };
                 });
                 root.procs = all.slice(0, 5);
-                // Totales por programa: todos los procesos con el mismo nombre (p. ej. brave) suman juntos
+                // Totals per program: all processes with the same name (e.g. brave) add up together
                 const byName = new Map();
                 for (const p of all) {
                     const a = byName.get(p.name) ?? { name: p.name, cpu: 0, mem: 0, count: 0 };
@@ -295,7 +295,7 @@ Singleton {
         }
     }
 
-    // Estado de la GPU: busy%|MHz actual|MHz máx|VRAM usada|VRAM total|potencia µW|nivel
+    // GPU state: busy%|current MHz|max MHz|VRAM used|VRAM total|power µW|level
     Process {
         id: gpuProc
         command: ["sh", "-c", "for d in /sys/class/drm/card*/device; do [ -f $d/gpu_busy_percent ] || continue; "

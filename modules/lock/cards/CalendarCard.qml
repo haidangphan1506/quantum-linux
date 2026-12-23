@@ -3,13 +3,13 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Calendario del mes con el día de hoy resaltado.
+// Month calendar with today highlighted.
 LockCard {
     id: card
     implicitHeight: 300
     SystemClock { id: clk; precision: SystemClock.Hours }
     readonly property date today: clk.date
-    readonly property int first: (new Date(today.getFullYear(), today.getMonth(), 1).getDay() + 6) % 7   // lunes = 0
+    readonly property int first: (new Date(today.getFullYear(), today.getMonth(), 1).getDay() + 6) % 7   // Monday = 0
     readonly property int days: new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
     Txt {
         id: head

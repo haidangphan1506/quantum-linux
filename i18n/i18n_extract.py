@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tim cac chuoi giao dien (tieng Tay Ban Nha) trong QML.
+"""Tim cac chuoi giao dien (tieng Anh) trong QML.
 
 extract <root>            -> in JSON: [{file,line,start,end,s,ctx}]
 apply <root> <keys.json>  -> boc cac chuoi co trong keys bang I18n.t("...")
@@ -45,11 +45,11 @@ def strings(src):
 
 def is_ui(src, start, end, s):
     if not re.search(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]", s): return False
-    if s in BRAND or DATE_FMT.match(s) or "'de'" in s: return False
+    if s in BRAND or DATE_FMT.match(s): return False
     if s.startswith(("/", "~", "$", "-", "#", "file:", "http", "qs.", "image:", "qrc:")): return False
     if re.search(r"[;|&$]|\\n.*sh|\.(svg|png|jpg|oga|json|ini|qml|desktop)$", s): return False
-    if re.fullmatch(r"[a-z0-9_.\-:]+", s): return False            # identificadores, iconos, ids
-    if re.fullmatch(r"[a-z]+[A-Z][A-Za-z]*", s): return False        # claves camelCase (showStart)
+    if re.fullmatch(r"[a-z0-9_.\-:]+", s): return False            # identifiers, icons, ids
+    if re.fullmatch(r"[a-z]+[A-Z][A-Za-z]*", s): return False        # camelCase keys (showStart)
     if s in ("\\n", "Content-Type", "Escape") or re.fullmatch(r"[\w.\-]+/[\w.\-+]+", s) or s.startswith("org."): return False
     if re.fullmatch(r"[A-Za-z0-9_]+", s) and not re.search(r"[A-Z][a-z]", s): return False
     ls = src.rfind("\n", 0, start) + 1
@@ -62,8 +62,8 @@ def is_ui(src, start, end, s):
     if any(before.endswith(p) for p in SKIP_PREV): return False
     if after.startswith(("===", "!==", "==", "!=")): return False
     if after.startswith(":") and (before.endswith("{") or before.endswith(",") or before == ""):
-        return False                                               # clave de objeto
-    if before.endswith("I18n.t("): return False                   # ya traducido
+        return False                                               # object key
+    if before.endswith("I18n.t("): return False                   # already translated
     return True
 
 

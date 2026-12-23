@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Tarjeta grande para elegir con un dibujo (estilos, distribución, esquinas…).
+// Large card for choosing with a drawing (styles, layout, corners…).
 Rectangle {
     id: root
 
@@ -52,7 +52,7 @@ Rectangle {
         }
     }
 
-    // marca de elegido
+    // selected mark
     Rectangle {
         visible: root.selected
         anchors.right: parent.right

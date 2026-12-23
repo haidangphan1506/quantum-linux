@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Zona del sistema: bandeja, actualizaciones, estado, hora, notificaciones y apagado.
-// La usan la barra superior y, en el modo «una sola barra», la barra de tareas.
+// System area: tray, updates, status, time, notifications and power.
+// Used by the top bar and, in "single bar" mode, by the taskbar.
 RowLayout {
     id: root
 
@@ -14,7 +14,7 @@ RowLayout {
 
     RecordIndicator {}
     Tray { window: root.window; visible: Settings.dock.showTray }
-    // actualizaciones disponibles
+    // available updates
     Rectangle {
         id: updPill
         visible: Updates.count > 0 && Settings.dock.showUpdates
@@ -37,9 +37,9 @@ RowLayout {
             cursorShape: Qt.PointingHandCursor
             onClicked: Updates.update()
         }
-        HoverTip { target: updPill; hovered: updArea.containsMouse; text: I18n.t("Actualizaciones disponibles") + ": " + Updates.count + " · " + I18n.t("clic para actualizar") }
+        HoverTip { target: updPill; hovered: updArea.containsMouse; text: I18n.t("Updates available") + ": " + Updates.count + " · " + I18n.t("click to update") }
     }
-    // «Más tarde» en el aviso de reinicio: queda este botón para reiniciar cuando quieras
+    // "Later" on the restart notice: this button remains to restart whenever you like
     Rectangle {
         id: rbPill
         visible: Updates.rebootNeeded && !Updates.rebootAsk
@@ -53,7 +53,7 @@ RowLayout {
             anchors.centerIn: parent
             spacing: 6
             Icon { text: "restart_alt"; size: 18; fill: 1; color: Theme.primary }
-            Txt { text: I18n.t("Reiniciar"); font.weight: Font.Bold; color: Theme.primary }
+            Txt { text: I18n.t("Restart"); font.weight: Font.Bold; color: Theme.primary }
         }
         MouseArea {
             id: rbArea
@@ -62,7 +62,7 @@ RowLayout {
             cursorShape: Qt.PointingHandCursor
             onClicked: Updates.rebootAsk = true
         }
-        HoverTip { target: rbPill; hovered: rbArea.containsMouse; text: I18n.t("Reinicio pendiente para aplicar las actualizaciones") }
+        HoverTip { target: rbPill; hovered: rbArea.containsMouse; text: I18n.t("Restart pending to apply updates") }
     }
     Loader {
         active: Settings.layout.topBar.showNetSpeed
@@ -78,12 +78,12 @@ RowLayout {
     Clock { compact: root.compact }
     IconButton {
         icon: Notifs.count > 0 ? "notifications_unread" : Settings.notifications.dnd ? "notifications_off" : "notifications"
-        tooltip: I18n.t("Notificaciones") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") + (Settings.notifications.dnd ? " · " + I18n.t("No molestar activado") : "")
+        tooltip: I18n.t("Notifications") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") + (Settings.notifications.dnd ? " · " + I18n.t("Do Not Disturb on") : "")
         onClicked: Shell.toggleControlCenter()
     }
     IconButton {
         icon: "power_settings_new"
-        tooltip: I18n.t("Apagar o cerrar sesión")
+        tooltip: I18n.t("Power off or log out")
         onClicked: Shell.toggleSession()
     }
 }

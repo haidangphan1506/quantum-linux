@@ -4,8 +4,8 @@ import Quickshell
 import qs.services
 import qs.components
 
-// General → Actualización de software (como en macOS): estado, «Actualizar ahora»,
-// la lista de paquetes nuevos y el aviso de reinicio pendiente.
+// General → Software Update (as in macOS): status, "Update Now",
+// the list of new packages and the pending restart notice.
 ColumnLayout {
     id: page
     spacing: 16
@@ -14,32 +14,32 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: Updates.checking ? I18n.t("Buscando actualizaciones…")
-                 : Updates.count > 0 ? Updates.count + " " + I18n.t("actualizaciones disponibles")
-                 : I18n.t("El sistema está al día")
-            help: Updates.count === 0 ? I18n.t("Se revisa sola cada 3 días.")
-                : Updates.selectedCount > 0 ? I18n.t("Se abre una terminal que instala solo los paquetes elegidos.")
-                : I18n.t("Se abre una terminal que instala todo de una vez (pacman / paru).")
+            title: Updates.checking ? I18n.t("Checking for updates…")
+                 : Updates.count > 0 ? Updates.count + " " + I18n.t("updates available")
+                 : I18n.t("Your system is up to date")
+            help: Updates.count === 0 ? I18n.t("Checked automatically every 3 days.")
+                : Updates.selectedCount > 0 ? I18n.t("A terminal opens and installs only the chosen packages.")
+                : I18n.t("A terminal opens and installs everything at once (pacman / paru).")
             icon: Updates.count > 0 ? "system_update_alt" : "verified"
             iconColor: Updates.count > 0 ? "#FF9500" : "#34C759"
             RowLayout {
                 spacing: 8
                 PillButton {
                     visible: Updates.selectedCount > 0
-                    text: I18n.t("Actualizar seleccionados") + " (" + Updates.selectedCount + ")"
+                    text: I18n.t("Update Selected") + " (" + Updates.selectedCount + ")"
                     primary: true; implicitHeight: 30; onClicked: Updates.updateSelected()
                 }
-                PillButton { visible: Updates.count > 0; text: I18n.t("Actualizar todo"); primary: Updates.selectedCount === 0; implicitHeight: 30; onClicked: Updates.update() }
-                PillButton { text: I18n.t("Buscar de nuevo"); implicitHeight: 30; enabled_: !Updates.checking; onClicked: Updates.check() }
+                PillButton { visible: Updates.count > 0; text: I18n.t("Update All"); primary: Updates.selectedCount === 0; implicitHeight: 30; onClicked: Updates.update() }
+                PillButton { text: I18n.t("Check again"); implicitHeight: 30; enabled_: !Updates.checking; onClicked: Updates.check() }
             }
         }
         OptionRow {
             visible: Updates.rebootNeeded
-            title: I18n.t("Reinicio pendiente")
-            help: I18n.t("Se actualizó una parte del sistema que se usa al arrancar.") + (Updates.friendly() ? " (" + Updates.friendly() + ")" : "")
+            title: I18n.t("Restart required")
+            help: I18n.t("A part of the system used at boot was updated.") + (Updates.friendly() ? " (" + Updates.friendly() + ")" : "")
             icon: "restart_alt"
             iconColor: "#FF3B30"
-            PillButton { text: I18n.t("Reiniciar…"); implicitHeight: 30; onClicked: Updates.reboot() }
+            PillButton { text: I18n.t("Restart…"); implicitHeight: 30; onClicked: Updates.reboot() }
         }
     }
 
@@ -47,11 +47,11 @@ ColumnLayout {
 
     Group {
         visible: Updates.list.length > 0
-        title: I18n.t("Paquetes")
-        help: Updates.list.length > 40 ? I18n.t("Y") + " " + (Updates.list.length - 40) + " " + I18n.t("más.") : ""
+        title: I18n.t("Packages")
+        help: Updates.list.length > 40 ? I18n.t("And") + " " + (Updates.list.length - 40) + " " + I18n.t("more.") : ""
         OptionRow {
-            title: I18n.t("Seleccionar todo")
-            help: I18n.t("Elige los paquetes que quieres actualizar. Los de los repositorios oficiales pueden requerir actualizar todo el sistema.")
+            title: I18n.t("Select All")
+            help: I18n.t("Choose which packages to update. Official repo packages may require a full system update.")
             Toggle {
                 checked: Updates.selectedCount === Updates.list.length
                 onToggled: c => Updates.selectAll(c)

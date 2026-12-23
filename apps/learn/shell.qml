@@ -15,7 +15,7 @@ ShellRoot {
 
     readonly property string dir: Quickshell.shellDir
 
-    // ------------------------------------------------------------------ ajustes del shell (solo lectura)
+    // ------------------------------------------------------------------ shell settings (read-only)
     property var settings: ({})
     property var colors: ({})
     FileView {
@@ -1897,7 +1897,7 @@ ShellRoot {
         id: term
         property string key
         property var opts
-        // copia superficial: así cada cambio (termRev) notifica a todos los bindings que dependen de sess
+        // shallow copy: this way every change (termRev) notifies all bindings that depend on sess
         readonly property var sess: { void app.termRev; const t = app.terms[key]; return t ? Object.assign({}, t) : null; }
         readonly property var snap: sess ? sess.snap : null
         readonly property real cellW: tm.advanceWidth

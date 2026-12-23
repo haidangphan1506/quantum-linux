@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 import qs.components
 
-// Interruptor estilo macOS: pequeño, verde al activarse, perilla blanca.
+// macOS-style switch: small, green when on, white knob.
 Rectangle {
     id: root
 

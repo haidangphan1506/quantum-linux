@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Encabezado de algunas páginas de macOS (General, Notificaciones, Batería…):
-// ícono grande en cuadro de color, título y una línea de descripción centrados.
+// Header of some macOS pages (General, Notifications, Battery…):
+// large icon in a color square, title and a description line, centered.
 ColumnLayout {
     id: root
 

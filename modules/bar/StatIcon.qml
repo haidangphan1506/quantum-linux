@@ -2,8 +2,8 @@ import QtQuick
 import qs.services
 import qs.components
 
-// Ícono de la barra con su propio globo de información al pasar el mouse (HoverTip).
-// El clic no se consume aquí: llega al fondo (Status.qml abre el centro de control).
+// Bar icon with its own info bubble on hover (HoverTip).
+// The click is not consumed here: it reaches the background (Status.qml opens the control center).
 Item {
     id: root
 
@@ -12,7 +12,7 @@ Item {
     property real fill: 0
     property color iconColor: Theme.fg
     property string tip: ""
-    // true mientras el mouse está sobre el ícono (para tooltips propios, p. ej. StatusTip)
+    // true while the mouse is over the icon (for custom tooltips, e.g. StatusTip)
     readonly property bool hovered: hover.containsMouse
 
     implicitWidth: glyph.implicitWidth

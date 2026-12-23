@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Activity Monitor: nombre de cada pestaña y extensión de Brave/Chromium, por PID de renderer.
+"""Activity Monitor: name of each Brave/Chromium tab and extension, by renderer PID.
 
-Lee el puerto de depuración local (127.0.0.1:9222, lanzado con --remote-debugging-port):
-  1. abre chrome://process-internals en una pestaña de fondo temporal (se cierra al terminar);
-  2. su tabla "Frame Trees" enlaza cada pestaña (WebContents) con process_id de sus frames;
-  3. process_id == --renderer-client-id del proceso renderer -> PID del sistema.
-Modos: "map" (por defecto) hace los pasos 1-3 y abre una pestaña temporal solo en ese modo;
-"list" lee /json/list y no abre nada. Salida: una línea JSON."""
+Reads the local debugging port (127.0.0.1:9222, started with --remote-debugging-port):
+  1. opens chrome://process-internals in a temporary background tab (closed when done);
+  2. its "Frame Trees" table links each tab (WebContents) to the process_id of its frames;
+  3. process_id == the renderer process's --renderer-client-id -> system PID.
+Modes: "map" (default) runs steps 1-3 and opens a temporary tab only in that mode;
+"list" reads /json/list and opens nothing. Output: one JSON line."""
 import base64, json, os, re, socket, struct, sys, time, urllib.request
 
 PORT = 9222
 PROFILE_DIR = os.path.expanduser("~/.config/BraveSoftware/Brave-Browser/Default")
 EXT_DIR = os.path.join(PROFILE_DIR, "Extensions")
 
-# texto visible de toda la página (incluido shadow DOM), sin CSS
+# visible text of the whole page (shadow DOM included), without CSS
 WALK = r"""(function(){const out=[];function walk(n){if(n.shadowRoot)walk(n.shadowRoot);for(const c of Array.from(n.childNodes||[])){if(c.nodeType===3){const t=c.textContent.trim();if(t)out.push(t)}else if(c.nodeType===1)walk(c)}}walk(document);return out.join(' | ')})()"""
 
 
@@ -25,14 +25,14 @@ class Reader:
         while len(self.buf) < n:
             chunk = self.s.recv(65536)
             if not chunk:
-                raise OSError("conexión cerrada")
+                raise OSError("connection closed")
             self.buf += chunk
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
 
 
 class CDP:
-    """Cliente WebSocket mínimo (stdlib) para el protocolo CDP."""
+    """Minimal WebSocket client (stdlib) for the CDP protocol."""
 
     def __init__(self, url):
         m = re.match(r"ws://([^/:]+):(\d+)(/.*)?$", url)
@@ -74,9 +74,9 @@ class CDP:
                 n = struct.unpack("!H", self.r.read(2))[0]
             elif n == 127:
                 n = struct.unpack("!Q", self.r.read(8))[0]
-            payload = self.r.read(n)          # el servidor no enmascara
+            payload = self.r.read(n)          # the server does not mask
             if op == 0x8:
-                raise OSError("CDP cerró la conexión")
+                raise OSError("CDP closed the connection")
             if op in (0x0, 0x1):
                 msg += payload
                 if fin:
@@ -103,7 +103,7 @@ class CDP:
 
 
 def page_text(cdp):
-    """Pide la tabla de procesos en una pestaña de fondo temporal y la cierra al terminar."""
+    """Requests the process table in a temporary background tab and closes it when done."""
     tid = cdp.call("Target.createTarget", {"url": "chrome://process-internals/", "background": True})["targetId"]
     try:
         sess = cdp.call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
@@ -126,7 +126,7 @@ def page_text(cdp):
 
 
 def renderer_pids():
-    """renderer-client-id -> PID del sistema (leído de /proc)."""
+    """renderer-client-id -> system PID (read from /proc)."""
     out = {}
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
@@ -145,7 +145,7 @@ def renderer_pids():
 
 
 def ext_name(ext_id):
-    """Nombre legible de una extensión: Preferences del perfil, o su manifest.json (resuelve __MSG_…__)."""
+    """Readable name of an extension: the profile's Preferences, or its manifest.json (resolves __MSG_…__)."""
     try:
         with open(os.path.join(PROFILE_DIR, "Preferences"), encoding="utf-8") as f:
             name = json.load(f)["extensions"]["settings"][ext_id]["manifest"]["name"]
@@ -182,7 +182,7 @@ def ext_name(ext_id):
 
 
 def labels_from(text, clients):
-    """Enlaza cada WebContents (pestaña) con los PIDs de sus frames."""
+    """Links each WebContents (tab) to the PIDs of its frames."""
     cleaned = " | ".join(s for s in text.split(" | ") if "{" not in s and "}" not in s)
     if "Frame Trees" in cleaned:
         cleaned = cleaned[cleaned.index("Frame Trees"):]
@@ -190,7 +190,7 @@ def labels_from(text, clients):
     for seg in cleaned.split("WebContents: ")[1:]:
         title = re.split(r", \d+ active frames?", seg)[0].strip()
         if title.startswith("Process Model Internals"):
-            continue                          # nuestra propia pestaña temporal
+            continue                          # our own temporary tab
         frames = re.findall(r"Frame\[(\d+):(\d+)\]:[^|]*\| url: (\S+)", seg)
         for cid, _routing, url in frames:
             pid = clients.get(int(cid))
@@ -205,7 +205,7 @@ def labels_from(text, clients):
 
 
 def list_tabs():
-    """Pestañas abiertas (título y URL) desde /json/list: solo lectura, no abre ninguna pestaña."""
+    """Open tabs (title and URL) from /json/list: read-only, opens no tab."""
     try:
         data = json.loads(urllib.request.urlopen("http://127.0.0.1:%d/json/list" % PORT, timeout=3).read())
     except (OSError, ValueError) as e:

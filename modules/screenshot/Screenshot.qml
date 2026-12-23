@@ -6,18 +6,18 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Después de capturar (Super + S / Print) aparece una miniatura en la esquina, como en macOS,
-// con acciones: Marcar (abre el editor con círculo, flecha, resaltador, nota…), Copiar,
-// Carpeta y Cerrar. Se va sola a los 8 s (no mientras el mouse está encima).
-//   qs -c caelestia ipc call screenshot popup /ruta/captura.png
+// After capturing (Super + S / Print) a thumbnail appears in the corner, as in macOS,
+// with actions: Mark Up (opens the editor with circle, arrow, highlighter, note…), Copy,
+// Folder and Close. It goes away after 8 s (not while the mouse is over it).
+//   qs -c caelestia ipc call screenshot popup /path/to/capture.png
 Scope {
     id: root
 
     property string path: ""
     property bool shown: false
-    property string editing: ""            // ruta abierta en el editor ("" = ninguna)
+    property string editing: ""            // path open in the editor ("" = none)
     property real progress: 0
-    property bool hovering: false          // el mouse está sobre la miniatura: no se oculta
+    property bool hovering: false          // the mouse is over the thumbnail: do not hide
 
     function show(p: string): void { path = p; shown = true; hideTimer.restart(); }
     function hide(): void { shown = false; }
@@ -33,7 +33,7 @@ Scope {
         function edit(file: string): void { root.path = file; root.edit(); }
     }
 
-    // ------------------------------------------------------------ miniatura
+    // ------------------------------------------------------------ thumbnail
     LazyLoader {
         active: root.shown || root.progress > 0.001
 
@@ -65,7 +65,7 @@ Scope {
 
                 HoverHandler { onHoveredChanged: { root.hovering = hovered; if (!hovered) hideTimer.restart(); } }
 
-                // miniatura (clic = abrir el editor)
+                // thumbnail (click = open the editor)
                 Rectangle {
                     id: thumb
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -91,9 +91,9 @@ Scope {
                     height: 36
                     spacing: 4
 
-                    PillButton { text: I18n.t("Marcar"); icon: "draw"; primary: true; implicitHeight: 30; onClicked: root.edit() }
+                    PillButton { text: I18n.t("Markup"); icon: "draw"; primary: true; implicitHeight: 30; onClicked: root.edit() }
                     PillButton {
-                        text: I18n.t("Copiar"); icon: "content_copy"; implicitHeight: 30
+                        text: I18n.t("Copy"); icon: "content_copy"; implicitHeight: 30
                         onClicked: { Quickshell.execDetached(["sh", "-c", "wl-copy < '" + root.path.replace(/'/g, "'\\''") + "'"]); root.hide(); }
                     }
                     Item { Layout.fillWidth: true }

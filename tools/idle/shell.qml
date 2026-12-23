@@ -3,11 +3,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Proceso aparte para detectar inactividad (screensaver). IdleMonitor de Quickshell
-// se cuelga (SIGSEGV) al destruirse, y en el shell principal eso pasaba en cada recarga
-// o al cerrarlo. Aquí vive solo, casi nunca se recarga, y avisa al shell por IPC:
+// Separate process to detect inactivity (screensaver). Quickshell's IdleMonitor
+// hangs (SIGSEGV) when destroyed, and in the main shell that happened on every reload
+// or on close. Here it lives alone, almost never reloads, and notifies the shell over IPC:
 //   qs -c caelestia ipc call screensaver idle true|false
-// Lo arranca modules/screensaver/Screensaver.qml (qs -p ... -n -d: una sola instancia).
+// It is started by modules/screensaver/Screensaver.qml (qs -p ... -n -d: a single instance).
 ShellRoot {
     id: root
     property int timeout: 600

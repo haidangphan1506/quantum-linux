@@ -4,22 +4,22 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Tooltip de los íconos de estado de la barra (red, Bluetooth, volumen): al pasar el mouse
-// muestra el detalle (red o dispositivo conectado, salida de audio). Va anclado al ícono
-// y aparece tras un breve retardo para no abrirse al cruzar la barra.
+// Tooltip of the bar status icons (network, Bluetooth, volume): on hover it
+// shows details (network or connected device, audio output). Anchored to the icon
+// and appears after a short delay so it does not open when just crossing the bar.
 PopupWindow {
     id: root
 
     required property Item target
-    // se muestra mientras esto sea true (el mouse sobre el ícono)
+    // shown while this is true (mouse over the icon)
     property bool wanted: false
     property string title: ""
-    // filas: [{ icon: "nombre de Material Symbols", text: "texto" }]
+    // rows: [{ icon: "Material Symbols name", text: "text" }]
     property var lines: []
 
     visible: false
     anchor.item: target
-    // si el ícono está junto al borde de la pantalla, el popover se desliza hacia dentro
+    // if the icon is next to the screen edge, the popover slides inward
     anchor.adjustment: PopupAdjustment.SlideX
     anchor.rect.x: (target.width - implicitWidth) / 2
     anchor.rect.y: target.height + 8

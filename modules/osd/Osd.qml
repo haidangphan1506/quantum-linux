@@ -6,19 +6,19 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Indicador de volumen y brillo al cambiarlos, estilo HUD de macOS: una píldora oscura
-// con el ícono a la izquierda y una barra segmentada (vacías y llenas), sin texto.
-// Sube desde abajo con rebote y el ícono «salta» con cada cambio.
+// Volume and brightness indicator on change, macOS HUD style: a dark pill
+// with the icon on the left and a segmented bar (empty and filled), no text.
+// Rises from below with a bounce and the icon "jumps" on each change.
 PanelWindow {
     id: win
 
     property string kind: "volume"
     property bool shown: false
     property real progress: 0
-    // Al iniciar, Pipewire informa el volumen actual: no mostrar el OSD por eso.
+    // On startup Pipewire reports the current volume: do not show the OSD for that.
     property bool armed: false
 
-    // demo >= 0: valor de mentira para videos (qs ipc call osd demo volume 0.6)
+    // demo >= 0: fake value for videos (qs ipc call osd demo volume 0.6)
     property real demo: -1
     readonly property real value: demo >= 0 ? demo : kind === "volume" ? (Audio.muted ? 0 : Audio.volume) : Brightness.value
     readonly property string glyph: kind === "volume" ? Audio.icon
@@ -61,7 +61,7 @@ PanelWindow {
     Connections { target: Audio; function onChanged() { win.show("volume"); if (Settings.sounds.volumeFeedback) Sounds.play("volume"); } }
     Connections { target: Brightness; function onChanged() { win.show("brightness"); } }
 
-    // Para probar: qs ipc call osd test volume|brightness
+    // To test: qs ipc call osd test volume|brightness
     IpcHandler {
         target: "osd"
         function test(k: string): void { win.armed = true; win.show(k); }
@@ -75,7 +75,7 @@ PanelWindow {
         width: 300
         height: 64
         radius: height / 2
-        // vidrio líquido: relleno translúcido con un brillo suave que cae desde arriba
+        // liquid glass: translucent fill with a soft shine falling from the top
         color: Theme.dark ? Qt.rgba(0.12, 0.12, 0.14, 0.42) : Qt.rgba(1, 1, 1, 0.38)
         border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.08)
         opacity: Math.min(1, win.progress * 1.5)
@@ -90,7 +90,7 @@ PanelWindow {
             anchors.rightMargin: 22
             spacing: 14
 
-            // ícono dentro de una «gota» de vidrio, con el mismo «salto» al cambiar
+            // icon inside a glass "drop", with the same "jump" on change
             Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 42
@@ -113,7 +113,7 @@ PanelWindow {
                 }
             }
 
-            // barra segmentada: llenas con un brillo de vidrio, vacías translúcidas
+            // segmented bar: filled ones with a glass shine, empty ones translucent
             RowLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter

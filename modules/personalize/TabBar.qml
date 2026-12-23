@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Pestañas a todo el ancho (estilo macOS): [{ v: valor, t: "Texto" }]; la elegida en una pastilla blanca.
+// Full-width tabs (macOS style): [{ v: value, t: "Text" }]; the chosen one in a white pill.
 Rectangle {
     id: root
     property var options: []

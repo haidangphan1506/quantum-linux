@@ -262,7 +262,7 @@ end
 local function deco_top(w)
     if not (hl.plugin and hl.plugin.hyprbars) or not CAEL_BAR_HEIGHT then return 0 end
     if cael_own_header and cael_own_header(w.class) then return 0 end   -- titlebar.lua
-    if (w.title or "") == "Quantum Learn" then return 0 end            -- apps/learn: header propio, sin hyprbars
+    if (w.title or "") == "Quantum Learn" then return 0 end            -- apps/learn: own header, no hyprbars
     return CAEL_BAR_HEIGHT
 end
 
@@ -507,13 +507,13 @@ end
 local OPEN_FULL = true  -- true: app mo full vung lam viec; cua so Quantum Shell (org.quickshell: Tuy chinh, Acerca...) van mo 3/4
 
 hl.on("window.open", function(w)
-    -- Quantum Shell (Tuy chinh, Acerca de...) se queda en 3/4 al abrir: no se phong to
+    -- Quantum Shell (Personalize, About...) stays at 3/4 when opened: it is not maximized
     if not OPEN_FULL or not w or not w.address or (w.class or "") == "" or (w.class == "org.quickshell" and (w.title or "") ~= "Quantum Learn") then return end
     local addr = w.address
     hl.timer(function()
         local win = find_window(addr)
         if not win or not win.floating or in_min(win) then return end
-        if (win.title or "") == "Quantum Learn" then   -- header propio: siempre al area de trabajo, como Brave
+        if (win.title or "") == "Quantum Learn" then   -- own header: always fills the work area, like Brave
             local x, y, ww, hh = work_area(win)
             maxed[addr] = nil
             set_geom("address:" .. addr, x, y, ww, hh)

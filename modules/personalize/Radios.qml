@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Botones de radio en fila (estilo macOS)
+// Radio buttons in a row (macOS style)
 GridLayout {
     id: rg
     property bool vertical: false

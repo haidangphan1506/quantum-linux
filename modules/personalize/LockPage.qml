@@ -4,20 +4,20 @@ import Quickshell
 import qs.services
 import qs.components
 
-// Pantalla bloqueada como en macOS: cuándo empieza el salvapantallas, bloquear ahora y,
-// propio de Quantum, qué tarjetas se ven a cada lado y en qué orden.
+// Locked screen as in macOS: when the screensaver starts, lock now and,
+// specific to Quantum, which cards are shown on each side and in what order.
 ColumnLayout {
     id: page
 
     spacing: 16
 
     readonly property var info: ({
-        weather: { k: "#32ADE6", t: I18n.t("Clima"), h: I18n.t("Temperatura y pronóstico de hoy"), i: "partly_cloudy_day" },
-        fetch: { k: "#3A3A3C", t: I18n.t("Ficha del sistema"), h: I18n.t("Tu PC al estilo «fetch» y la paleta"), i: "terminal" },
-        media: { k: "#FF2D55", t: I18n.t("Música"), h: I18n.t("Lo que suena, con controles"), i: "music_note" },
-        stats: { k: "#34C759", t: I18n.t("Uso del sistema"), h: I18n.t("CPU, temperatura, RAM y disco"), i: "monitoring" },
-        notifs: { k: "#FF3B30", t: I18n.t("Notificaciones"), h: I18n.t("Avisos agrupados por app"), i: "notifications" },
-        calendar: { k: "#FF9500", t: I18n.t("Calendario"), h: I18n.t("El mes con el día de hoy"), i: "calendar_month" },
+        weather: { k: "#32ADE6", t: I18n.t("Weather"), h: I18n.t("Today's temperature and forecast"), i: "partly_cloudy_day" },
+        fetch: { k: "#3A3A3C", t: I18n.t("System card"), h: I18n.t("Your PC «fetch» style plus the palette"), i: "terminal" },
+        media: { k: "#FF2D55", t: I18n.t("Music"), h: I18n.t("What's playing, with controls"), i: "music_note" },
+        stats: { k: "#34C759", t: I18n.t("System usage"), h: I18n.t("CPU, temperature, RAM and disk"), i: "monitoring" },
+        notifs: { k: "#FF3B30", t: I18n.t("Notifications"), h: I18n.t("Alerts grouped by app"), i: "notifications" },
+        calendar: { k: "#FF9500", t: I18n.t("Calendar"), h: I18n.t("The month with today marked"), i: "calendar_month" },
     })
     readonly property var all: ["weather", "fetch", "media", "stats", "notifs", "calendar"]
     readonly property var unused: all.filter(k => Settings.lock.left.indexOf(k) < 0 && Settings.lock.right.indexOf(k) < 0)
@@ -45,57 +45,57 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Iniciar el salvapantallas cuando esté inactivo")
+            title: I18n.t("Start Screen Saver when inactive")
             icon: "hourglass_top"
             iconColor: "#8E8E93"
-            help: I18n.t("No aparece mientras ves un video o juegas a pantalla completa.")
+            help: I18n.t("It never appears while you watch a video or play full screen.")
             Choice {
-                options: [{ v: 0, t: I18n.t("Nunca") }, { v: 60, t: I18n.t("Tras 1 minuto") }, { v: 120, t: I18n.t("Tras 2 minutos") },
-                          { v: 300, t: I18n.t("Tras 5 minutos") }, { v: 600, t: I18n.t("Tras 10 minutos") }, { v: 1200, t: I18n.t("Tras 20 minutos") },
-                          { v: 1800, t: I18n.t("Tras 30 minutos") }, { v: 3600, t: I18n.t("Tras 1 hora") }, { v: 7200, t: I18n.t("Tras 2 horas") }]
+                options: [{ v: 0, t: I18n.t("Never") }, { v: 60, t: I18n.t("For 1 minute") }, { v: 120, t: I18n.t("For 2 minutes") },
+                          { v: 300, t: I18n.t("For 5 minutes") }, { v: 600, t: I18n.t("For 10 minutes") }, { v: 1200, t: I18n.t("For 20 minutes") },
+                          { v: 1800, t: I18n.t("For 30 minutes") }, { v: 3600, t: I18n.t("For 1 hour") }, { v: 7200, t: I18n.t("For 2 hours") }]
                 value: Settings.screensaver.enabled ? Settings.screensaver.timeout : 0
                 onPicked: v => Settings.setMany({ screensaver: v === 0 ? { enabled: false } : { enabled: true, timeout: v } })
             }
         }
         OptionRow {
-            title: I18n.t("Salvapantallas")
-            help: I18n.t("Lluvia de caracteres estilo Matrix. Mueve el ratón o pulsa una tecla para salir.")
+            title: I18n.t("Screen saver")
+            help: I18n.t("Matrix-style character rain. Move the mouse or press a key to exit.")
             icon: "slideshow"
             iconColor: "#34C759"
-            PillButton { text: I18n.t("Ver salvapantallas"); implicitHeight: 28; onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "screensaver", "start"]) }
+            PillButton { text: I18n.t("View screen saver"); implicitHeight: 28; onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "screensaver", "start"]) }
         }
         OptionRow {
-            title: I18n.t("Bloquear la pantalla")
+            title: I18n.t("Lock the Screen")
             icon: "lock"
             iconColor: "#3A3A3C"
-            help: I18n.t("También con Super + L.")
+            help: I18n.t("Also with Super + L.")
             RowLayout {
                 spacing: 8
-                PillButton { text: I18n.t("Vista previa"); implicitHeight: 28; onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "lock", "preview"]) }
-                PillButton { text: I18n.t("Bloquear ahora"); implicitHeight: 28; onClicked: Shell.lock() }
+                PillButton { text: I18n.t("Preview"); implicitHeight: 28; onClicked: Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "lock", "preview"]) }
+                PillButton { text: I18n.t("Lock now"); implicitHeight: 28; onClicked: Shell.lock() }
             }
         }
         NavRow {
-            title: I18n.t("Vista previa de las notificaciones")
+            title: I18n.t("Notification previews")
             icon: "notifications"
             iconColor: "#FF3B30"
-            value: Settings.lock.showNotifContent ? I18n.t("Siempre") : I18n.t("Al desbloquear")
+            value: Settings.lock.showNotifContent ? I18n.t("Always") : I18n.t("When unlocked")
             onClicked: Shell.settingsGo("notifications")
         }
     }
 
-    // columnas (una lista por lado, filas como en Ajustes del Sistema de macOS)
+    // columns (one list per side, rows as in macOS System Settings)
     Repeater {
-        model: [{ s: "left", t: I18n.t("Lado izquierdo") }, { s: "right", t: I18n.t("Lado derecho") }]
+        model: [{ s: "left", t: I18n.t("Left side") }, { s: "right", t: I18n.t("Right side") }]
         Group {
             id: sideGroup
             required property var modelData
             required property int index
             title: modelData.t
-            help: index === 0 ? I18n.t("Ordénalas con las flechas, pásalas al otro lado o quítalas. La última de cada lado ocupa el espacio que sobra.") : ""
+            help: index === 0 ? I18n.t("Sort them with the arrows, move them to the other side or remove them. The last one on each side fills the remaining space.") : ""
             OptionRow {
                 visible: Settings.lock[sideGroup.modelData.s].length === 0
-                title: I18n.t("Sin tarjetas")
+                title: I18n.t("No cards")
                 dim: true
             }
             Repeater {
@@ -121,10 +121,10 @@ ColumnLayout {
         }
     }
 
-    // tarjetas sin usar
+    // unused cards
     Group {
         shown: page.unused.length > 0
-        title: I18n.t("Agregar")
+        title: I18n.t("Add")
         Repeater {
             model: page.unused
             OptionRow {
@@ -137,20 +137,20 @@ ColumnLayout {
                 iconColor: it.k
                 RowLayout {
                     spacing: 8
-                    PillButton { text: I18n.t("Lado izquierdo"); implicitHeight: 28; onClicked: page.add(addRow.modelData, "left") }
-                    PillButton { text: I18n.t("Lado derecho"); implicitHeight: 28; onClicked: page.add(addRow.modelData, "right") }
+                    PillButton { text: I18n.t("Left side"); implicitHeight: 28; onClicked: page.add(addRow.modelData, "left") }
+                    PillButton { text: I18n.t("Right side"); implicitHeight: 28; onClicked: page.add(addRow.modelData, "right") }
                 }
             }
         }
     }
 
     Group {
-        title: I18n.t("Clima")
+        title: I18n.t("Weather")
         OptionRow {
-            title: I18n.t("Ciudad del clima")
+            title: I18n.t("Weather city")
             icon: "partly_cloudy_day"
             iconColor: "#32ADE6"
-            help: I18n.t("Déjala vacía para usar tu ubicación aproximada (por tu conexión).")
+            help: I18n.t("Leave it empty to use your approximate location (from your connection).")
             Rectangle {
                 implicitWidth: 240; implicitHeight: 40; radius: 20
                 color: Theme.surfaceHigh
@@ -166,7 +166,7 @@ ColumnLayout {
                     clip: true
                     text: Settings.lock.city
                     onEditingFinished: if (text !== Settings.lock.city) Settings.setPath("lock.city", text.trim())
-                    Txt { anchors.verticalCenter: parent.verticalCenter; visible: !cityIn.text && !cityIn.activeFocus; text: I18n.t("Automática"); color: Theme.fgMuted }
+                    Txt { anchors.verticalCenter: parent.verticalCenter; visible: !cityIn.text && !cityIn.activeFocus; text: I18n.t("Automatic"); color: Theme.fgMuted }
                 }
             }
         }

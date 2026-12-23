@@ -6,16 +6,16 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Ventana «Acerca de este equipo» con la información del sistema.
+// "About This Computer" window with system information.
 Scope {
-    // ------------------------------------------------------ Acerca de este PC
+    // ------------------------------------------------------ About this PC
     LazyLoader {
         active: Shell.aboutOpen
 
         FloatingWindow {
             id: win
 
-            title: "Acerca de este equipo"
+            title: "About This Computer"
             implicitWidth: 460
             implicitHeight: 600
             minimumSize: Qt.size(400, 440)
@@ -29,7 +29,7 @@ Scope {
 
             Shortcut { sequence: "Escape"; onActivated: Shell.aboutOpen = false }
 
-            // Datos fijos del equipo, una sola vez al abrir
+            // Static machine data, read once on opening
             Process {
                 id: probe
                 command: ["sh", "-c", `. /etc/os-release
@@ -63,15 +63,15 @@ echo "session=$XDG_SESSION_TYPE"`]
             function gb(v: real): string { return v.toFixed(1).replace(".", ",") + " GB"; }
 
             readonly property var rows: [
-                { k: I18n.t("Equipo"), v: info.model || info.host || "—" },
-                { k: I18n.t("Nombre"), v: info.host || "—" },
-                { k: I18n.t("Procesador"), v: (info.cpu || "—") + (info.cores ? " (" + info.cores + " " + I18n.t("hilos") + ")" : "") },
-                { k: I18n.t("Gráficos"), v: info.gpu || "—" },
-                { k: I18n.t("Memoria"), v: SysInfo.ramTotalGb > 0 ? gb(SysInfo.ramUsedGb) + " " + I18n.t("usados de") + " " + gb(SysInfo.ramTotalGb) : "—" },
-                { k: I18n.t("Almacenamiento"), v: SysInfo.diskTotalGb > 0 ? Math.round(SysInfo.diskUsedGb) + " GB " + I18n.t("usados de") + " " + Math.round(SysInfo.diskTotalGb) + " GB" : "—" },
+                { k: I18n.t("Computer"), v: info.model || info.host || "—" },
+                { k: I18n.t("Name"), v: info.host || "—" },
+                { k: I18n.t("Processor"), v: (info.cpu || "—") + (info.cores ? " (" + info.cores + " " + I18n.t("threads") + ")" : "") },
+                { k: I18n.t("Graphics"), v: info.gpu || "—" },
+                { k: I18n.t("Memory"), v: SysInfo.ramTotalGb > 0 ? gb(SysInfo.ramUsedGb) + " " + I18n.t("used of") + " " + gb(SysInfo.ramTotalGb) : "—" },
+                { k: I18n.t("Storage"), v: SysInfo.diskTotalGb > 0 ? Math.round(SysInfo.diskUsedGb) + " GB " + I18n.t("used of") + " " + Math.round(SysInfo.diskTotalGb) + " GB" : "—" },
                 { k: "Kernel", v: info.kernel || "—" },
-                { k: I18n.t("Sesión"), v: info.session ? (info.session === "wayland" ? "Wayland" : info.session) : "—" },
-                { k: I18n.t("Encendido hace"), v: info.up ? uptime() : "—" },
+                { k: I18n.t("Session"), v: info.session ? (info.session === "wayland" ? "Wayland" : info.session) : "—" },
+                { k: I18n.t("Up for"), v: info.up ? uptime() : "—" },
             ]
 
             function copyText(): string {
@@ -100,7 +100,7 @@ echo "session=$XDG_SESSION_TYPE"`]
                 }
                 Txt {
                     Layout.alignment: Qt.AlignHCenter
-                    text: (win.info.os || "") + (win.info.ver ? " · versión " + win.info.ver : "")
+                    text: (win.info.os || "") + (win.info.ver ? " · version " + win.info.ver : "")
                     color: Theme.fgMuted
                     font.pixelSize: Theme.textSmall
                 }
@@ -153,7 +153,7 @@ echo "session=$XDG_SESSION_TYPE"`]
                     PillButton {
                         primary: true
                         icon: "content_copy"
-                        text: I18n.t("Copiar información")
+                        text: I18n.t("Copy information")
                         onClicked: Quickshell.execDetached(["wl-copy", win.copyText()])
                     }
                 }

@@ -6,9 +6,9 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Selector de fondos (Super + W): una tira flotante sobre la barra de tareas con
-// los fondos de Quantum y de tu carpeta Imágenes/Fondos, más claro/oscuro y
-// colores del fondo. Elegir uno cambia todo el sistema al instante.
+// Wallpaper picker (Super + W): a floating strip above the taskbar with
+// the Quantum wallpapers and those in your Pictures/Wallpapers folder, plus light/dark and
+// wallpaper colors. Choosing one changes the whole system instantly.
 PanelWindow {
     id: win
 
@@ -38,7 +38,7 @@ PanelWindow {
     readonly property string sysDir: current.indexOf("/usr/share/backgrounds/quantum/") === 0 || !current.startsWith("/")
         ? "/usr/share/backgrounds/quantum" : current.substring(0, current.lastIndexOf("/"))
 
-    // fondos del sistema + ~/Imágenes/Fondos (si existe)
+    // system wallpapers + ~/Imágenes/Fondos (if it exists)
     Process {
         id: lister
         command: ["sh", "-c", "for d in \"$1\" /usr/share/backgrounds/quantum \"$HOME/Imágenes/Fondos\" \"$HOME/Pictures/Wallpapers\"; do " +
@@ -49,7 +49,7 @@ PanelWindow {
     }
 
     function thumb(path: string): string {
-        // miniatura pre-generada si existe (thumbs/<nombre>.jpg), si no la imagen misma
+        // pre-generated thumbnail if it exists (thumbs/<name>.jpg), otherwise the image itself
         const dir = path.substring(0, path.lastIndexOf("/"));
         const name = path.substring(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
         return "file://" + dir + "/thumbs/" + name + ".jpg";
@@ -88,9 +88,9 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: 10
                 Icon { text: "wallpaper"; size: 22; fill: 1; color: Theme.primary }
-                Txt { text: I18n.t("Fondo de pantalla"); font.weight: Font.Bold; font.pixelSize: Theme.textLarge }
+                Txt { text: I18n.t("Wallpaper"); font.weight: Font.Bold; font.pixelSize: Theme.textLarge }
                 Item { Layout.fillWidth: true }
-                // claro / oscuro
+                // light / dark
                 Rectangle {
                     implicitWidth: modeRow.implicitWidth + 24; implicitHeight: 36; radius: 18
                     color: Theme.glassTile
@@ -99,7 +99,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         spacing: 4
                         Repeater {
-                            model: [{ m: "dark", i: "dark_mode", t: I18n.t("Oscuro") }, { m: "light", i: "light_mode", t: I18n.t("Claro") }]
+                            model: [{ m: "dark", i: "dark_mode", t: I18n.t("Dark") }, { m: "light", i: "light_mode", t: I18n.t("Light") }]
                             Rectangle {
                                 required property var modelData
                                 readonly property bool on: Settings.appearance.mode === modelData.m
@@ -118,7 +118,7 @@ PanelWindow {
                         }
                     }
                 }
-                // colores del fondo
+                // wallpaper colors
                 Rectangle {
                     readonly property bool on: Settings.appearance.dynamicColors
                     implicitWidth: dynRow.implicitWidth + 24; implicitHeight: 36; radius: 18
@@ -130,13 +130,13 @@ PanelWindow {
                         anchors.centerIn: parent
                         spacing: 6
                         Icon { text: "palette"; size: 16; fill: parent.parent.on ? 1 : 0; color: parent.parent.on ? Theme.primary : Theme.fg }
-                        Txt { text: I18n.t("Colores del fondo"); font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
+                        Txt { text: I18n.t("Wallpaper colors"); font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Settings.set("appearance", "dynamicColors", !parent.on) }
                 }
             }
 
-            // miniaturas
+            // thumbnails
             Flickable {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -146,7 +146,7 @@ PanelWindow {
                 Row {
                     id: row
                     spacing: 14
-                    // Fondo vivo: el átomo de Quantum animado
+                    // Live background: the animated Quantum atom
                     Rectangle {
                         id: liveTile
                         readonly property bool on: Settings.appearance.wallpaper === "quantum:live"
@@ -163,7 +163,7 @@ PanelWindow {
                             anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 8
                             width: liveT.implicitWidth + 16; height: 24; radius: 12
                             color: Qt.rgba(0, 0, 0, 0.55)
-                            Txt { id: liveT; anchors.centerIn: parent; text: I18n.t("Fondo vivo"); font.pixelSize: Theme.textSmall; font.weight: Font.Bold; color: "white" }
+                            Txt { id: liveT; anchors.centerIn: parent; text: I18n.t("Live wallpaper"); font.pixelSize: Theme.textSmall; font.weight: Font.Bold; color: "white" }
                         }
                         MouseArea {
                             id: liveArea
@@ -185,7 +185,7 @@ PanelWindow {
                             border.width: on ? 3 : 0
                             border.color: Theme.primary
                             clip: true
-                            // entrada escalonada
+                            // staggered entrance
                             opacity: Math.min(1, Math.max(0, win.progress * 3 - index * 0.25))
                             scale: (tileArea.containsMouse ? 1.05 : 1) * (0.9 + 0.1 * Math.min(1, win.progress))
                             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -197,14 +197,14 @@ PanelWindow {
                                 sourceSize: Qt.size(480, 280)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
-                                // los videos no se pueden mostrar como imagen: esperan a que se cree la miniatura
+                                // videos cannot be shown as images: they wait for the thumbnail to be created
                                 onStatusChanged: if (status === Image.Error && !Wallpaper.isVideo(tile.modelData)) source = "file://" + tile.modelData
                                 Connections {
                                     target: Wallpaper
                                     function onThumbsReady(): void { th.source = ""; th.source = win.thumb(tile.modelData); }
                                 }
                             }
-                            // insignia de video
+                            // video badge
                             Rectangle {
                                 visible: Wallpaper.isVideo(tile.modelData)
                                 anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 8

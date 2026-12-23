@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 
-// Botón grande del centro de control (Wi-Fi, Bluetooth, etc.).
+// Large control center button (Wi-Fi, Bluetooth, etc.).
 Rectangle {
     id: root
 
@@ -10,7 +10,7 @@ Rectangle {
     property string title
     property string subtitle
     property bool on: false
-    property bool moreVisible: false   // muestra el botón de la derecha
+    property bool moreVisible: false   // shows the right-hand button
     signal toggled
     signal more
 
@@ -65,7 +65,7 @@ Rectangle {
         }
     }
 
-    // Botón de la derecha (opcional): abre los detalles del tile
+    // Right-hand button (optional): opens the tile details
     IconButton {
         anchors.right: parent.right
         anchors.rightMargin: 4

@@ -16,20 +16,20 @@ Singleton {
     readonly property var all: adapter ? adapter.devices.values : []
     readonly property var connected: all.filter(d => d.connected)
 
-    // Dispositivos para la página Bluetooth: emparejados primero, luego los
-    // encontrados con nombre real (los que solo tienen la MAC se ocultan).
+    // Devices for the Bluetooth page: paired first, then those
+    // found with a real name (ones with only the MAC are hidden).
     readonly property var paired: all.filter(d => d.paired || d.bonded)
         .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
     readonly property var nearby: all.filter(d => !(d.paired || d.bonded) && root.named(d))
         .sort((a, b) => a.name.localeCompare(b.name))
 
-    readonly property string label: !available ? I18n.t("No disponible") : !enabled ? I18n.t("Apagado") : connected.length > 0 ? connected[0].name : I18n.t("Encendido")
+    readonly property string label: !available ? I18n.t("Not available") : !enabled ? I18n.t("Off") : connected.length > 0 ? connected[0].name : I18n.t("On")
     readonly property string icon: !enabled ? "bluetooth_disabled" : connected.length > 0 ? "bluetooth_connected" : "bluetooth"
 
-    // Mensaje de la última acción (como Net.status)
+    // Message of the last action (like Net.status)
     property string status: ""
     property bool statusError: false
-    // Dispositivo que se está emparejando, para conectarlo al terminar
+    // Device being paired, to connect it when done
     property var pairingTarget: null
 
     function toggle(): void {
@@ -37,7 +37,7 @@ Singleton {
             adapter.enabled = !adapter.enabled;
     }
 
-    // BlueZ usa la MAC (AA-BB-...) como nombre cuando no conoce el real
+    // BlueZ uses the MAC (AA-BB-...) as the name when it does not know the real one
     function named(d: var): bool {
         return d.name !== "" && !/^([0-9A-F]{2}[:-]){5}[0-9A-F]{2}$/i.test(d.name);
     }
@@ -52,7 +52,7 @@ Singleton {
             adapter.discovering = false;
     }
 
-    // Botón «actualizar»: reinicia la búsqueda para volver a listar dispositivos cercanos.
+    // "Refresh" button: restarts the search to list nearby devices again.
     function refresh(): void {
         if (!adapter || !adapter.enabled)
             return;
@@ -71,20 +71,20 @@ Singleton {
         return d.pairing || d.state === BluetoothDeviceState.Connecting || d.state === BluetoothDeviceState.Disconnecting;
     }
 
-    // Clic en un dispositivo: conectar/desconectar, o emparejar si es nuevo
+    // Click on a device: connect/disconnect, or pair if new
     function activate(d: var): void {
         if (!d || busy(d))
             return;
         if (d.connected) {
             d.disconnect();
-            setStatus(I18n.t("Desconectado de ") + d.name, false);
+            setStatus(I18n.t("Disconnected from ") + d.name, false);
         } else if (d.paired || d.bonded) {
             d.connect();
         } else {
             pairingTarget = d;
             d.trusted = true;
             d.pair();
-            setStatus(I18n.t("Emparejando con ") + d.name + "…", false);
+            setStatus(I18n.t("Pairing with ") + d.name + "…", false);
         }
     }
 
@@ -93,7 +93,7 @@ Singleton {
             return;
         const n = d.name;
         d.forget();
-        setStatus(I18n.t("Olvidado: ") + n, false);
+        setStatus(I18n.t("Forgot: ") + n, false);
     }
 
     function deviceIcon(d: var): string {
@@ -119,16 +119,16 @@ Singleton {
 
     function hint(d: var): string {
         if (d.pairing)
-            return I18n.t("Emparejando…");
+            return I18n.t("Pairing…");
         if (d.state === BluetoothDeviceState.Connecting)
-            return I18n.t("Conectando…");
+            return I18n.t("Connecting…");
         if (d.state === BluetoothDeviceState.Disconnecting)
-            return I18n.t("Desconectando…");
+            return I18n.t("Disconnecting…");
         if (d.connected)
-            return d.batteryAvailable ? I18n.t("Conectado") + " · " + Math.round(d.battery * 100) + "%" : I18n.t("Conectado");
+            return d.batteryAvailable ? I18n.t("Connected") + " · " + Math.round(d.battery * 100) + "%" : I18n.t("Connected");
         if (d.paired || d.bonded)
-            return I18n.t("Emparejado");
-        return I18n.t("Toca para emparejar");
+            return I18n.t("Paired");
+        return I18n.t("Click to pair");
     }
 
     Timer {
@@ -137,7 +137,7 @@ Singleton {
         onTriggered: root.status = ""
     }
 
-    // Al terminar de emparejar: conectar (o avisar del fallo)
+    // When pairing finishes: connect (or report the failure)
     Connections {
         target: root.pairingTarget
         function onPairingChanged(): void {
@@ -147,16 +147,16 @@ Singleton {
             root.pairingTarget = null;
             if (d.paired || d.bonded) {
                 d.connect();
-                root.setStatus(I18n.t("Emparejado con ") + d.name, false);
+                root.setStatus(I18n.t("Paired with ") + d.name, false);
             } else {
-                root.setStatus(I18n.t("No se pudo emparejar con ") + d.name, true);
+                root.setStatus(I18n.t("Could not pair with ") + d.name, true);
                 Sounds.play("error-network");
                 if (!Shell.controlCenterOpen && !Shell.personalizeOpen) Sounds.toast(I18n.t("Bluetooth"), root.status, "bluetooth-disabled");
             }
         }
     }
 
-    // La búsqueda solo corre mientras la página Bluetooth está abierta
+    // The search only runs while the Bluetooth page is open
     Connections {
         target: Shell
         function onBtPageChanged(): void {
@@ -167,7 +167,7 @@ Singleton {
         }
     }
 
-    // Si se enciende el adaptador con la página abierta, empezar a buscar
+    // If the adapter is turned on with the page open, start searching
     Connections {
         target: root.adapter
         function onEnabledChanged(): void {
@@ -176,7 +176,7 @@ Singleton {
         }
     }
 
-    // Automatización y pruebas: qs -c caelestia ipc call bt <función>
+    // Automation and tests: qs -c caelestia ipc call bt <function>
     IpcHandler {
         target: "bt"
         function scan(): void { root.startScan(); }

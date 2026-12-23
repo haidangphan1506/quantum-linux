@@ -6,9 +6,9 @@ import Quickshell.Io
 import Quickshell.Networking
 import qs.services
 
-// Estado de la red: dispositivos, Wi-Fi y lista de redes visibles.
-// Las redes las da NetworkManager a través de Quickshell (el mismo origen que
-// usa el resto del shell), así que no hace falta nmcli ni analizar texto.
+// Network state: devices, Wi-Fi and list of visible networks.
+// NetworkManager provides the networks through Quickshell (the same source the
+// rest of the shell uses), so no nmcli or text parsing is needed.
 Singleton {
     id: root
 
@@ -16,7 +16,7 @@ Singleton {
     readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property bool wired: devices.some(d => d.type === DeviceType.Wired && d.connected)
     readonly property bool wifiEnabled: Networking.wifiEnabled
-    // Quickshell solo lista redes con el escáner encendido; sin él se usa nmcli (nmNetworks).
+    // Quickshell only lists networks with the scanner on; without it nmcli is used (nmNetworks).
     readonly property var wifi: !wifiEnabled ? null
         : (wifiDevice?.networks.values.find(n => n.connected) ?? nmNetworks.find(n => n.connected) ?? null)
     readonly property real strength: wifi?.signalStrength ?? 0
@@ -24,16 +24,16 @@ Singleton {
     readonly property bool hasDevice: wifiDevice !== null
     readonly property string connectedName: demo ? demoConnected : (wifi?.name ?? "")
 
-    // QUANTUM_DEMO_WIFI reemplaza el nombre de la red en capturas y videos
+    // QUANTUM_DEMO_WIFI replaces the network name in screenshots and videos
     readonly property string demoName: Quickshell.env("QUANTUM_DEMO_WIFI") ?? ""
     readonly property string label: {
         if (wired)
-            return I18n.t("Cable");
+            return I18n.t("Ethernet");
         if (demo)
-            return demoConnected || demoName || I18n.t("Sin conexión");
+            return demoConnected || demoName || I18n.t("No connection");
         if (wifi)
             return demoName || wifi.name;
-        return wifiEnabled ? I18n.t("Sin conexión") : I18n.t("Wi-Fi apagado");
+        return wifiEnabled ? I18n.t("No connection") : I18n.t("Wi-Fi off");
     }
     readonly property string icon: {
         if (wired)
@@ -42,7 +42,7 @@ Singleton {
             return "wifi_off";
         if (!wifi)
             return "wifi_find";
-        // signalStrength puede venir en 0..1 o 0..100 según el backend
+        // signalStrength may come in 0..1 or 0..100 depending on the backend
         const s = strength > 1 ? strength / 100 : strength;
         return s > 0.66 ? "wifi" : s > 0.33 ? "wifi_2_bar" : "wifi_1_bar";
     }
@@ -52,30 +52,30 @@ Singleton {
     }
 
     // ------------------------------------------------------------------
-    // Lista de redes
+    // Network list
     // ------------------------------------------------------------------
 
-    // Modo demo (solo pruebas y capturas): QUANTUM_DEMO_WIFI_LIST=<archivo> con
-    // una red por línea: "SSID | señal | seguridad | conectada". Con esto se
-    // puede probar la lista sin tocar la red real del equipo.
+    // Demo mode (tests and screenshots only): QUANTUM_DEMO_WIFI_LIST=<file> with
+    // one network per line: "SSID | signal | security | connected". With this you
+    // can test the list without touching the machine's real network.
     readonly property string demoPath: Quickshell.env("QUANTUM_DEMO_WIFI_LIST") ?? ""
     readonly property bool demo: demoPath !== ""
     property var demoNetworks: []
     property string demoConnected: ""
 
-    // Redes que ve NetworkManager. Solo aparecen mientras el escáner está activo.
+    // Networks NetworkManager sees. They only appear while the scanner is active.
     readonly property var qsNetworks: wifiDevice?.networks.values ?? []
     readonly property var networks: demo ? demoNetworks : (qsNetworks.length > 0 ? qsNetworks : (wifiEnabled ? nmNetworks : []))
 
     property bool scanning: false
     property bool connecting: false
-    property string pendingSsid: ""     // red que espera la contraseña
+    property string pendingSsid: ""     // network waiting for the password
     property string password: ""
-    property string status: ""          // mensaje para el usuario
+    property string status: ""          // message for the user
     property bool statusError: false
-    property var tracked: null          // red con la que se está conectando
+    property var tracked: null          // network being connected to
 
-    // Tipo de seguridad: "open", "psk", "enterprise", "wep" o "unknown".
+    // Security type: "open", "psk", "enterprise", "wep" or "unknown".
     function securityKind(net: var): string {
         const sec = net?.security ?? WifiSecurityType.Unknown;
         if (sec === WifiSecurityType.Open || sec === WifiSecurityType.Owe)
@@ -89,7 +89,7 @@ Singleton {
         return "unknown";
     }
 
-    // Señal de la red en 0..100 (NetworkManager la da en 0..1).
+    // Network signal in 0..100 (NetworkManager gives it in 0..1).
     function signalOf(net: var): int {
         const s = net?.signalStrength ?? 0;
         return Math.round(s > 1 ? s : s * 100);
@@ -109,10 +109,10 @@ Singleton {
     }
 
     // ------------------------------------------------------------------
-    // Escáner
+    // Scanner
     // ------------------------------------------------------------------
 
-    // Enciende el escáner: es lo que hace que NetworkManager liste las redes.
+    // Turns the scanner on: that is what makes NetworkManager list networks.
     function startScan(): void {
         if (demo) {
             if (demoNetworks.length === 0)
@@ -136,13 +136,13 @@ Singleton {
         scanning = false;
     }
 
-    // Apagar el escáner al salir de la página Wi-Fi hace que NetworkManager vacíe la lista justo
-    // mientras se destruyen las filas (~0,5 s de CPU). Se difiere; startScan() lo cancela.
+    // Turning the scanner off on leaving the Wi-Fi page makes NetworkManager empty the list right
+    // while the rows are being destroyed (~0.5 s of CPU). It is deferred; startScan() cancels it.
     function stopScanLater(): void { stopScanTimer.restart(); }
     Timer { id: stopScanTimer; interval: 4000; onTriggered: root.stopScan() }
 
-    // Botón «actualizar»: pide un escaneo nuevo a NetworkManager y reinicia el escáner
-    // (si ya estaba encendido, startScan() no haría nada).
+    // "Refresh" button: requests a new scan from NetworkManager and restarts the scanner
+    // (if already on, startScan() would do nothing).
     function refresh(): void {
         if (demo) {
             demoNetworks = [];
@@ -162,14 +162,14 @@ Singleton {
     Timer { id: restartScanTimer; interval: 300; onTriggered: root.startScan() }
 
     // ------------------------------------------------------------------
-    // Conexión
+    // Connection
     // ------------------------------------------------------------------
 
-    // Clic en una red: se conecta si se puede; si pide contraseña, la espera.
+    // Click on a network: connects if possible; if it needs a password, waits for it.
     function select(ssid: string): void {
         const net = find(ssid);
         if (!net) {
-            setStatus(I18n.t("La red ya no está disponible"), true);
+            setStatus(I18n.t("The network is no longer available"), true);
             return;
         }
         if (net.connected === true) {
@@ -188,11 +188,11 @@ Singleton {
             return;
         }
         setStatus(kind === "enterprise"
-            ? I18n.t("Las redes empresariales se configuran en el editor de conexiones")
-            : I18n.t("Esta red no se puede conectar desde aquí"), true);
+            ? I18n.t("Enterprise networks are set up in the connection editor")
+            : I18n.t("This network cannot be connected from here"), true);
     }
 
-    // Conecta con la contraseña escrita.
+    // Connects with the typed password.
     function connectPending(): void {
         const net = find(pendingSsid);
         if (!net) {
@@ -200,7 +200,7 @@ Singleton {
             return;
         }
         if (password.trim() === "") {
-            setStatus(I18n.t("Escribe la contraseña de la red"), true);
+            setStatus(I18n.t("Enter the network password"), true);
             return;
         }
         if (demo) {
@@ -211,7 +211,7 @@ Singleton {
         password = "";
         tracked = net;
         connecting = true;
-        setStatus(I18n.t("Conectando a ") + net.name + "…", false);
+        setStatus(I18n.t("Connecting to ") + net.name + "…", false);
         net.connectWithPsk(psk);
     }
 
@@ -227,7 +227,7 @@ Singleton {
         }
         tracked = net;
         connecting = true;
-        setStatus(I18n.t("Conectando a ") + net.name + "…", false);
+        setStatus(I18n.t("Connecting to ") + net.name + "…", false);
         net.connect();
     }
 
@@ -240,10 +240,10 @@ Singleton {
             return;
         }
         net.disconnect();
-        setStatus(I18n.t("Desconectado de ") + net.name, false);
+        setStatus(I18n.t("Disconnected from ") + net.name, false);
     }
 
-    // NetworkManager avisó de que la conexión falló.
+    // NetworkManager reported that the connection failed.
     function onFailed(reason: int): void {
         connecting = false;
         const net = tracked;
@@ -252,24 +252,24 @@ Singleton {
         case ConnectionFailReason.NoSecrets:
             pendingSsid = ssid;
             password = "";
-            setStatus(I18n.t("Escribe la contraseña para conectarte"), false);
+            setStatus(I18n.t("Enter the password to connect"), false);
             return;
         case ConnectionFailReason.WifiAuthTimeout:
-            setStatus(I18n.t("La contraseña no es correcta o la señal es muy débil"), true);
+            setStatus(I18n.t("The password is wrong or the signal is too weak"), true);
             break;
         case ConnectionFailReason.WifiNetworkLost:
-            setStatus(I18n.t("La red ya no está disponible"), true);
+            setStatus(I18n.t("The network is no longer available"), true);
             break;
         case ConnectionFailReason.WifiClientDisconnected:
-            setStatus(I18n.t("Se perdió la conexión con la red"), true);
+            setStatus(I18n.t("Lost connection to the network"), true);
             break;
         case ConnectionFailReason.WifiClientFailed:
-            setStatus(I18n.t("No se pudo conectar a la red"), true);
+            setStatus(I18n.t("Could not connect to the network"), true);
             break;
         default:
-            setStatus(I18n.t("No se pudo conectar a ") + ssid, true);
+            setStatus(I18n.t("Could not connect to ") + ssid, true);
         }
-        // Si la red pide contraseña, la dejamos lista para reintentar.
+        // If the network needs a password, leave it ready to retry.
         if (net && securityKind(net) === "psk")
             pendingSsid = ssid;
         Sounds.play("error-network");
@@ -277,12 +277,12 @@ Singleton {
     }
 
     // ------------------------------------------------------------------
-    // nmcli: estado y lista de redes sin depender del escáner de Quickshell
+    // nmcli: state and network list without depending on Quickshell's scanner
     // ------------------------------------------------------------------
 
     property var nmNetworks: []
 
-    // Campos de `nmcli -t`: separados por ":" y los ":" del SSID vienen como "\:".
+    // Fields of `nmcli -t`: separated by ":" and the ":" in the SSID come as "\:".
     function nmSplit(line: string): var {
         const out = [];
         let cur = "";
@@ -398,22 +398,22 @@ Singleton {
             root.connecting = false;
             if (code === 0) {
                 root.pendingSsid = "";
-                root.setStatus(I18n.t("Conectado a ") + (root.tracked?.name ?? ""), false);
+                root.setStatus(I18n.t("Connected to ") + (root.tracked?.name ?? ""), false);
             } else {
                 const bad = /secrets|password/i.test(nmConnectErr.text);
                 if (bad && root.tracked)
                     root.pendingSsid = root.tracked.name;
-                root.setStatus(I18n.t("No se pudo conectar a ") + (root.tracked?.name ?? ""), true);
+                root.setStatus(I18n.t("Could not connect to ") + (root.tracked?.name ?? ""), true);
             }
             root.nmRefresh();
         }
     }
 
     // ------------------------------------------------------------------
-    // Modo demo
+    // Demo mode
     // ------------------------------------------------------------------
 
-    // Formato del archivo: "SSID | señal | seguridad | conectada" (una por línea).
+    // File format: "SSID | signal | security | connected" (one per line).
     function parseDemo(text: string): var {
         const out = [];
         for (const raw of text.split("\n")) {
@@ -451,7 +451,7 @@ Singleton {
         });
         pendingSsid = "";
         password = "";
-        setStatus(I18n.t("Conectado a ") + ssid, false);
+        setStatus(I18n.t("Connected to ") + ssid, false);
     }
 
     function demoDisconnect(ssid: string): void {
@@ -462,12 +462,12 @@ Singleton {
             copy.known = false;
             return copy;
         });
-        setStatus(I18n.t("Desconectado de ") + ssid, false);
+        setStatus(I18n.t("Disconnected from ") + ssid, false);
     }
 
     // ------------------------------------------------------------------
 
-    // El escáner solo funciona mientras la página de Wi-Fi está abierta.
+    // The scanner only works while the Wi-Fi page is open.
     Connections {
         target: Shell
         function onWifiPageChanged(): void {
@@ -478,7 +478,7 @@ Singleton {
         }
     }
 
-    // Avisos de la red con la que se está conectando
+    // Notices of the network being connected to
     Connections {
         target: root.tracked
         function onStateChanged(): void {
@@ -488,7 +488,7 @@ Singleton {
             if (net.state === ConnectionState.Connected) {
                 root.connecting = false;
                 root.pendingSsid = "";
-                root.setStatus(I18n.t("Conectado a ") + net.name, false);
+                root.setStatus(I18n.t("Connected to ") + net.name, false);
             } else if (net.state === ConnectionState.Disconnected) {
                 root.connecting = false;
             }
@@ -498,7 +498,7 @@ Singleton {
         }
     }
 
-    // Lectura de la lista de demostración
+    // Reading the demo list
     Process {
         id: demoProc
         stdout: StdioCollector {
@@ -512,14 +512,14 @@ Singleton {
         onExited: code => {
             if (code !== 0) {
                 root.demoNetworks = [];
-                root.setStatus(I18n.t("No se pudo leer la lista de redes de prueba"), true);
+                root.setStatus(I18n.t("Could not read the test network list"), true);
                 return;
             }
             root.demoNetworks = root.parseDemo(demoOut.text);
         }
     }
 
-    // Automatización y pruebas: qs -c quantum ipc call net <función>
+    // Automation and tests: qs -c quantum ipc call net <function>
     IpcHandler {
         target: "net"
         function scan(): void { root.startScan(); }

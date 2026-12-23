@@ -3,7 +3,7 @@ import QtQuick.Effects
 import qs.services
 import qs.components
 
-// Uso del sistema: CPU (con temperatura), RAM y disco, como «gotas» que se llenan.
+// System usage: CPU (with temperature), RAM and disk, as "drops" that fill up.
 LockCard {
     id: card
     implicitHeight: 190
@@ -23,14 +23,14 @@ LockCard {
                 required property var modelData
                 required property int index
                 width: Math.min(118, (card.width - 44 - 36) / 3); height: width
-                // forma de fondo
+                // background shape
                 Rectangle {
                     id: shape
                     anchors.fill: parent
                     radius: width * 0.34
                     color: Qt.rgba(blob.modelData.c.r, blob.modelData.c.g, blob.modelData.c.b, 0.28)
                 }
-                // líquido con olas (un cuadrado redondeado gigante que gira), recortado a la forma
+                // liquid with waves (a giant rotating rounded square), clipped to the shape
                 Item {
                     anchors.fill: parent
                     layer.enabled: true

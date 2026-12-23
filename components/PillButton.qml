@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Botón con texto (y opcionalmente ícono). `primary` lo pinta con el acento.
+// Button with text (and optionally an icon). `primary` paints it with the accent.
 Rectangle {
     id: root
 

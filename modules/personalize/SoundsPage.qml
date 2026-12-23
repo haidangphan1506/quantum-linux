@@ -4,23 +4,23 @@ import Quickshell.Services.Pipewire
 import qs.services
 import qs.components
 
-// Sonido como en Ajustes del Sistema de macOS: «Efectos de sonido» (sonido de alerta,
-// volumen de alertas, al iniciar, efectos de la interfaz, al cambiar el volumen) y
-// «Salida y entrada» con pestañas, la lista de dispositivos y su volumen.
+// Sound as in macOS System Settings: "Sound Effects" (alert sound,
+// alert volume, at startup, interface effects, on volume change) and
+// "Output & Input" with tabs, the device list and its volume.
 ColumnLayout {
     id: page
     spacing: 16
 
-    // dispositivos de audio de verdad (no las apps que suenan)
+    // real audio devices (not the apps playing)
     readonly property var outputs: Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream)
     readonly property var inputs: Pipewire.nodes.values.filter(n => n.audio && !n.isSink && !n.isStream)
     property string tab: "output"
     readonly property real micVolume: Audio.source?.audio?.volume ?? 0
 
     Group {
-        title: I18n.t("Efectos de sonido")
+        title: I18n.t("Sound Effects")
         OptionRow {
-            title: I18n.t("Sonido de alerta")
+            title: I18n.t("Alert sound")
             RowLayout {
                 spacing: 6
                 IconButton {
@@ -36,7 +36,7 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Volumen de alertas")
+            title: I18n.t("Alert volume")
             Slider {
                 implicitWidth: 240
                 from: 0; to: 1; step: 0.02
@@ -46,24 +46,24 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Reproducir sonido al iniciar sesión")
+            title: I18n.t("Play sound on startup")
             Toggle { checked: Settings.sounds.startup; onToggled: c => Settings.set("sounds", "startup", c) }
         }
         OptionRow {
-            title: I18n.t("Reproducir efectos de sonido de la interfaz")
-            help: I18n.t("Notificaciones, bloqueo, errores y clics de la barra rápida.")
+            title: I18n.t("Play user interface sound effects")
+            help: I18n.t("Notifications, lock, errors and quick-settings clicks.")
             Toggle { checked: Settings.sounds.enabled; onToggled: c => Settings.set("sounds", "enabled", c) }
         }
         OptionRow {
-            title: I18n.t("Sonar al cambiar el volumen")
+            title: I18n.t("Play feedback when volume is changed")
             Toggle { checked: Settings.sounds.volumeFeedback; onToggled: c => Settings.set("sounds", "volumeFeedback", c) }
         }
     }
 
-    // ---------------------------------------------------- salida y entrada
-    Txt { Layout.fillWidth: true; Layout.topMargin: 8; Layout.bottomMargin: -10; Layout.leftMargin: 4; text: I18n.t("Salida y entrada"); font.weight: Font.Bold }
+    // ---------------------------------------------------- output and input
+    Txt { Layout.fillWidth: true; Layout.topMargin: 8; Layout.bottomMargin: -10; Layout.leftMargin: 4; text: I18n.t("Output & Input"); font.weight: Font.Bold }
 
-    // pestañas a todo el ancho: la elegida en una pastilla blanca (como macOS)
+    // full-width tabs: the chosen one in a white pill (like macOS)
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 28
@@ -73,7 +73,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 2
             Repeater {
-                model: [{ v: "output", t: I18n.t("Salida") }, { v: "input", t: I18n.t("Entrada") }]
+                model: [{ v: "output", t: I18n.t("Output") }, { v: "input", t: I18n.t("Input") }]
                 Rectangle {
                     id: tb
                     required property var modelData
@@ -109,7 +109,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
-                Txt { Layout.fillWidth: true; text: page.tab === "output" ? I18n.t("Volumen de salida") : I18n.t("Volumen de entrada") }
+                Txt { Layout.fillWidth: true; text: page.tab === "output" ? I18n.t("Output volume") : I18n.t("Input volume") }
                 Slider {
                     visible: page.tab === "output"
                     implicitWidth: 260
@@ -127,7 +127,7 @@ ColumnLayout {
                     onMoved: v => { if (Audio.source?.audio) Audio.source.audio.volume = v; }
                 }
             }
-            // casilla «Silencio» debajo, a la derecha
+            // "Mute" checkbox below, on the right
             RowLayout {
                 id: mute
                 Layout.alignment: Qt.AlignRight
@@ -139,7 +139,7 @@ ColumnLayout {
                     border.width: 1; border.color: mute.on ? Theme.accent : Theme.alpha(Theme.fg, 0.35)
                     Icon { anchors.centerIn: parent; visible: mute.on; text: "check"; size: 12; color: "white" }
                 }
-                Txt { text: I18n.t("Silencio") }
+                Txt { text: I18n.t("Mute") }
                 TapHandler { onTapped: page.tab === "output" ? Audio.toggleMute() : Audio.toggleMic() }
             }
         }

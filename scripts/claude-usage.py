@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Uso de Claude Code para la barra de Quantum. Salida: un objeto JSON con:
-#  - session: la sesión más reciente (contexto, coste, líneas…), según claude-statusline.py
-#  - limits:  % usado de la ventana de 5 h y de 7 días (solo suscriptores; viene del statusLine)
-#  - block / week: tokens sumados de los registros locales (~/.claude/projects), de respaldo
-#    (ventana de 5 h como ccusage y 7 días). tokens = input + output + creación de caché;
-#    además desglose (entrada/salida/caché), tokens por modelo, por día y ritmo (tokens/h).
+# Claude Code usage for the Quantum bar. Output: a JSON object with:
+#  - session: the most recent session (context, cost, lines…), according to claude-statusline.py
+#  - limits:  % used of the 5 h and 7 day windows (subscribers only; comes from the statusLine)
+#  - block / week: tokens summed from local logs (~/.claude/projects), as a fallback
+#    (5 h window like ccusage, and 7 days). tokens = input + output + cache creation;
+#    plus breakdown (input/output/cache), tokens per model, per day and pace (tokens/h).
 import glob
 import json
 import os
@@ -16,14 +16,14 @@ from datetime import datetime
 PROJECTS = os.path.expanduser("~/.claude/projects")
 STATE = os.path.expanduser("~/.local/state/quantum/claude")
 API_CACHE = os.path.join(STATE, "api-usage.cache")
-API_TTL = 600  # s: cada cuánto se consulta la API cuando no hay sesión de Claude Code activa
+API_TTL = 600  # s: how often the API is queried when no Claude Code session is active
 CREDS = os.path.expanduser("~/.claude/.credentials.json")
-WEEK_START_DAY = 2  # miércoles (lunes = 0)
-RESET_HOUR = 4  # hora local a la que se reinicia el límite cada día
+WEEK_START_DAY = 2  # Wednesday (Monday = 0)
+RESET_HOUR = 4  # local time at which the limit resets each day
 BLOCK = 5 * 3600
 WEEK = 7 * 24 * 3600
-CACHE_TTL_5M = 300    # s: caché de prompt efímero por defecto de Anthropic
-CACHE_TTL_1H = 3600   # s: caché de 1 h (si la respuesta lo escribió así)
+CACHE_TTL_5M = 300    # s: Anthropic's default ephemeral prompt cache
+CACHE_TTL_1H = 3600   # s: 1 h cache (if the response wrote it that way)
 
 
 def parse_ts(s):
@@ -46,7 +46,7 @@ def _add(acc, e):
 
 def log_usage(now):
     since = now - WEEK
-    # id de mensaje -> entrada; las entradas en streaming repiten el id, gana la última
+    # message id -> entry; streaming entries repeat the id, the last wins
     msgs = {}
     for path in glob.glob(os.path.join(PROJECTS, "**", "*.jsonl"), recursive=True):
         try:
@@ -73,7 +73,7 @@ def log_usage(now):
                         "output": u.get("output_tokens") or 0,
                         "cache_write": u.get("cache_creation_input_tokens") or 0,
                         "cache_read": u.get("cache_read_input_tokens") or 0,
-                        # TTL del caché escrito en esta respuesta: 1 h si se pidió, si no 5 min
+                        # TTL of the cache written in this response: 1 h if requested, otherwise 5 min
                         "ttl": CACHE_TTL_1H if cc.get("ephemeral_1h_input_tokens") else CACHE_TTL_5M,
                     }
                     e["tok"] = e["input"] + e["output"] + e["cache_write"]
@@ -100,10 +100,10 @@ def log_usage(now):
         block.update({k: cur[k] for k in _blank()})
         block["reset"] = int(cur["end"])
         block["start"] = int(cur["start"])
-        hours = max((now - cur["first"]) / 3600, 1 / 6)  # mínimo 10 min para no disparar la tasa
+        hours = max((now - cur["first"]) / 3600, 1 / 6)  # at least 10 min so the rate does not spike
         block["burn_per_h"] = int(cur["tokens"] / hours)
 
-    # Ciclo diario: el límite del usuario se reinicia cada día a las 04:00 (hora local)
+    # Daily cycle: the user's limit resets every day at 04:00 (local time)
     d4 = datetime.fromtimestamp(now).replace(hour=RESET_HOUR, minute=0, second=0, microsecond=0).timestamp()
     if d4 > now:
         d4 -= 86400
@@ -120,7 +120,7 @@ def log_usage(now):
                 mm["msgs"] += 1
     since["models"] = sorted(since["models"].values(), key=lambda m: m["tokens"], reverse=True)
 
-    # Semana: empieza el último miércoles a las 04:00; 7 columnas (mié … mar), las futuras a 0
+    # Week: starts last Wednesday at 04:00; 7 columns (Wed … Tue), future ones at 0
     w0 = d4 - ((datetime.fromtimestamp(d4).weekday() - WEEK_START_DAY) % 7) * 86400
     w0 = datetime.fromtimestamp(w0).replace(hour=RESET_HOUR, minute=0, second=0, microsecond=0).timestamp()
     week = _blank()
@@ -132,7 +132,7 @@ def log_usage(now):
             continue
         _add(week, e)
         name = e["model"] or "?"
-        if name.startswith("<"):  # mensajes sintéticos
+        if name.startswith("<"):  # synthetic messages
             continue
         mm = models.setdefault(name, {"model": name, "tokens": 0, "msgs": 0})
         mm["tokens"] += e["tok"]
@@ -143,8 +143,8 @@ def log_usage(now):
     week["daily"] = daily
     week["models"] = sorted(models.values(), key=lambda m: m["tokens"], reverse=True)
 
-    # Caché del prompt: cada respuesta que lee o escribe caché la renueva, así que el último
-    # uso de caché fija cuándo caduca. Tiempo restante = TTL - (ahora - último uso).
+    # Prompt cache: each response that reads or writes cache renews it, so the last
+    # cache use sets when it expires. Time left = TTL - (now - last use).
     cache = {"last": 0, "ttl": CACHE_TTL_5M, "left": 0}
     for e in reversed(entries):
         if e["cache_write"] or e["cache_read"]:
@@ -156,9 +156,9 @@ def log_usage(now):
 
 
 def api_limits(now):
-    """% de las ventanas 5 h / 7 d leído de la API de Anthropic (con el token de Claude Code),
-    como mucho cada API_TTL s. Sirve cuando no hay ninguna sesión escribiendo el statusLine.
-    Si falla (sin red, token caducado, 429) se devuelve la última lectura guardada."""
+    """% of the 5 h / 7 d windows read from the Anthropic API (with the Claude Code token),
+    at most every API_TTL s. Useful when no session is writing the statusLine.
+    If it fails (no network, expired token, 429) the last saved reading is returned."""
     cache = {}
     try:
         with open(API_CACHE, encoding="utf-8") as f:
@@ -166,7 +166,7 @@ def api_limits(now):
     except (OSError, ValueError):
         pass
     if now - cache.get("tried", 0) >= API_TTL:
-        cache["tried"] = now  # también si falla: no insistir antes de API_TTL
+        cache["tried"] = now  # also on failure: do not retry before API_TTL
         try:
             with open(CREDS, encoding="utf-8") as f:
                 tok = json.load(f)["claudeAiOauth"]["accessToken"]
@@ -209,10 +209,10 @@ def statusline_state(now):
         pass
     sessions.sort(key=lambda s: s.get("updated", 0), reverse=True)
 
-    # Los límites son de la cuenta: para cada ventana se toma la lectura más reciente.
-    # Si esa ventana ya se reinició (resets <= ahora) y no hay lectura nueva, el uso es
-    # desconocido (used = None): no se puede asumir 0 %, porque pudo usarse después del reinicio.
-    # "read" es cuándo se leyó el valor (epoch s), para mostrar lo antiguo que es.
+    # Limits belong to the account: for each window the most recent reading is taken.
+    # If that window has already reset (resets <= now) and there is no new reading, usage is
+    # unknown (used = None): 0 % cannot be assumed, because it may have been used after the reset.
+    # "read" is when the value was read (epoch s), to show how old it is.
     limits = {}
     for k in ("five_hour", "seven_day"):
         for s in sessions:
@@ -225,14 +225,14 @@ def statusline_state(now):
                     "read": s.get("updated") or 0,
                 }
                 break
-    # Lectura de la API: se usa si es más reciente que la del statusLine (o si no hay ninguna)
+    # API reading: used if more recent than the statusLine one (or if there is none)
     for k, v in api_limits(now).items():
         cur = limits.get(k)
         if not cur or v["read"] > cur["read"]:
             limits[k] = {"used": v["used"] if v["resets"] > now else None, "resets": v["resets"], "read": v["read"]}
     limits = limits or None
 
-    # Coste de las sesiones activas en la última ventana de 5 h (aproximado)
+    # Cost of active sessions in the last 5 h window (approximate)
     recent = [s for s in sessions if now - s.get("updated", 0) < BLOCK]
     cost = sum(s.get("cost_usd") or 0 for s in recent)
 

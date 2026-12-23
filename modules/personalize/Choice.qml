@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Menú desplegable estilo macOS (botón con ⌃⌄): [{ v: valor, t: "Texto" }].
-// El menú se dibuja en la capa superior de la ventana, así no lo recorta el desplazamiento.
+// macOS-style drop-down menu (button with ⌃⌄): [{ v: value, t: "Text" }].
+// The menu is drawn on the window's top layer, so scrolling does not clip it.
 Rectangle {
     id: root
 
@@ -14,7 +14,7 @@ Rectangle {
     property string placeholder: "—"
     signal picked(var value)
 
-    // Con muchas opciones (p. ej. zonas horarias) el menú muestra un buscador arriba
+    // With many options (e.g. time zones) the menu shows a search box at the top
     readonly property bool searchable: options.length > 7
     readonly property int searchH: searchable ? 30 : 0
     readonly property int gap: searchable ? 6 : 0
@@ -60,7 +60,7 @@ Rectangle {
 
     Popup {
         id: menu
-        // se abre con la opción elegida sobre el botón, como en macOS
+        // opens with the chosen option over the button, as in macOS
         y: -Math.max(0, root.options.findIndex(o => o.v === root.value)) * 28 - 5 - root.searchH - root.gap
         width: Math.max(root.width, list.contentWidth + 10)
         height: Math.min(root.searchH + root.gap + list.height + 10, 360)
@@ -104,7 +104,7 @@ Rectangle {
                     clip: true
                     selectByMouse: true
                     onTextChanged: root.query = text
-                    // Enter elige la primera coincidencia
+                    // Enter picks the first match
                     onAccepted: {
                         if (root.shown.length > 0) {
                             menu.close();
@@ -114,7 +114,7 @@ Rectangle {
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !search.text
-                        text: I18n.t("Buscar")
+                        text: I18n.t("Search")
                         color: Theme.fgMuted
                         font.pixelSize: Theme.textSmall + 1
                     }

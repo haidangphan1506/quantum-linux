@@ -1,10 +1,10 @@
 //@ pragma UseQApplication
-// Íconos: QS_ICON_THEME (quantum-shell-start) si existe; si no, el pragma IconTheme (MacTahoe, igual que GTK).
+// Icons: QS_ICON_THEME (quantum-shell-start) if present; otherwise the IconTheme pragma (MacTahoe, same as GTK).
 //@ pragma IconTheme MacTahoe
-// NO forzar QSG_RENDER_LOOP=threaded: con ese loop QtQuick llama a los image providers
-// (QIcon, QSvgHandler, QImageReader/QFactoryLoader) desde el render thread, y esas APIs
-// no son thread-safe. Era la causa de los segfault en libQt6Svg/libQt6Gui
-// (crash reports 2026-12-01, 2026-12-06, 2026-12-07 19:38 y 20:12).
+// DO NOT force QSG_RENDER_LOOP=threaded: with that loop QtQuick calls the image providers
+// (QIcon, QSvgHandler, QImageReader/QFactoryLoader) from the render thread, and those APIs
+// are not thread-safe. It was the cause of segfaults in libQt6Svg/libQt6Gui
+// (crash reports 2026-12-01, 2026-12-06, 2026-12-07 19:38 and 20:12).
 
 import QtQuick
 import Quickshell
@@ -32,21 +32,21 @@ import "modules/preview"
 import "modules/stage"
 import "modules/buddy"
 
-// Quantum Shell: el escritorio de Quantum Linux.
-// Primero aparece la pantalla de carga (liviana) y el resto se carga de fondo, sin
-// bloquear; cuando está todo listo, la pantalla se desvanece y aparece el escritorio.
+// Quantum Shell: the Quantum Linux desktop.
+// First the (lightweight) loading screen appears and the rest loads underneath, without
+// blocking; when everything is ready, the screen fades and the desktop appears.
 ShellRoot {
-    // Ajustes del Sistema → Hyprland (mouse, trackpad, teclado, Night Shift, escala…)
+    // System Settings → Hyprland (mouse, trackpad, keyboard, Night Shift, scale…)
     readonly property bool hyprApply: HyprApply.inputLua !== ""
 
-    // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
+    // watches network, Bluetooth, audio and clipboard from shell startup (notifies if they go down)
     Component.onCompleted: Health.check();
 
     Splash {
         desktopReady: desktop.item !== null
         onSessionStarted: {
             Sounds.play("startup");
-            // Ajustes → General → Elementos de inicio («Abrir al iniciar sesión» de macOS)
+            // Settings → General → Login Items (macOS "Open at Login")
             for (const id of Settings.apps.login ?? [])
                 Apps.entry(id)?.execute();
         }
@@ -57,9 +57,9 @@ ShellRoot {
         activeAsync: true
         Scope {
             Background {}
-            // efecto genie curvo al ocultar/mostrar ventanas por el dock (minimize.lua)
+            // curved genie effect when hiding/showing windows via the dock (minimize.lua)
             GenieFx {}
-            // Barra de menús (estilo macOS) + dock
+            // Menu bar (macOS style) + dock
             Bar {}
             DockHost {}
             Lock {}

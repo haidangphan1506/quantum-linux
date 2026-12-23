@@ -1,6 +1,6 @@
-// Botones de ventana estilo macOS (rojo cierra, amarillo minimiza al dock, verde zoom 3/4 <-> completo).
-// Ajustes del Sistema no tiene barra hyprbars (titlebar.lua: no_bar), así que los dibuja aquí y llama
-// a las funciones de ventana de Hyprland (config/hypr/hyprlands/minimize.lua) sobre la ventana enfocada.
+// macOS-style window buttons (red closes, yellow minimizes to the dock, green zooms 3/4 <-> full).
+// System Settings has no hyprbars bar (titlebar.lua: no_bar), so it draws them here and calls
+// the Hyprland window functions (config/hypr/hyprlands/minimize.lua) on the focused window.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

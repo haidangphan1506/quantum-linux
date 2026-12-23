@@ -55,9 +55,9 @@ hl.window_rule({
     move  = "12 72",
 })
 
--- Ajustes del Sistema y editor de capturas (ventanas propias del shell, org.quickshell):
--- 3/4 de la pantalla y centradas (no a pantalla completa como las demas apps).
--- y = bar superior 30 + (alto libre - ventana - thanh tieu de 30)/2 + thanh tieu de 30
+-- System Settings and screenshot editor (the shell's own windows, org.quickshell):
+-- 3/4 of the screen and centered (not full screen like other apps).
+-- y = top bar 30 + (free height - window - title bar 30)/2 + title bar 30
 hl.window_rule({
     name  = "quickshell-3-4",
     match = { class = "^org\\.quickshell$", modal = false },
@@ -82,10 +82,10 @@ hl.window_rule({
     move  = "12 42",
 })
 
--- «Acerca de este equipo»: ventana pequeña, 2/5 del ancho de la pantalla
+-- "About This Computer": small window, 2/5 of the screen width
 hl.window_rule({
     name  = "size-about",
-    match = { title = "^Acerca de este equipo$" },
+    match = { title = "^About This Computer$" },
     size  = "(monitor_w*0.4) (monitor_h*0.5)",
 })
 

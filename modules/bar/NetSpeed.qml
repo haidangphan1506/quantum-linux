@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Velocidad de la red en la barra, en una línea: «↓ 1.2 M/s  ↑ 30 K/s».
-// Clic: Ajustes del Sistema → Ancho de banda.
+// Network speed in the bar, on one line: "↓ 1.2 M/s  ↑ 30 K/s".
+// Click: System Settings → Bandwidth.
 MouseArea {
     id: root
 
@@ -20,10 +20,10 @@ MouseArea {
     HoverTip {
         target: root
         hovered: root.containsMouse
-        text: I18n.t("Velocidad de red") + ": ↓ " + root.fmt(SysInfo.netDown) + " · ↑ " + root.fmt(SysInfo.netUp) + " · " + I18n.t("Clic: ancho de banda")
+        text: I18n.t("Network speed") + ": ↓ " + root.fmt(SysInfo.netDown) + " · ↑ " + root.fmt(SysInfo.netUp) + " · " + I18n.t("Click: bandwidth")
     }
 
-    // bytes/s → texto corto de ancho casi fijo: «850 K/s», «1.2 M/s», «12 M/s»
+    // bytes/s → short text of nearly fixed width: "850 K/s", "1.2 M/s", "12 M/s"
     function fmt(b: real): string {
         if (b >= 10485760) return Math.round(b / 1048576) + " M/s";
         if (b >= 1048576) return (b / 1048576).toFixed(1) + " M/s";
@@ -31,7 +31,7 @@ MouseArea {
         return Math.round(b) + " B/s";
     }
 
-    // Semáforo por velocidad: verde ≥ 1 MB/s, amarillo ≥ 128 KB/s, rojo por debajo
+    // Traffic light by speed: green ≥ 1 MB/s, yellow ≥ 128 KB/s, red below
     function speedColor(b: real): color {
         if (b >= 1048576) return Theme.macGreen;
         if (b >= 131072) return Theme.macOrange;

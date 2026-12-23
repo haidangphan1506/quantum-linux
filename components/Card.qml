@@ -1,10 +1,10 @@
 import QtQuick
 import qs.services
 
-// Fondo translúcido de los paneles del shell (con vidrio líquido: borde de luz y brillo).
+// Translucent background of the shell panels (with liquid glass: light edge and shine).
 Rectangle {
     id: card
-    // false: sin el vidrio líquido (p. ej. la barra pegada al borde, que es transparente)
+    // false: no liquid glass (e.g. the bar stuck to the edge, which is transparent)
     property bool glass: true
     radius: Theme.radiusLarge
     color: Theme.glassPanel

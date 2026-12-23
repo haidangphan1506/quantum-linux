@@ -5,23 +5,23 @@ import qs.services
 import qs.components
 import "stack.js" as Stack
 
-// Archivo o carpeta fijado junto a la papelera (como los "stacks" del Dock de macOS).
-// Carpeta: clic = se abre en abanico con su contenido (StackPopup). Archivo: clic = abrirlo.
-// Clic derecho: menú (abrir / quitar). Arrastrarlo hacia afuera del dock lo quita.
+// File or folder pinned next to the trash (like the macOS Dock "stacks").
+// Folder: click = opens as a fan with its contents (StackPopup). File: click = open it.
+// Right click: menu (open / remove). Dragging it out of the dock removes it.
 DockButton {
     id: btn
 
     required property var dock
     property string path: ""
-    // nombre a mostrar (por defecto, el del archivo o carpeta)
+    // name to show (by default, the file or folder name)
     property string label: Stack.baseName(path)
     signal removeRequested
 
-    // tipo del archivo (inode/directory para carpetas); "" mientras no se sabe; "missing" si ya no existe
+    // file type (inode/directory for folders); "" while unknown; "missing" if it no longer exists
     property string mime: ""
     readonly property bool isDir: mime === "inode/directory"
     readonly property bool missing: mime === "missing"
-    // el comando se arma aquí (no por binding): en onPathChanged el binding todavía puede tener la ruta vieja
+    // the command is built here (not by binding): in onPathChanged the binding may still hold the old path
     function refresh(): void {
         if (!path) return;
         probe.command = ["sh", "-c", "[ -e \"$1\" ] || { echo missing; exit; }; file --mime-type -b -L -- \"$1\"", "sh", path];
@@ -49,20 +49,20 @@ DockButton {
         if (hovered && !dock.stackOpen) {
             dock.cancelHide();
             dock.hoverItem = btn;
-            dock.hoverGroup = { name: btn.missing ? btn.label + " — " + I18n.t("No encontrado") : btn.label, wins: [], entry: null, pinned: false, icon: "" };
+            dock.hoverGroup = { name: btn.missing ? btn.label + " — " + I18n.t("Not found") : btn.label, wins: [], entry: null, pinned: false, icon: "" };
         } else if (dock.hoverItem === btn) {
             dock.scheduleHide();
         }
     }
 
-    // ---- arrastrar hacia afuera del dock para quitarlo (como las apps fijadas)
+    // ---- drag out of the dock to remove (like pinned apps)
     draggable: true
     readonly property real outSign: dock?.pos === "bottom" || dock?.pos === "left" ? -1 : 1
     readonly property real removeDist: Math.round(60 * Theme.dockScale)
     property real dragOut: 0
     property real dragAlong: 0
-    // no depende de «dragging»: DockButton lo pone en false ANTES de emitir dropped(),
-    // y al soltar hay que saber si estaba afuera (dragOut se pone en 0 después, en onDropped)
+    // does not depend on "dragging": DockButton sets it to false BEFORE emitting dropped(),
+    // and on release we need to know whether it was outside (dragOut is reset to 0 later, in onDropped)
     readonly property bool removing: dragOut > removeDist
     z: dragging ? 10 : 0
     onDraggingChanged: dock.stackDrag = dragging
@@ -78,7 +78,7 @@ DockButton {
     }
     transform: Translate {
         readonly property real cross: btn.outSign * Math.max(0, Math.min(240, btn.dragOut))
-        // a lo largo de la barra solo se despega un poco (los stacks no se reordenan)
+        // along the bar it only lifts slightly (stacks are not reordered)
         readonly property real along: Math.max(-12, Math.min(12, btn.dragAlong))
         x: (btn.dock?.vertical ?? false) ? cross : along
         y: (btn.dock?.vertical ?? false) ? along : cross
@@ -86,7 +86,7 @@ DockButton {
         Behavior on y { enabled: !btn.dragging; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
 
-    // ---- icono: carpeta según su nombre, miniatura si es imagen, si no el del tipo de archivo
+    // ---- icon: folder by its name, thumbnail if it is an image, otherwise the file type icon
     Item {
         id: iconBox
         anchors.centerIn: parent
@@ -115,7 +115,7 @@ DockButton {
         }
     }
 
-    // cartel "Quitar del Dock" al sacarlo de la barra
+    // "Remove from Dock" label when dragged off the bar
     Rectangle {
         z: 5
         opacity: btn.removing ? 1 : 0
@@ -132,7 +132,7 @@ DockButton {
         Txt {
             id: removeText
             anchors.centerIn: parent
-            text: I18n.t("Quitar del Dock")
+            text: I18n.t("Remove from Dock")
             font.weight: Font.DemiBold
         }
     }

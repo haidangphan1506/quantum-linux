@@ -1,5 +1,5 @@
 #version 440
-// Efecto «genio»: solo dibuja la captura de la ventana (la forma la hace genie.vert).
+// "Genie" effect: only draws the window capture (genie.vert makes the shape).
 // Compilar: /usr/lib/qt6/bin/qsb --qt6 -o genie.frag.qsb genie.frag
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

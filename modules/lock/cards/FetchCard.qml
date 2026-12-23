@@ -5,7 +5,7 @@ import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
-// Ficha del sistema estilo «fetch»: logo, datos y la paleta del tema.
+// "fetch"-style system card: logo, data and the theme palette.
 LockCard {
     id: card
     implicitHeight: 290
@@ -17,7 +17,7 @@ LockCard {
         onLoaded: {
             const s = Math.floor(Number(text().split(" ")[0]));
             const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-            card.uptime = (d ? d + (d === 1 ? I18n.t(" día, ") : I18n.t(" días, ")) : "") + (h ? h + " h " : "") + m + " " + I18n.t("min");
+            card.uptime = (d ? d + (d === 1 ? I18n.t(" day, ") : I18n.t(" days, ")) : "") + (h ? h + " h " : "") + m + " " + I18n.t("min");
         }
     }
     Row {
@@ -42,11 +42,11 @@ LockCard {
             spacing: 8
             Repeater {
                 model: [
-                    [I18n.t("SO") + "  ", "Quantum Linux 1.0"],
+                    [I18n.t("OS") + "  ", "Quantum Linux 1.0"],
                     ["WM  ", "Hyprland"],
                     ["USER", Quickshell.env("USER") ?? ""],
                     [I18n.t("UP") + "  ", card.uptime],
-                    (card.battery?.isLaptopBattery ? [I18n.t("BAT") + " ", Math.round(card.battery.percentage * 100) + "%"] : ["PC  ", I18n.t("Escritorio")])
+                    (card.battery?.isLaptopBattery ? [I18n.t("BAT") + " ", Math.round(card.battery.percentage * 100) + "%"] : ["PC  ", I18n.t("Desktop")])
                 ]
                 Txt {
                     required property var modelData

@@ -6,8 +6,8 @@ import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
-// Batería como en Ajustes del Sistema de macOS: nivel de las últimas 24 horas,
-// «Modo de bajo consumo», modo de energía, salud de la batería y carga optimizada.
+// Battery as in macOS System Settings: level over the last 24 hours,
+// "Low Power Mode", energy mode, battery health and optimized charging.
 ColumnLayout {
     id: page
     spacing: 16
@@ -18,10 +18,10 @@ ColumnLayout {
     readonly property bool charging: bat?.state === UPowerDeviceState.Charging
     readonly property bool full: bat?.state === UPowerDeviceState.FullyCharged
 
-    property var history: []          // [{ t: segundos, v: 0..100, s: estado }]
-    property var sys: ({})            // ciclos, capacidad de diseño y carga limitada (sysfs)
+    property var history: []          // [{ t: seconds, v: 0..100, s: state }]
+    property var sys: ({})            // cycles, design capacity and limited charge (sysfs)
 
-    // sysfs entrega µWh (o µAh): dividir entre 1e6 da Wh (o Ah)
+    // sysfs gives µWh (or µAh): dividing by 1e6 yields Wh (or Ah)
     function amt(raw: var): real { return Number(raw) / 1e6 || 0; }
     function fmtAmt(raw: var): string {
         const v = amt(raw);
@@ -69,7 +69,7 @@ c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | 
     }
     Process { id: consProc; onExited: sysProc.running = true }
 
-    // nivel por hora (24 barras): el último valor conocido de cada hora
+    // level per hour (24 bars): last known value of each hour
     readonly property var hours: {
         const now = Date.now() / 1000;
         const out = [];
@@ -84,87 +84,87 @@ c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | 
 
     Group {
         visible: !page.present
-        OptionRow { title: I18n.t("Este equipo no tiene batería."); icon: "power"; iconColor: "#34C759" }
+        OptionRow { title: I18n.t("This computer has no battery."); icon: "power"; iconColor: "#34C759" }
     }
 
-    // ------------------------------------------------------------ estado
+    // ------------------------------------------------------------ state
     Group {
         visible: page.present
         OptionRow {
             title: Math.round(page.pct * 100) + "%"
-            help: page.full ? I18n.t("Cargada por completo")
-                : page.charging ? I18n.t("Cargando") + (page.bat.timeToFull > 0 ? " · " + page.hm(page.bat.timeToFull) + " " + I18n.t("para cargarse") : "")
-                : !UPower.onBattery ? I18n.t("Conectada, sin cargar")
-                : I18n.t("Con batería") + (page.bat.timeToEmpty > 0 ? " · " + page.hm(page.bat.timeToEmpty) + " " + I18n.t("restantes") : "")
+            help: page.full ? I18n.t("Fully charged")
+                : page.charging ? I18n.t("Charging") + (page.bat.timeToFull > 0 ? " · " + page.hm(page.bat.timeToFull) + " " + I18n.t("until full") : "")
+                : !UPower.onBattery ? I18n.t("Plugged in, not charging")
+                : I18n.t("On battery") + (page.bat.timeToEmpty > 0 ? " · " + page.hm(page.bat.timeToEmpty) + " " + I18n.t("remaining") : "")
             icon: page.charging ? "battery_charging_full" : "battery_full"
             iconColor: page.pct < 0.2 && !page.charging ? "#FF3B30" : "#34C759"
             Txt { visible: (page.bat?.changeRate ?? 0) !== 0; text: Math.abs(page.bat.changeRate).toFixed(1) + " W"; color: Theme.fgMuted }
         }
     }
 
-    // ------------------------------------------------------------ salud
+    // ------------------------------------------------------------ health
     Group {
         visible: page.present
-        help: I18n.t("La capacidad máxima mide cuánta carga aguanta la batería comparada con cuando era nueva.")
+        help: I18n.t("Maximum capacity measures how much charge the battery holds compared to when it was new.")
         OptionRow {
             id: healthRow
             readonly property real health: page.bat?.healthSupported && page.bat.healthPercentage > 0 ? page.bat.healthPercentage
                 : Number(page.sys.design) > 0 ? Math.min(100, 100 * Number(page.sys.full) / Number(page.sys.design)) : 0
-            title: I18n.t("Salud de la batería")
-            help: health > 0 ? I18n.t("Capacidad máxima") + ": " + Math.round(health) + "%" : ""
-            Txt { text: healthRow.health === 0 ? "—" : healthRow.health >= 80 ? I18n.t("Normal") : I18n.t("Servicio recomendado"); color: Theme.fgMuted }
+            title: I18n.t("Battery Health")
+            help: health > 0 ? I18n.t("Maximum capacity") + ": " + Math.round(health) + "%" : ""
+            Txt { text: healthRow.health === 0 ? "—" : healthRow.health >= 80 ? I18n.t("Normal") : I18n.t("Service recommended"); color: Theme.fgMuted }
         }
         OptionRow {
             visible: page.amt(page.sys.full) > 0
-            title: I18n.t("Capacidad actual")
+            title: I18n.t("Current capacity")
             Txt { text: page.fmtAmt(page.sys.full); color: Theme.fgMuted }
         }
         OptionRow {
             visible: page.amt(page.sys.design) > 0
-            title: I18n.t("Capacidad de diseño")
+            title: I18n.t("Design capacity")
             Txt { text: page.fmtAmt(page.sys.design); color: Theme.fgMuted }
         }
     }
 
-    // ------------------------------------------------------------ energía
+    // ------------------------------------------------------------ energy
     Group {
-        title: I18n.t("Modo de energía")
-        help: I18n.t("Con el modo de bajo consumo el equipo gasta menos energía: la batería dura más y el ventilador hace menos ruido.")
+        title: I18n.t("Energy mode")
+        help: I18n.t("Low Power Mode reduces energy usage: the battery lasts longer and the fan is quieter.")
         OptionRow {
-            title: I18n.t("Modo de bajo consumo")
+            title: I18n.t("Low Power Mode")
             Choice {
-                options: [{ v: "never", t: I18n.t("Nunca") }, { v: "always", t: I18n.t("Siempre") },
-                          { v: "battery", t: I18n.t("Solo con batería") }, { v: "adapter", t: I18n.t("Solo con el adaptador") }]
+                options: [{ v: "never", t: I18n.t("Never") }, { v: "always", t: I18n.t("Always") },
+                          { v: "battery", t: I18n.t("Only on Battery") }, { v: "adapter", t: I18n.t("Only on Power Adapter") }]
                 value: Settings.power.lowPower
                 onPicked: v => Settings.set("power", "lowPower", v)
             }
         }
         OptionRow {
-            title: I18n.t("Modo de energía")
-            help: HyprApply.lowActive ? I18n.t("Ahora manda el modo de bajo consumo.") : ""
+            title: I18n.t("Energy mode")
+            help: HyprApply.lowActive ? I18n.t("Low Power Mode is in control right now.") : ""
             Segmented {
-                options: [{ v: PowerProfile.PowerSaver, t: I18n.t("Ahorro") }, { v: PowerProfile.Balanced, t: I18n.t("Equilibrado") }]
-                    .concat(PowerProfiles.hasPerformanceProfile ? [{ v: PowerProfile.Performance, t: I18n.t("Rendimiento") }] : [])
+                options: [{ v: PowerProfile.PowerSaver, t: I18n.t("Power saver") }, { v: PowerProfile.Balanced, t: I18n.t("Balanced") }]
+                    .concat(PowerProfiles.hasPerformanceProfile ? [{ v: PowerProfile.Performance, t: I18n.t("Performance") }] : [])
                 value: PowerProfiles.profile
                 onPicked: v => PowerProfiles.profile = v
             }
         }
     }
 
-    // ------------------------------------------------------------ gráfico
+    // ------------------------------------------------------------ chart
     Group {
         visible: page.present
-        // gráfico de las últimas 24 horas
+        // chart of the last 24 hours
         ColumnLayout {
             Layout.fillWidth: true
             Layout.topMargin: 6
             Layout.bottomMargin: 12
             spacing: 6
-            Txt { text: I18n.t("Nivel de batería · últimas 24 horas"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall }
+            Txt { text: I18n.t("Battery level · last 24 hours"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall }
             Item {
                 Layout.fillWidth: true
                 implicitHeight: 110
-                // líneas guía de 0, 50 y 100 %
+                // guide lines for 0, 50 and 100 %
                 Repeater {
                     model: [0, 50, 100]
                     Item {
@@ -201,24 +201,24 @@ c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.rightMargin: 36
-                Txt { text: I18n.t("Hace 24 h"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall - 1; Layout.fillWidth: true }
-                Txt { text: I18n.t("Ahora"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall - 1 }
+                Txt { text: I18n.t("24 h ago"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall - 1; Layout.fillWidth: true }
+                Txt { text: I18n.t("Now"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall - 1 }
             }
         }
     }
 
-    // ------------------------------------------------------------ salud
+    // ------------------------------------------------------------ health
     Group {
         visible: page.present && (!!page.sys.cycles || !!page.sys.conservationPath)
         OptionRow {
             visible: !!page.sys.cycles
-            title: I18n.t("Ciclos de carga")
+            title: I18n.t("Cycle count")
             Txt { text: page.sys.cycles ?? ""; color: Theme.fgMuted }
         }
         OptionRow {
             visible: !!page.sys.conservationPath
-            title: I18n.t("Carga optimizada")
-            help: I18n.t("Deja de cargar antes del 100 % para que la batería envejezca más despacio (modo conservación de Lenovo). Pide tu contraseña.")
+            title: I18n.t("Optimized charging")
+            help: I18n.t("Stops charging before 100% so the battery ages more slowly (Lenovo conservation mode). Asks for your password.")
             Toggle {
                 checked: page.sys.conservation === "1"
                 onToggled: c => {

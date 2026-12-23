@@ -1,7 +1,7 @@
-// Barra de herramientas de la página (estilo Ajustes del Sistema de macOS):
-// flechas atrás / adelante y el título en negrita. Sin botones a la derecha (Deshacer,
-// Restablecer y Avanzado están al pie de la barra lateral); la línea inferior solo
-// aparece cuando el contenido se desplaza por debajo.
+// Page toolbar (macOS System Settings style):
+// back / forward arrows and the bold title. No buttons on the right (Undo,
+// Reset and Advanced are at the bottom of the sidebar); the bottom line only
+// appears when content scrolls underneath.
 import QtQuick
 import QtQuick.Layouts
 import qs.services
@@ -20,7 +20,7 @@ Rectangle {
         anchors.rightMargin: 20
         spacing: 2
 
-        // flechas dentro de una píldora, como en macOS Tahoe
+        // arrows inside a pill, as in macOS Tahoe
         Rectangle {
             implicitWidth: navRow.implicitWidth + 16
             implicitHeight: 34

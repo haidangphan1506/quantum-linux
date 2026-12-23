@@ -4,13 +4,13 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Activity Monitor: monitor de rendimiento al estilo macOS (CPU / Memoria / Energía / Disco / Red).
-// Módulo del shell (como Ajustes del Sistema): solo existe mientras está abierto.
-// Datos: apps/activitymonitor/collector.py (1 línea JSON por intervalo, lee /proc).
+// Activity Monitor: macOS-style performance monitor (CPU / Memory / Energy / Disk / Network).
+// Shell module (like System Settings): only exists while open.
+// Data: apps/activitymonitor/collector.py (1 JSON line per interval, reads /proc).
 Scope {
     id: app
 
-    // ------------------------------------------------------------------ tema (estilo macOS)
+    // ------------------------------------------------------------------ theme (macOS style)
     readonly property bool dark: Theme.dark
     readonly property color win: dark ? "#1e1e1e" : "#ececec"
     readonly property color bar: dark ? "#2b2b2b" : "#dcdcdc"
@@ -27,7 +27,7 @@ Scope {
     readonly property string uiFont: "Inter"
     readonly property string iconFont: "Material Symbols Rounded"
 
-    // ------------------------------------------------------------------ estado
+    // ------------------------------------------------------------------ state
     readonly property var tabs: [
         { id: "cpu", title: "CPU" }, { id: "mem", title: "Memory" }, { id: "energy", title: "Energy" },
         { id: "disk", title: "Disk" }, { id: "net", title: "Network" }, { id: "brave", title: "Brave" }
@@ -36,15 +36,15 @@ Scope {
     property string sortKey: "cpu"
     property bool sortDesc: true
     property string query: ""
-    property int crashes: 0          // caídas seguidas del collector (sin datos entre medias)
-    property bool recovering: false  // reiniciado tras una caída: el siguiente dato confirma que volvió
-    property string selKey: ""   // "p:<pid>" proceso o "g:<app>" grupo
-    property bool grouped: true   // agrupar procesos por aplicación
-    property var expanded: ({})   // grupos desplegados (nombre de grupo -> bool)
-    property var pending: null    // confirmación pendiente: {force, rkey, title, lines, pids}
-    property var menu: null      // menú contextual abierto: {rkey, x, y}
-    property var tabLabels: ({})  // pid -> nombre de pestaña o extensión de Brave
-    property var tabList: []      // pestañas abiertas en Brave: {title, url}
+    property int crashes: 0          // consecutive collector crashes (with no data in between)
+    property bool recovering: false  // restarted after a crash: the next data confirms it is back
+    property string selKey: ""   // "p:<pid>" process or "g:<app>" group
+    property bool grouped: true   // group processes by application
+    property var expanded: ({})   // expanded groups (group name -> bool)
+    property var pending: null    // pending confirmation: {force, rkey, title, lines, pids}
+    property var menu: null      // open context menu: {rkey, x, y}
+    property var tabLabels: ({})  // pid -> name of Brave tab or extension
+    property var tabList: []      // tabs open in Brave: {title, url}
     property string listStatus: ""
     property string mapStatus: ""
     property var d: null
@@ -52,8 +52,8 @@ Scope {
     property var hUser: []
     property var hSys: []
     property var hMem: []
-    property var hA: []     // lectura / recibido
-    property var hB: []     // escritura / enviado
+    property var hA: []     // read / received
+    property var hB: []     // write / sent
     property var stats: []
     property int tick: 0
 
@@ -63,7 +63,7 @@ Scope {
         return a;
     }
 
-    // columnas por pestaña: key, título, ancho, alineación, formato
+    // columns per tab: key, title, width, alignment, format
     readonly property var columns: ({
         cpu: [
             { k: "cpu", t: "% CPU", w: 90, f: "pct" }, { k: "threads", t: "Threads", w: 80, f: "int" },
@@ -119,7 +119,7 @@ Scope {
         tick++;
     }
 
-    // el historial de disco y de red es distinto: se reinicia al cambiar de pestaña
+    // disk and network histories differ: reset when switching tabs
     onTabChanged: {
         hA = []; hB = [];
         const first = columns[tab].length ? columns[tab][0].k : "name";
@@ -134,8 +134,8 @@ Scope {
 
     ListModel { id: rows }
 
-    // fila del modelo: procesos y cabeceras de grupo comparten las mismas claves
-    // nombre de la pestaña o extensión que ejecuta un proceso, con su tipo delante
+    // model row: processes and group headers share the same keys
+    // name of the tab or extension a process runs, prefixed by its type
     function labelOf(p: var): string {
         if (!p || p.pid === undefined) return "";
         const t = tabLabels[p.pid];
@@ -172,7 +172,7 @@ Scope {
             isGroup: isGroup, gcount: gcount, open: open, indent: indent, shell: !!p.shell, ptype: isGroup ? "" : app.labelOf(p)
         };
     }
-    // totales de un grupo (pid = la más baja, para ordenar)
+    // totals of a group (pid = the lowest, for sorting)
     function aggregate(g: string, ps: var): var {
         const s = { pid: Infinity, name: g, app: g, user: ps[0].user, state: "", shell: false,
                     threads: 0, cpu: 0, mem: 0, rd: 0, wr: 0, rdTotal: 0, wrTotal: 0 };
@@ -189,7 +189,7 @@ Scope {
         expanded[g] = !expanded[g];
         if (d) refreshRows();
     }
-    // objetivo de una fila: proceso o grupo; protegido si incluye procesos del propio shell
+    // target of a row: process or group; protected if it includes the shell's own processes
     function targetOf(rkey: string): var {
         if (rkey.startsWith("g:")) {
             const g = rkey.slice(2);
@@ -203,7 +203,7 @@ Scope {
         return { label: p.name, count: 1, protected: !!p.shell, pids: [p.pid],
                  names: [p.name + "  (PID " + p.pid + ")"] };
     }
-    // pide confirmación antes de enviar la señal (nunca para procesos protegidos)
+    // asks for confirmation before sending the signal (never for protected processes)
     function requestKill(force: bool, rkey: string): void {
         menu = null;
         if (rkey === "") return;
@@ -246,7 +246,7 @@ Scope {
         if (!grouped) {
             for (const p of list.slice().sort(cmp)) out.push(rowOf(p, 0, false, 0, false));
         } else {
-            // agrupa por app; sin app solo agrupa los procesos que comparten nombre
+            // groups by app; without an app, only groups processes sharing a name
             const map = new Map();
             for (const p of list) {
                 const g = p.app || p.name;
@@ -261,13 +261,13 @@ Scope {
             entries.sort((a, b) => cmp(a.agg, b.agg));
             for (const e of entries) {
                 if (!e.ps) { out.push(rowOf(e.agg, 0, false, 0, false)); continue; }
-                const open = q !== "" || !!expanded[e.agg.name];   // al buscar se despliegan todos
+                const open = q !== "" || !!expanded[e.agg.name];   // searching expands all
                 out.push(rowOf(e.agg, 0, true, e.ps.length, open));
                 if (open)
                     for (const p of e.ps.slice().sort(cmp)) out.push(rowOf(p, 1, false, 0, false));
             }
         }
-        // actualiza en sitio para conservar el scroll
+        // updates in place to keep the scroll position
         for (let i = 0; i < out.length; i++) {
             if (i < rows.count) rows.set(i, out[i]);
             else rows.append(out[i]);
@@ -312,18 +312,18 @@ Scope {
 
     Process {
         id: collector
-        running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
+        running: false                  // turned on/off by Shell.activityOpen (see Connections below)
         stdinEnabled: true
         command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
         stdout: SplitParser {
             onRead: line => {
                 try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
-                // volvió a dar datos tras reiniciarse: avisar y borrar el contador de caídas
+                // sending data again after restarting: notify and reset the crash counter
                 if (app.recovering) {
                     app.recovering = false;
                     app.crashes = 0;
                     Sounds.play("recovered");
-                    Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Volvió a funcionar."), "dialog-information");
+                    Sounds.toast(I18n.t("Activity Monitor"), I18n.t("It's working again."), "dialog-information");
                 }
             }
         }
@@ -333,26 +333,26 @@ Scope {
             app.crashes++;
             Sounds.play("error-service");
             if (app.crashes <= 3) {
-                // se cayó: aviso y reinicio automático (1,5 s)
+                // crashed: notify and restart automatically (1.5 s)
                 app.recovering = true;
-                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Se detuvo. Reiniciando…"), "dialog-warning");
+                Sounds.toast(I18n.t("Activity Monitor"), I18n.t("Stopped. Restarting…"), "dialog-warning");
                 restart.start();
             } else {
-                // tres caídas seguidas: no insistir; se reintenta al volver a abrirlo
+                // three crashes in a row: stop retrying; tried again when reopened
                 app.recovering = false;
-                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("No se puede recuperar. Ábrelo de nuevo."), "dialog-error");
+                Sounds.toast(I18n.t("Activity Monitor"), I18n.t("It can't recover. Open it again."), "dialog-error");
                 app.crashes = 0;
             }
         }
     }
-    // pestañas de Brave: lista desde /json/list cada 15 s con la ventana abierta (no abre nada)
+    // Brave tabs: list from /json/list every 15 s while the window is open (opens nothing)
     Process {
         id: tabsListProc
         running: false
         command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/browser_tabs.py", "list"]
         stdout: SplitParser { onRead: line => app.applyList(line) }
     }
-    // análisis tab -> proceso: solo al pulsar «Map tabs» (abre una pestaña temporal y la cierra)
+    // tab -> process analysis: only on pressing "Map tabs" (opens a temporary tab and closes it)
     Process {
         id: tabsMapProc
         running: false
@@ -377,7 +377,7 @@ Scope {
     }
     function send(cmd: string): void { if (collector.running) collector.write(cmd + "\n"); }
 
-    // ------------------------------------------------------------------ ventana
+    // ------------------------------------------------------------------ window
     LazyLoader {
         active: Shell.activityOpen
 
@@ -395,7 +395,7 @@ Scope {
             anchors.fill: parent
             spacing: 0
 
-            // ---------------------------------------------------------- barra superior
+            // ---------------------------------------------------------- top bar
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 56
@@ -408,7 +408,7 @@ Scope {
                     anchors.rightMargin: 14
                     spacing: 10
 
-                    // botón «detener proceso»
+                    // "stop process" button
                     Rectangle {
                         implicitWidth: 34; implicitHeight: 28; radius: 6
                         color: stopArea.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent"
@@ -435,7 +435,7 @@ Scope {
 
                     Item { Layout.fillWidth: true }
 
-                    // pestañas (control segmentado)
+                    // tabs (segmented control)
                     Rectangle {
                         implicitWidth: segRow.implicitWidth + 4
                         implicitHeight: 28
@@ -466,7 +466,7 @@ Scope {
 
                     Item { Layout.fillWidth: true }
 
-                    // agrupar por aplicación
+                    // group by application
                     Rectangle {
                         implicitWidth: 34; implicitHeight: 28; radius: 6
                         color: app.grouped ? (app.dark ? "#636366" : "#ffffff")
@@ -485,7 +485,7 @@ Scope {
                         }
                     }
 
-                    // búsqueda
+                    // search
                     Rectangle {
                         implicitWidth: 190; implicitHeight: 26; radius: 7
                         color: app.dark ? "#1c1c1e" : "#f6f6f6"
@@ -513,7 +513,7 @@ Scope {
                 }
             }
 
-            // ---------------------------------------------------------- cabecera de la tabla
+            // ---------------------------------------------------------- table header
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 24
@@ -537,7 +537,7 @@ Scope {
                 }
             }
 
-            // ---------------------------------------------------------- pestañas de Brave
+            // ---------------------------------------------------------- Brave tabs
             Rectangle {
                 visible: app.tab === "brave"
                 Layout.fillWidth: true
@@ -606,7 +606,7 @@ Scope {
                 }
             }
 
-            // ---------------------------------------------------------- filas
+            // ---------------------------------------------------------- rows
             ListView {
                 id: list
                 visible: app.tab !== "brave"
@@ -636,7 +636,7 @@ Scope {
                     height: 22
                     color: sel ? app.accent : (isGroup ? (app.dark ? "#2a2a2c" : "#e6e6ea") : (index % 2 ? app.altRow : app.content))
 
-                    // fondo: va primero para que el triángulo de grupo reciba su propio clic
+                    // background: goes first so the group triangle receives its own click
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -721,7 +721,7 @@ Scope {
                 }
             }
 
-            // ---------------------------------------------------------- panel inferior
+            // ---------------------------------------------------------- bottom panel
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 168
@@ -733,7 +733,7 @@ Scope {
                     anchors.margins: 14
                     spacing: 18
 
-                    // estadísticas
+                    // statistics
                     ColumnLayout {
                         Layout.preferredWidth: 300
                         Layout.maximumWidth: 300
@@ -760,7 +760,7 @@ Scope {
 
                     Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: app.line }
 
-                    // gráfica
+                    // chart
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -790,14 +790,14 @@ Scope {
                 }
             }
         }
-        // capa de menú contextual y diálogo de confirmación (encima de la lista)
+        // context menu and confirmation dialog layer (on top of the list)
         Item {
             id: overlay
             anchors.fill: parent
             z: 10
             visible: app.menu !== null || app.pending !== null
 
-            // clic fuera: cierra el menú; con el diálogo abierto no deja pasar nada
+            // click outside: closes the menu; with the dialog open nothing gets through
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons
@@ -808,7 +808,7 @@ Scope {
                 color: app.pending !== null ? Qt.rgba(0, 0, 0, 0.35) : "transparent"
             }
 
-            // menú contextual
+            // context menu
             Rectangle {
                 id: menuBox
                 readonly property var t: app.menu ? app.targetOf(app.menu.rkey) : null
@@ -871,7 +871,7 @@ Scope {
                 }
             }
 
-            // diálogo de confirmación
+            // confirmation dialog
             Rectangle {
                 id: dialog
                 visible: app.pending !== null
@@ -954,7 +954,7 @@ Scope {
 
     }
 
-    // ------------------------------------------------------------------ componentes
+    // ------------------------------------------------------------------ components
     component HeaderCell: Item {
         id: hc
         property string title
@@ -983,7 +983,7 @@ Scope {
         }
     }
 
-    // Gráfica de historial: apilada (CPU), línea única rellena (memoria) o dos líneas (disco/red)
+    // History chart: stacked (CPU), single filled line (memory) or two lines (disk/network)
     component Chart: Canvas {
         id: ch
         property int tick: 0
@@ -998,7 +998,7 @@ Scope {
         onPaint: {
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
-            // rejilla
+            // grid
             ctx.strokeStyle = app.dark ? "#2e2e30" : "#ececee";
             ctx.lineWidth = 1;
             for (let i = 1; i < 4; i++) {
@@ -1036,7 +1036,7 @@ Scope {
                 ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
             }
             if (mode === "stacked") {
-                // sistema abajo, usuario encima
+                // system at the bottom, user on top
                 const len = Math.min(a.length, b.length);
                 const sys = a.slice(-len);
                 const usr = b.slice(-len);

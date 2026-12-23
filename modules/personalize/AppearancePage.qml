@@ -3,24 +3,24 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Apariencia como en Ajustes del Sistema de macOS (Tahoe): Automático / Claro / Oscuro,
-// vidrio (Liquid Glass), color de acento, estilo de íconos, tamaño del texto y esquinas.
+// Appearance as in macOS System Settings (Tahoe): Auto / Light / Dark,
+// glass (Liquid Glass), accent color, icon style, text size and corners.
 ColumnLayout {
     id: page
     spacing: 28
 
-    // los colores de acento de macOS (Multicolor = colores del fondo de pantalla)
+    // macOS accent colors (Multicolor = wallpaper colors)
     readonly property var accents: [
-        { c: "#007AFF", t: I18n.t("Azul") }, { c: "#953D96", t: I18n.t("Morado") }, { c: "#F74F9E", t: I18n.t("Rosa") },
-        { c: "#E0383E", t: I18n.t("Rojo") }, { c: "#F7821B", t: I18n.t("Naranja") }, { c: "#FFC600", t: I18n.t("Amarillo") },
-        { c: "#62BA46", t: I18n.t("Verde") }, { c: "#989898", t: I18n.t("Grafito") },
+        { c: "#007AFF", t: I18n.t("Blue") }, { c: "#953D96", t: I18n.t("Purple") }, { c: "#F74F9E", t: I18n.t("Pink") },
+        { c: "#E0383E", t: I18n.t("Red") }, { c: "#F7821B", t: I18n.t("Orange") }, { c: "#FFC600", t: I18n.t("Yellow") },
+        { c: "#62BA46", t: I18n.t("Green") }, { c: "#989898", t: I18n.t("Graphite") },
     ]
     readonly property string accentNow: Settings.appearance.dynamicColors ? "" : String(Settings.appearance.accent).toUpperCase()
     readonly property bool customAccent: accentNow !== "" && accents.every(a => a.c.toUpperCase() !== accentNow)
 
-    // ---- recuadro principal, como Ajustes del Sistema de macOS
+    // ---- main box, like macOS System Settings
     Group {
-        // Apariencia: etiqueta a la izquierda, tres tarjetas a la derecha
+        // Appearance: label on the left, three cards on the right
         OptionRow {
             title: I18n.t("Appearance")
             Row {
@@ -76,7 +76,7 @@ ColumnLayout {
         }
         OptionRow {
             visible: Settings.appearance.mode === "auto"
-            title: I18n.t("Claro desde")
+            title: I18n.t("Light from")
             Choice {
                 options: ["05:00", "06:00", "07:00", "08:00", "09:00"].map(t => ({ v: t, t: t }))
                 value: Settings.appearance.lightFrom
@@ -85,14 +85,14 @@ ColumnLayout {
         }
         OptionRow {
             visible: Settings.appearance.mode === "auto"
-            title: I18n.t("Oscuro desde")
+            title: I18n.t("Dark from")
             Choice {
                 options: ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"].map(t => ({ v: t, t: t }))
                 value: Settings.appearance.lightTo
                 onPicked: v => Settings.set("appearance", "lightTo", v)
             }
         }
-        // Accent color: puntos, con «Multicolor» debajo del primero
+        // Accent color: dots, with "Multicolor" under the first
         OptionRow {
             title: I18n.t("Accent color")
             Column {
@@ -140,13 +140,13 @@ ColumnLayout {
             Toggle { checked: Settings.appearance.wallpaperTint; onToggled: c => Settings.set("appearance", "wallpaperTint", c) }
         }
         OptionRow {
-            title: I18n.t("Vidrio líquido")
-            help: I18n.t("Paneles, barra, menús y Dock con borde de luz y brillo, como macOS Tahoe.")
+            title: I18n.t("Liquid glass")
+            help: I18n.t("Panels, bar, menus and Dock with a light edge and sheen, like macOS Tahoe.")
             Toggle { checked: Settings.appearance.liquid; onToggled: c => Settings.set("appearance", "liquid", c) }
         }
     }
 
-    // ---- barras de desplazamiento: título arriba y radios apilados debajo (como macOS)
+    // ---- scroll bars: title above and radios stacked below (like macOS)
     Group {
         ColumnLayout {
             Layout.fillWidth: true
@@ -173,7 +173,7 @@ ColumnLayout {
         }
     }
 
-    // botón «?» abajo a la derecha
+    // "?" button at the bottom right
     Rectangle {
         Layout.alignment: Qt.AlignRight
         implicitWidth: 22; implicitHeight: 22; radius: 11

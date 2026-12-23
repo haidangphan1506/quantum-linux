@@ -5,8 +5,8 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Historial del portapapeles (Super + Shift + V / menú Editar). Las apps se buscan con
-// Spotlight y se ven en Launchpad: aquí solo queda el portapapeles (cliphist).
+// Clipboard history (Super + Shift + V / Edit menu). Apps are searched with
+// Spotlight and seen in Launchpad: only the clipboard (cliphist) remains here.
 PanelWindow {
     id: win
 
@@ -44,7 +44,7 @@ PanelWindow {
         Shell.clipboardOpen = false;
     }
 
-    // Clic fuera de la tarjeta: cerrar
+    // Click outside the card: close
     MouseArea {
         anchors.fill: parent
         enabled: win.open
@@ -65,14 +65,14 @@ PanelWindow {
         scale: 0.96 + 0.04 * enter
         NumberAnimation { id: enterAnim; target: card; property: "enter"; easing.overshoot: 1.05 }
 
-        MouseArea { anchors.fill: parent }  // no cerrar al hacer clic dentro
+        MouseArea { anchors.fill: parent }  // do not close on inside click
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 18
             spacing: 12
 
-            // Buscador + «Borrar todo»
+            // Search box + "Clear All"
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 48
@@ -97,7 +97,7 @@ PanelWindow {
                         Txt {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !search.text
-                            text: I18n.t("Busca en lo que copiaste…")
+                            text: I18n.t("Search what you copied…")
                             color: Theme.fgMuted
                         }
                         onTextChanged: list.currentIndex = 0
@@ -109,7 +109,7 @@ PanelWindow {
                     }
                     Txt {
                         visible: Clipboard.entries.length > 0
-                        text: I18n.t("Borrar todo")
+                        text: I18n.t("Clear all")
                         color: Theme.primary
                         font.weight: Font.DemiBold
                         MouseArea {
@@ -149,7 +149,7 @@ PanelWindow {
                         Icon { text: row.modelData.isImage ? "image" : "notes"; color: Theme.fgMuted }
                         Txt {
                             Layout.fillWidth: true
-                            text: row.modelData.isImage ? I18n.t("Imagen") : row.modelData.text
+                            text: row.modelData.isImage ? I18n.t("Picture") : row.modelData.text
                             maximumLineCount: 1
                         }
                     }
@@ -166,14 +166,14 @@ PanelWindow {
                 Txt {
                     anchors.centerIn: parent
                     visible: win.results.length === 0
-                    text: Clipboard.entries.length === 0 ? I18n.t("Aún no has copiado nada") : I18n.t("No encontré nada con «") + search.text + "»"
+                    text: Clipboard.entries.length === 0 ? I18n.t("You haven't copied anything yet") : I18n.t("Nothing found for «") + search.text + "»"
                     color: Theme.fgMuted
                 }
             }
 
             Txt {
                 Layout.alignment: Qt.AlignHCenter
-                text: I18n.t("Enter para copiar · Esc para cerrar")
+                text: I18n.t("Enter to copy · Esc to close")
                 font.pixelSize: Theme.textSmall
                 color: Theme.alpha(Theme.fgMuted, 0.75)
             }

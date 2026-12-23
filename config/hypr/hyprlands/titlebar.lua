@@ -124,8 +124,8 @@ hl.window_rule({
     ["hyprbars:no_bar"] = true,
 })
 
--- Ajustes del Sistema (modules/personalize) ve nut do/vang/xanh trong barra lateral -> sin hyprbars.
--- Titulo segun idioma (es/en/vi). Sin barra: y sube 15px para seguir centrada (rules.lua: quickshell-3-4).
+-- System Settings (modules/personalize) draws the red/yellow/green buttons in the sidebar -> no hyprbars.
+-- Title follows the language (es/en/vi). Without a bar: y moves up 15px to stay centered (rules.lua: quickshell-3-4).
 hl.window_rule({
     name  = "own-header-settings",
     match = { class = "^org\\.quickshell$", title = "^(Ajustes del Sistema|System Settings|Cài đặt hệ thống)$" },

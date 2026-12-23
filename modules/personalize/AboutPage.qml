@@ -5,9 +5,9 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// General → Acerca de (como «Acerca de este Mac» en Ajustes del Sistema de macOS):
-// el equipo dibujado con su nombre y año, una tabla con nombre, chip, gráfica y memoria,
-// el sistema con su versión, las pantallas y el almacenamiento.
+// General → About (like "About This Mac" in macOS System Settings):
+// the machine drawn with its name and year, a table with name, chip, graphics and memory,
+// the system with its version, the displays and storage.
 ColumnLayout {
     id: page
     spacing: 16
@@ -55,15 +55,15 @@ echo "user=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"`]
         stdout: StdioCollector { onStreamFinished: { try { page.monitors = JSON.parse(text); } catch (e) {} } }
     }
 
-    // portátil (tipos de chasis 8-14, 31, 32) o sobremesa
+    // laptop (chassis types 8-14, 31, 32) or desktop
     readonly property bool laptop: [8, 9, 10, 14, 31, 32].indexOf(Number(info.chassis || 0)) >= 0
 
-    // ------------------------------------------------------------ equipo
+    // ------------------------------------------------------------ machine
     ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 8
         spacing: 4
-        Item { Layout.fillWidth: true }    // para que el bloque ocupe todo el ancho y se centre
+        Item { Layout.fillWidth: true }    // so the block takes the full width and centers
         Item {
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: 170
@@ -116,50 +116,50 @@ echo "user=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"`]
     }
 
     Group {
-        OptionRow { title: I18n.t("Nombre"); Txt { text: page.info.host || "—"; color: Theme.fgMuted } }
-        OptionRow { title: I18n.t("Procesador"); Txt { text: page.info.cpu || "—"; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 380) } }
-        OptionRow { visible: !!page.info.gpu; title: I18n.t("Gráficos"); Txt { text: page.info.gpu || ""; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 380) } }
-        OptionRow { title: I18n.t("Memoria"); Txt { text: SysInfo.ramTotalGb > 0 ? Math.round(SysInfo.ramTotalGb) + " GB" : "—"; color: Theme.fgMuted } }
-        OptionRow { visible: !!page.info.user; title: I18n.t("Usuario"); Txt { text: page.info.user || ""; color: Theme.fgMuted } }
+        OptionRow { title: I18n.t("Name"); Txt { text: page.info.host || "—"; color: Theme.fgMuted } }
+        OptionRow { title: I18n.t("Processor"); Txt { text: page.info.cpu || "—"; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 380) } }
+        OptionRow { visible: !!page.info.gpu; title: I18n.t("Graphics"); Txt { text: page.info.gpu || ""; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 380) } }
+        OptionRow { title: I18n.t("Memory"); Txt { text: SysInfo.ramTotalGb > 0 ? Math.round(SysInfo.ramTotalGb) + " GB" : "—"; color: Theme.fgMuted } }
+        OptionRow { visible: !!page.info.user; title: I18n.t("User"); Txt { text: page.info.user || ""; color: Theme.fgMuted } }
     }
 
-    // ------------------------------------------------------------ sistema
+    // ------------------------------------------------------------ system
     Group {
         OptionRow {
             title: page.info.os || "Quantum Linux"
-            help: I18n.t("Versión") + " " + (page.info.osver || page.info.ver || "—") + " · Linux " + (page.info.kernel || "")
+            help: I18n.t("Version") + " " + (page.info.osver || page.info.ver || "—") + " · Linux " + (page.info.kernel || "")
             icon: "deployed_code"
             iconColor: "#7b5cff"
         }
         NavRow {
-            title: I18n.t("Actualización de software")
-            value: Updates.count > 0 ? "" : I18n.t("Al día")
+            title: I18n.t("Software Update")
+            value: Updates.count > 0 ? "" : I18n.t("Up to date")
             badge: Updates.count
             onClicked: Shell.settingsGo("update")
         }
     }
 
-    // ------------------------------------------------------------ pantallas
+    // ------------------------------------------------------------ displays
     Group {
-        title: I18n.t("Pantallas")
+        title: I18n.t("Displays")
         Repeater {
             model: page.monitors
             OptionRow {
                 required property var modelData
                 title: modelData.description || modelData.name
-                help: modelData.width + " × " + modelData.height + " · " + Math.round(modelData.refreshRate) + " Hz" + (modelData.scale !== 1 ? " · " + I18n.t("escala") + " " + modelData.scale : "")
+                help: modelData.width + " × " + modelData.height + " · " + Math.round(modelData.refreshRate) + " Hz" + (modelData.scale !== 1 ? " · " + I18n.t("scale") + " " + modelData.scale : "")
                 icon: "desktop_windows"
-                PillButton { text: I18n.t("Ajustes de pantalla…"); implicitHeight: 28; onClicked: Shell.settingsGo("display") }
+                PillButton { text: I18n.t("Display Settings…"); implicitHeight: 28; onClicked: Shell.settingsGo("display") }
             }
         }
     }
 
-    // ------------------------------------------------------------ almacenamiento
+    // ------------------------------------------------------------ storage
     Group {
-        title: I18n.t("Almacenamiento")
+        title: I18n.t("Storage")
         NavRow {
-            title: I18n.t("Disco del sistema")
-            help: SysInfo.diskTotalGb > 0 ? Math.round(SysInfo.diskTotalGb - SysInfo.diskUsedGb) + " GB " + I18n.t("disponibles de") + " " + Math.round(SysInfo.diskTotalGb) + " GB" : "—"
+            title: I18n.t("System disk")
+            help: SysInfo.diskTotalGb > 0 ? Math.round(SysInfo.diskTotalGb - SysInfo.diskUsedGb) + " GB " + I18n.t("available of") + " " + Math.round(SysInfo.diskTotalGb) + " GB" : "—"
             icon: "hard_drive"
             iconColor: "#8E8E93"
             onClicked: Shell.settingsGo("storage")
@@ -169,6 +169,6 @@ echo "user=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"`]
     RowLayout {
         Layout.alignment: Qt.AlignRight
         Layout.topMargin: 4
-        PillButton { text: I18n.t("Informe del sistema…"); implicitHeight: 30; onClicked: Shell.openAbout() }
+        PillButton { text: I18n.t("System Report…"); implicitHeight: 30; onClicked: Shell.openAbout() }
     }
 }

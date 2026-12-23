@@ -29,8 +29,8 @@ Scope {
         forced = false;
     }
 
-    // La inactividad la detecta un proceso aparte (tools/idle/shell.qml): IdleMonitor
-    // revienta Quickshell al destruirse (cada recarga / al salir). Aquí solo se arranca.
+    // Idle detection is done by a separate process (tools/idle/shell.qml): IdleMonitor
+    // crashes Quickshell when destroyed (every reload / on exit). Here it is only started.
     property bool isIdle: false
     Process {
         running: true
@@ -144,8 +144,8 @@ Scope {
 
             onVisibleChanged: {
                 if (!visible) catcher.last = Qt.point(-1, -1);
-                // atlas es live:false y Qt libera su textura al ocultar la ventana: sin esto
-                // las siguientes veces se ven rayas sin caracteres (solo la 1.ª vez salía bien).
+                // atlas is live:false and Qt frees its texture when the window hides: without this
+                // later runs show stripes without characters (only the 1st time looked right).
                 else atlas.scheduleUpdate();
             }
 

@@ -21,13 +21,13 @@ headerbar button.titlebutton.close,    .titlebar button.titlebutton.close    { b
 headerbar button.titlebutton.minimize, .titlebar button.titlebutton.minimize { background-color: #febc2e; }
 headerbar button.titlebutton.maximize, .titlebar button.titlebutton.maximize { background-color: #28c840; }
 
-/* al pasar el mouse por los botones aparece el símbolo, como en macOS */
+/* on mouse hover the symbol appears on the buttons, as in macOS */
 headerbar:hover button.titlebutton image,
 .titlebar:hover button.titlebutton image { opacity: 1; color: rgba(0, 0, 0, 0.55); }
 
 headerbar button.titlebutton:active, .titlebar button.titlebutton:active { box-shadow: inset 0 0 0 20px rgba(0, 0, 0, 0.15); }
 
-/* ventana sin foco: gris */
+/* unfocused window: gray */
 headerbar:backdrop button.titlebutton,
 .titlebar:backdrop button.titlebutton { background-color: alpha(currentColor, 0.18); box-shadow: none; }
 headerbar:backdrop button.titlebutton:hover,

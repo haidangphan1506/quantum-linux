@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell
 import qs.services
 
-// Escritorio en miniatura dibujado a partir de unos ajustes: sirve de vista previa
-// en vivo y de imagen en las tarjetas de estilos. `v` tiene la forma de settings.json
-// (solo las claves visuales); lo que falte sale de los valores de fábrica.
+// Miniature desktop drawn from some settings: serves as a live
+// preview and as the image in style cards. `v` has the shape of settings.json
+// (visual keys only); whatever is missing comes from factory values.
 Rectangle {
     id: root
 
@@ -41,7 +41,7 @@ Rectangle {
         GradientStop { position: 1; color: root.light ? "#F1D9F7" : "#3B2C9A" }
     }
 
-    // fondo vivo: el átomo quieto en miniatura
+    // live background: the still atom in miniature
     Image {
         visible: root.wallpaper === "quantum:live"
         anchors.centerIn: parent
@@ -61,7 +61,7 @@ Rectangle {
         opacity: 0.9
     }
 
-    // barra superior
+    // top bar
     Rectangle {
         x: root.topFloat ? 6 * root.k : 0
         y: root.topFloat ? 5 * root.k : 0
@@ -75,7 +75,7 @@ Rectangle {
         Rectangle { anchors.right: parent.right; anchors.rightMargin: 6 * root.k; anchors.verticalCenter: parent.verticalCenter; width: 30 * root.k; height: 3 * root.k; radius: height / 2; color: root.ink; opacity: 0.6 }
     }
 
-    // ventanas
+    // windows
     Repeater {
         model: [{ x: 0.07, y: 0.2, w: 0.5, h: 0.5, on: false }, { x: 0.42, y: 0.3, w: 0.48, h: 0.46, on: true }]
         Rectangle {
@@ -125,7 +125,7 @@ Rectangle {
         }
     }
 
-    // barra de tareas
+    // taskbar
     Rectangle {
         id: dockBar
         readonly property bool full: !root.dockFloat

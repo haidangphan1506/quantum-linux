@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Estado de la interfaz (qué panel está abierto). Los atajos de teclado los
-// define Wayfire (plugin command) y llaman a: qs -c quantum ipc call shell <función>
+// Interface state (which panel is open). Keyboard shortcuts are
+// defined by Wayfire (command plugin) and call: qs -c quantum ipc call shell <function>
 Singleton {
     id: root
 
@@ -19,13 +19,13 @@ Singleton {
     property bool activityOpen: false
     property bool aboutOpen: false
     property bool gameMode: false
-    property bool stageManager: false   // lo actualiza StageManager.qml
+    property bool stageManager: false   // updated by StageManager.qml
 
     // Cử chỉ vuốt 3 ngón dọc (Hyprland -> IPC `shell swipe up|down`):
     //  lên  = đóng Launchpad nếu đang mở, nếu không thì mở Mission Control
     //  xuống = đóng Mission Control nếu đang mở, nếu không thì mở Launchpad
-    property bool overviewOpen: false     // lo actualiza Overview.qml
-    property bool launchpadOpen: false    // lo actualiza Launchpad.qml
+    property bool overviewOpen: false     // updated by Overview.qml
+    property bool launchpadOpen: false    // updated by Launchpad.qml
     signal overviewRequest(string fn)
     signal launchpadRequest(string fn)
     function swipe(dir: string): void {
@@ -37,13 +37,13 @@ Singleton {
             else launchpadRequest("open");
         }
     }
-    // El centro de control mostrando la lista de redes Wi-Fi
+    // The control center showing the Wi-Fi network list
     property bool wifiPage: false
     property bool btPage: false
     signal lockRequested
 
-    // Vista previa (Quick Look) de imágenes y videos: el dock (carpetas en pila) y el menú la piden aquí.
-    // Siempre abre (no alterna), así un doble clic no la abre y la cierra.
+    // Image and video preview (Quick Look): the dock (stack folders) and the menu request it here.
+    // Always opens (does not toggle), so a double click does not open and close it.
     signal previewRequested(string path)
     function canPreview(path: string): bool {
         return /\.(png|jpe?g|webp|gif|bmp|svg|avif|tiff?|mp4|webm|mkv|mov|m4v|avi)$/i.test(path ?? "");
@@ -78,14 +78,14 @@ Singleton {
         controlCenterOpen = opening;
     }
 
-    // Abre el centro de control en la página de redes Wi-Fi.
+    // Opens the control center on the Wi-Fi networks page.
     function openWifi(): void {
         closeAll();
         wifiPage = true;
         controlCenterOpen = true;
     }
 
-    // Abre el centro de control en la página de dispositivos Bluetooth.
+    // Opens the control center on the Bluetooth devices page.
     function openBluetooth(): void {
         closeAll();
         btPage = true;
@@ -109,16 +109,16 @@ Singleton {
         lockRequested();
     }
 
-    // Personalizar es una ventana normal: abrirla no cierra ni la cierran los paneles.
-    // Ventana de Personalizar en Hyprland (por su título)
+    // Personalize is a normal window: opening it does not close panels, nor do they close it.
+    // Personalize window in Hyprland (by its title)
     function personalizeToplevel(): var {
-        const t = I18n.t("Ajustes del Sistema");
+        const t = I18n.t("System Settings");
         return Hyprland.toplevels.values.find(h => h.title === t && h.wayland?.appId === "org.quickshell") ?? null;
     }
 
     function personalize(): void {
-        // Como en macOS: si ya está abierta pero tapada por otras ventanas, se trae al frente
-        // (hyprlands/minimize.lua → cael_activate) en vez de cerrarla.
+        // As in macOS: if already open but covered by other windows, bring it to front
+        // (hyprlands/minimize.lua → cael_activate) instead of closing it.
         const t = personalizeOpen ? personalizeToplevel() : null;
         if (t && Hyprland.activeToplevel !== t) {
             const a = t.address.startsWith("0x") ? t.address : "0x" + t.address;
@@ -129,7 +129,7 @@ Singleton {
         personalizeOpen = !personalizeOpen;
     }
 
-    // Activity Monitor: ventana normal del shell; si ya está abierta pero tapada, se trae al frente.
+    // Activity Monitor: normal shell window; if already open but covered, bring it to front.
     function activityToplevel(): var {
         return Hyprland.toplevels.values.find(h => h.title === "Activity Monitor" && h.wayland?.appId === "org.quickshell") ?? null;
     }
@@ -143,16 +143,16 @@ Singleton {
         activityOpen = !activityOpen;
     }
 
-    // Quantum Store: app aparte (apps/store, su propio proceso de Quickshell). El launcher
-    // trae al frente la ventana si ya está abierta. arg: "" | "updates" | "installed" | "search" + q…
+    // Quantum Store: separate app (apps/store, its own Quickshell process). The launcher
+    // brings the window to front if already open. arg: "" | "updates" | "installed" | "search" + q…
     function openStore(arg: string, value: string): void {
         Quickshell.execDetached([Quickshell.shellDir + "/apps/store/quantum-store", arg ?? "", value ?? ""]);
     }
 
-    // Ajustes del Sistema ya abierto: ir a otra página (las páginas lo usan para enlazarse)
+    // System Settings already open: go to another page (pages use this to link to each other)
     signal settingsGo(string page)
 
-    // Abre Personalizar directo en una página (ej. «display» desde la luz nocturna)
+    // Opens Personalize straight on a page (e.g. "display" from night light)
     function personalizePage(page: string): void {
         closeAll();
         Settings.setUi("page", page);
@@ -168,11 +168,11 @@ Singleton {
         Settings.set("display", "nightLight", !Settings.display.nightLight);
     }
 
-    // Modo juego: quita todas las animaciones (shell + Hyprland) y efectos para ganar FPS.
+    // Game mode: removes all animations (shell + Hyprland) and effects to gain FPS.
     function setGameMode(on: bool): void {
         gameMode = on;
         Quickshell.execDetached(["sh", "-c", "command -v quantum-theme >/dev/null && exec quantum-theme gamemode " + (on ? "on" : "off") + "; exit 0"]);
-        // Hyprland: desactiva (o restaura) todas las animaciones, blur y sombras del compositor
+        // Hyprland: disables (or restores) all compositor animations, blur and shadows
         Quickshell.execDetached(["hyprctl", "eval",
             `hl.config({ animations = { enabled = ${!on} }, decoration = { blur = { enabled = ${!on} }, shadow = { enabled = ${!on} } } })`]);
     }
@@ -200,7 +200,7 @@ Singleton {
         function gameMode(): void { root.setGameMode(!root.gameMode); }
         function brightnessUp(): void { Brightness.step(0.05); }
         function brightnessDown(): void { Brightness.step(-0.05); }
-        // mostrar / ocultar barra y dock: qs -c quantum ipc call shell chrome
+        // show / hide bar and dock: qs -c quantum ipc call shell chrome
         function chrome(): void { Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden); }
     }
 }

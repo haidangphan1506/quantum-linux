@@ -5,8 +5,8 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// General → Fecha y hora (como en macOS): hora automática (NTP), zona horaria y
-// formato de 24 horas. Los cambios del sistema piden la contraseña (polkit).
+// General → Date & Time (as in macOS): automatic time (NTP), time zone and
+// 24-hour format. System changes ask for the password (polkit).
 ColumnLayout {
     id: page
     spacing: 16
@@ -47,12 +47,12 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Ajustar fecha y hora automáticamente")
-            help: page.ntp ? (page.synced ? I18n.t("Sincronizada por internet.") : I18n.t("Esperando la sincronización…")) : ""
+            title: I18n.t("Set time and date automatically")
+            help: page.ntp ? (page.synced ? I18n.t("Synced over the internet.") : I18n.t("Waiting to sync…")) : ""
             Toggle { checked: page.ntp; onToggled: c => page.set(["set-ntp", c ? "true" : "false"]) }
         }
         OptionRow {
-            title: I18n.t("Fecha y hora")
+            title: I18n.t("Date & Time")
             Txt {
                 text: clock.date.toLocaleDateString(I18n.locale, I18n.longDate) + "   " + Qt.formatTime(clock.date, Settings.clock.format24h ? "HH:mm:ss" : "h:mm:ss AP")
                 color: Theme.fgMuted
@@ -62,7 +62,7 @@ ColumnLayout {
 
     Group {
         OptionRow {
-            title: I18n.t("Zona horaria")
+            title: I18n.t("Time zone")
             Choice {
                 options: page.zones
                 value: page.tz
@@ -71,7 +71,7 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Formato de 24 horas")
+            title: I18n.t("24-hour time")
             Toggle { checked: Settings.clock.format24h; onToggled: c => Settings.set("clock", "format24h", c) }
         }
     }

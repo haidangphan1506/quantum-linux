@@ -8,17 +8,17 @@ import qs.services
 import qs.components
 import "../notifications"
 
-// Centro de control estilo macOS: módulos de vidrio sueltos (sin marco común) en una
-// rejilla de 4 columnas — Wi-Fi, Bluetooth, música, Concentración, pantalla, sonido y
-// accesos rápidos. Las páginas de Wi-Fi y Bluetooth siguen dentro de un panel de vidrio.
+// macOS-style Control Center: separate glass modules (no shared frame) in a
+// 4-column grid: Wi-Fi, Bluetooth, music, Focus, display, sound and
+// shortcuts. The Wi-Fi and Bluetooth pages remain inside a glass panel.
 PanelWindow {
     id: win
 
     readonly property bool open: Shell.controlCenterOpen
     property real progress: 0
     visible: open || progress > 0.001
-    // Abrir: desaceleración suave (sin rebote); cerrar: más rápido y sin sorpresas.
-    // Si se cambia de idea a mitad de camino, parte desde el valor actual (sin saltos).
+    // Open: smooth deceleration (no bounce); close: faster and without surprises.
+    // If you change your mind halfway, it starts from the current value (no jumps).
     onOpenChanged: {
         anim.stop();
         anim.to = open ? 1 : 0;
@@ -31,7 +31,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quantum-panel"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-    // Ocupa toda la pantalla (transparente) para cerrarse al hacer clic fuera del panel
+    // Covers the whole screen (transparent) to close on a click outside the panel
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Normal
     color: "transparent"
@@ -48,19 +48,19 @@ PanelWindow {
     readonly property bool subPage: wifiPage || btPage
     readonly property real contentHeight: wifiPage ? wifiPageLayout.implicitHeight : btPage ? btPageLayout.implicitHeight : grid.implicitHeight
 
-    // Medidas de la rejilla: celda cuadrada y separación
+    // Grid measurements: square cell and spacing
     readonly property int cell: 76
     readonly property int gap: 12
-    readonly property int wide: cell * 2 + gap          // módulo de 2 columnas
-    readonly property int full: cell * 4 + gap * 3     // ancho total
+    readonly property int wide: cell * 2 + gap          // 2-column module
+    readonly property int full: cell * 4 + gap * 3     // total width
 
-    // Colores: módulo de vidrio y botón activado (blanco con icono de acento, como macOS)
+    // Colors: glass module and active button (white with accent icon, like macOS)
     readonly property color modBg: Theme.glassPanel
     readonly property color modBorder: Theme.glassBorder
     readonly property color onBg: Qt.rgba(1, 1, 1, 0.94)
     readonly property color onFg: "#007aff"
 
-    // ---------------------------------------------------------------- contenido
+    // ---------------------------------------------------------------- content
     Item {
         id: panel
         anchors.top: parent.top
@@ -71,7 +71,7 @@ PanelWindow {
         height: Math.min(win.contentHeight + (win.subPage ? 36 : 0), parent.height - 16)
         focus: true
 
-        MouseArea { anchors.fill: parent }  // los clics dentro no cierran el panel
+        MouseArea { anchors.fill: parent }  // clicks inside do not close the panel
         Keys.onEscapePressed: {
             if (win.wifiPage)
                 Shell.wifiPage = false;
@@ -81,16 +81,16 @@ PanelWindow {
                 Shell.controlCenterOpen = false;
         }
 
-        // Nace desde la esquina de arriba a la derecha (donde está el grupo de iconos de la barra):
-        // se agranda un poco, baja unos píxeles y aparece con un fundido más rápido que el movimiento.
+        // Grows from the top right corner (where the bar's icon group is):
+        // scales up a bit, drops a few pixels and fades in faster than the movement.
         opacity: Math.max(0, Math.min(1, win.progress * 1.8))
         scale: 0.9 + 0.1 * win.progress
         transformOrigin: Item.TopRight
         transform: Translate { y: (1 - win.progress) * -10 }
-        layer.enabled: win.progress > 0.001 && win.progress < 0.999   // anima como una sola capa: sin parpadeos entre módulos
+        layer.enabled: win.progress > 0.001 && win.progress < 0.999   // animates as a single layer: no flicker between modules
         layer.smooth: true
 
-        // fondo de vidrio solo para las páginas de Wi-Fi / Bluetooth
+        // glass background only for the Wi-Fi / Bluetooth pages
         Card {
             anchors.fill: parent
             visible: win.subPage
@@ -104,14 +104,14 @@ PanelWindow {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
-            // ------------------------------------------------ página principal
+            // ------------------------------------------------ main page
             ColumnLayout {
                 id: grid
                 width: win.full
                 visible: !win.subPage
                 spacing: win.gap
 
-                // Filas 1-2: Wi-Fi + Bluetooth / Luz nocturna  |  Música
+                // Rows 1-2: Wi-Fi + Bluetooth / Night Light  |  Music
                 RowLayout {
                     spacing: win.gap
                     ColumnLayout {
@@ -140,7 +140,7 @@ PanelWindow {
                             }
                         }
                     }
-                    // Música
+                    // Music
                     CcModule {
                         implicitWidth: win.wide
                         implicitHeight: win.wide
@@ -170,7 +170,7 @@ PanelWindow {
                             Item { Layout.fillHeight: true }
                             Txt {
                                 Layout.fillWidth: true
-                                text: win.player ? (win.player.trackTitle || I18n.t("Sin título")) : I18n.t("Sin reproducción")
+                                text: win.player ? (win.player.trackTitle || I18n.t("Untitled")) : I18n.t("Not playing")
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
@@ -212,13 +212,13 @@ PanelWindow {
                     }
                 }
 
-                // Fila 3: Concentración (No molestar) + modo juego + mosaico
+                // Row 3: Focus (Do Not Disturb) + game mode + tile
                 RowLayout {
                     spacing: win.gap
                     CcPill {
                         icon: Settings.notifications.dnd ? "do_not_disturb_on" : "dark_mode"
-                        title: I18n.t("Concentración")
-                        subtitle: Settings.notifications.dnd ? I18n.t("Activado") : ""
+                        title: I18n.t("Focus")
+                        subtitle: Settings.notifications.dnd ? I18n.t("On") : ""
                         on: Settings.notifications.dnd
                         onIconClicked: Settings.set("notifications", "dnd", !Settings.notifications.dnd)
                         onClicked: Settings.set("notifications", "dnd", !Settings.notifications.dnd)
@@ -235,30 +235,30 @@ PanelWindow {
                     }
                 }
 
-                // Ocultar la barra superior y el dock (se asoman al llevar el mouse al borde)
+                // Hide the top bar and dock (they peek out when the mouse reaches the edge)
                 CcPill {
                     Layout.fillWidth: true
                     icon: Settings.layout.chromeHidden ? "visibility_off" : "visibility"
-                    title: I18n.t("Ocultar barra y dock")
-                    subtitle: Settings.layout.chromeHidden ? I18n.t("Activado") : ""
+                    title: I18n.t("Hide menu bar and dock")
+                    subtitle: Settings.layout.chromeHidden ? I18n.t("On") : ""
                     on: Settings.layout.chromeHidden
                     onIconClicked: Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden)
                     onClicked: Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden)
                 }
 
-                // Pantalla
+                // Display
                 CcSliderModule {
                     visible: Brightness.available
-                    title: I18n.t("Pantalla")
+                    title: I18n.t("Display")
                     leftIcon: "light_mode"
                     rightIcon: "brightness_high"
                     value: Brightness.value
                     onMoved: v => Brightness.set(v)
                 }
 
-                // Sonido
+                // Sound
                 CcSliderModule {
-                    title: I18n.t("Volumen")
+                    title: I18n.t("Volume")
                     leftIcon: Audio.muted ? "volume_off" : "volume_down"
                     rightIcon: "volume_up"
                     value: Audio.muted ? 0 : Audio.volume
@@ -266,7 +266,7 @@ PanelWindow {
                     onLeftClicked: Audio.toggleMute()
                 }
 
-                // Fila de accesos: modo oscuro, energía, ajustes, apagar
+                // Shortcut row: dark mode, energy, settings, power
                 RowLayout {
                     spacing: win.gap
                     CcCircle {
@@ -299,7 +299,7 @@ PanelWindow {
                     }
                 }
 
-                // Notificaciones: solo si hay alguna, en su propio módulo
+                // Notifications: only if there are any, in their own module
                 CcModule {
                     Layout.fillWidth: true
                     visible: Notifs.count > 0
@@ -313,9 +313,9 @@ PanelWindow {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
-                            Txt { Layout.fillWidth: true; text: I18n.t("Notificaciones"); font.weight: Font.DemiBold }
+                            Txt { Layout.fillWidth: true; text: I18n.t("Notifications"); font.weight: Font.DemiBold }
                             Txt {
-                                text: I18n.t("Borrar todo")
+                                text: I18n.t("Clear all")
                                 color: Theme.primary
                                 font.weight: Font.DemiBold
                                 MouseArea {
@@ -337,7 +337,7 @@ PanelWindow {
                 }
             }
 
-            // Página de redes Wi-Fi
+            // Wi-Fi networks page
             ColumnLayout {
                 id: wifiPageLayout
                 width: flick.width
@@ -347,7 +347,7 @@ PanelWindow {
                 WifiView {}
             }
 
-            // Página de dispositivos Bluetooth
+            // Bluetooth devices page
             ColumnLayout {
                 id: btPageLayout
                 width: flick.width

@@ -5,8 +5,8 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// General → Idioma y región (como en macOS): idioma preferido de Quantum, formato de
-// fecha y hora de muestra e idioma del sistema (locale) y método de entrada.
+// General → Language & Region (as in macOS): Quantum preferred language, sample
+// date and time format, system language (locale) and input method.
 ColumnLayout {
     id: page
     spacing: 16
@@ -21,8 +21,8 @@ ColumnLayout {
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Group {
-        title: I18n.t("Idiomas preferidos")
-        help: I18n.t("El idioma de la barra, los menús, los paneles y esta ventana. Se aplica al instante.")
+        title: I18n.t("Preferred Languages")
+        help: I18n.t("The language of the bar, menus, panels and this window. Applies instantly.")
         Repeater {
             model: I18n.languages
             OptionRow {
@@ -31,7 +31,7 @@ ColumnLayout {
                 required property int index
                 readonly property bool on: I18n.lang === modelData.v
                 title: modelData.t
-                help: on ? I18n.t("Principal") : ""
+                help: on ? I18n.t("Primary") : ""
                 MouseArea {
                     parent: lr
                     z: -1
@@ -45,13 +45,13 @@ ColumnLayout {
     }
 
     Group {
-        title: I18n.t("Región")
+        title: I18n.t("Region")
         OptionRow {
-            title: I18n.t("Formato de fecha")
+            title: I18n.t("Date format")
             Txt { text: clock.date.toLocaleDateString(I18n.locale, I18n.dayMonth) + ", " + clock.date.getFullYear(); color: Theme.fgMuted }
         }
         OptionRow {
-            title: I18n.t("Formato de hora")
+            title: I18n.t("Time format")
             Segmented {
                 options: [{ v: true, t: "24h" }, { v: false, t: "12h" }]
                 value: Settings.clock.format24h
@@ -59,21 +59,21 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Primer día de la semana")
-            Txt { text: I18n.t("Lunes"); color: Theme.fgMuted }
+            title: I18n.t("First day of week")
+            Txt { text: I18n.t("Monday"); color: Theme.fgMuted }
         }
     }
 
     Group {
-        title: I18n.t("Sistema")
-        help: I18n.t("El idioma de las apps lo pone el sistema (locale). Para escribir en vietnamita se usa Fcitx5 (cambia de método con su atajo, por defecto Ctrl + Mayús).")
+        title: I18n.t("System")
+        help: I18n.t("App language comes from the system locale. Vietnamese typing uses Fcitx5 (switch input method with its shortcut, Ctrl + Shift by default).")
         OptionRow {
-            title: I18n.t("Idioma del sistema")
+            title: I18n.t("System language")
             Txt { text: page.sysLang || "—"; color: Theme.fgMuted }
         }
         OptionRow {
-            title: I18n.t("Métodos de entrada")
-            PillButton { text: I18n.t("Configurar Fcitx5…"); implicitHeight: 28; onClicked: Quickshell.execDetached(["fcitx5-configtool"]) }
+            title: I18n.t("Input methods")
+            PillButton { text: I18n.t("Configure Fcitx5…"); implicitHeight: 28; onClicked: Quickshell.execDetached(["fcitx5-configtool"]) }
         }
     }
 }

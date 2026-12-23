@@ -5,9 +5,9 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Pantallas como en Ajustes del Sistema de macOS: cada pantalla con «Texto más grande
-// … Más espacio» (escala, con «¿Mantener estos ajustes?» y vuelta atrás en 15 s), brillo,
-// Night Shift (horario y calidez) y ajustes de color. Lo aplica HyprApply en Hyprland.
+// Displays as in macOS System Settings: each display with "Larger Text
+// … More Space" (scale, with "Keep these settings?" and revert after 15 s), brightness,
+// Night Shift (schedule and warmth) and color settings. HyprApply applies it in Hyprland.
 ColumnLayout {
     id: page
     spacing: 22
@@ -32,14 +32,14 @@ ColumnLayout {
         }
     }
 
-    // escalas que dan un tamaño entero (Hyprland no acepta otras)
+    // scales that give an integer size (Hyprland accepts no others)
     readonly property var scales: {
         if (!mon) return [];
         const w = mon.width, h = mon.height;
         return [2, 1.75, 1.6, 1.5, 1.25, 1].filter(s => Number.isInteger(w / s) && Number.isInteger(h / s));
     }
 
-    // ---------------------------------------- confirmar la escala (como macOS)
+    // ---------------------------------------- confirm the scale (like macOS)
     property real prevScale: 0
     property real newScale: 0
     property int countdown: 0
@@ -68,8 +68,8 @@ ColumnLayout {
     Timer { id: tick; interval: 1000; repeat: true; onTriggered: { page.countdown--; if (page.countdown <= 0) page.revert(); } }
     Timer { id: reloadT; interval: 700; onTriggered: page.load() }
 
-    // ----------------------------------------------------------- pantallas
-    // Cada pantalla como miniatura con su nombre debajo; la elegida va en negrita (como macOS)
+    // ----------------------------------------------------------- displays
+    // Each display as a thumbnail with its name below; the chosen one in bold (like macOS)
     Row {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: 6
@@ -112,22 +112,22 @@ ColumnLayout {
         }
     }
 
-    // aviso «¿Mantener estos ajustes?»
+    // "Keep these settings?" notice
     Group {
         visible: page.countdown > 0
         OptionRow {
-            title: I18n.t("¿Mantener estos ajustes de pantalla?")
-            help: I18n.t("Se vuelve a la escala anterior en") + " " + page.countdown + " s."
+            title: I18n.t("Keep these display settings?")
+            help: I18n.t("Reverting to the previous scale in") + " " + page.countdown + " s."
             icon: "help"; iconColor: "#FF9500"
             RowLayout {
                 spacing: 8
-                PillButton { text: I18n.t("Volver"); implicitHeight: 28; onClicked: page.revert() }
-                PillButton { text: I18n.t("Mantener"); primary: true; implicitHeight: 28; onClicked: page.keep() }
+                PillButton { text: I18n.t("Revert"); implicitHeight: 28; onClicked: page.revert() }
+                PillButton { text: I18n.t("Keep Changes"); primary: true; implicitHeight: 28; onClicked: page.keep() }
             }
         }
     }
 
-    // resoluciones (escalas) como lista; la elegida resaltada en gris
+    // resolutions (scales) as a list; the chosen one highlighted in gray
     Group {
         visible: page.scales.length > 1
         ColumnLayout {
@@ -148,7 +148,7 @@ ColumnLayout {
                     Txt {
                         anchors.verticalCenter: parent.verticalCenter
                         x: 10
-                        text: page.mon ? Math.round(page.mon.width / rs.modelData) + " × " + Math.round(page.mon.height / rs.modelData) + (rs.modelData === 1 ? " (" + I18n.t("Nativa") + ")" : "") : ""
+                        text: page.mon ? Math.round(page.mon.width / rs.modelData) + " × " + Math.round(page.mon.height / rs.modelData) + (rs.modelData === 1 ? " (" + I18n.t("Native") + ")" : "") : ""
                         font.weight: rs.on ? Font.DemiBold : Font.Normal
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.tryScale(rs.modelData) }
@@ -160,7 +160,7 @@ ColumnLayout {
     Group {
         OptionRow {
             visible: Brightness.available
-            title: I18n.t("Brillo")
+            title: I18n.t("Brightness")
             Slider {
                 implicitWidth: 260
                 from: 0.05; to: 1; step: 0.01; live: true
@@ -170,7 +170,7 @@ ColumnLayout {
             }
         }
         OptionRow {
-            title: I18n.t("Frecuencia de actualización")
+            title: I18n.t("Refresh rate")
             Txt { text: page.mon ? Math.round(page.mon.refreshRate) + " Hz" : "—"; color: Theme.fgMuted }
         }
     }
@@ -178,18 +178,18 @@ ColumnLayout {
     // ------------------------------------------------------------ Night Shift
     Group {
         title: "Night Shift"
-        help: I18n.t("Night Shift pone los colores de la pantalla más cálidos por la noche. Puede ayudarte a dormir mejor.")
+        help: I18n.t("Night Shift shifts the colors of your display to the warmer end of the spectrum after dark. This may help you get a better night's sleep.")
         OptionRow {
-            title: I18n.t("Programar")
+            title: I18n.t("Schedule")
             Choice {
-                options: [{ v: "off", t: I18n.t("Desactivado") }, { v: "schedule", t: I18n.t("Personalizado") }]
+                options: [{ v: "off", t: I18n.t("Off") }, { v: "schedule", t: I18n.t("Custom") }]
                 value: page.d.nightLight && page.d.nightMode === "schedule" ? "schedule" : "off"
                 onPicked: v => Settings.setMany({ display: v === "schedule" ? { nightLight: true, nightMode: "schedule" } : { nightLight: false, nightMode: "manual" } })
             }
         }
         OptionRow {
             visible: page.d.nightLight && page.d.nightMode === "schedule"
-            title: I18n.t("Desde")
+            title: I18n.t("From")
             RowLayout {
                 spacing: 8
                 Choice {
@@ -197,7 +197,7 @@ ColumnLayout {
                     value: page.d.nightFrom
                     onPicked: v => Settings.set("display", "nightFrom", v)
                 }
-                Txt { text: I18n.t("hasta"); color: Theme.fgMuted }
+                Txt { text: I18n.t("to"); color: Theme.fgMuted }
                 Choice {
                     options: ["05:00", "06:00", "07:00", "08:00", "09:00"].map(t => ({ v: t, t: t }))
                     value: page.d.nightTo
@@ -207,18 +207,18 @@ ColumnLayout {
         }
         OptionRow {
             visible: !(page.d.nightLight && page.d.nightMode === "schedule")
-            title: I18n.t("Activar ahora")
-            help: I18n.t("Se queda encendido hasta que lo apagues.")
+            title: I18n.t("Turn on now")
+            help: I18n.t("Stays on until you turn it off.")
             Toggle { checked: page.d.nightLight; onToggled: c => Settings.setMany({ display: { nightLight: c, nightMode: "manual" } }) }
         }
         OptionRow {
-            title: I18n.t("Temperatura del color")
-            help: HyprApply.nightNow ? I18n.t("Night Shift está encendido ahora.") : ""
+            title: I18n.t("Color temperature")
+            help: HyprApply.nightNow ? I18n.t("Night Shift is on now.") : ""
             Slider {
                 implicitWidth: 260
                 from: 0; to: 1; step: 0.02
                 value: (6000 - page.d.temperature) / 3300
-                minText: I18n.t("Menos cálido"); maxText: I18n.t("Más cálido")
+                minText: I18n.t("Less Warm"); maxText: I18n.t("More Warm")
                 onMoved: v => Settings.set("display", "temperature", Math.round(6000 - v * 3300))
             }
         }
@@ -226,14 +226,14 @@ ColumnLayout {
 
     // ------------------------------------------------------------ color
     Group {
-        title: I18n.t("Ajustes de color")
-        help: I18n.t("Corrigen la imagen por software, útil en monitores sin botones. Se aplican a todas las pantallas.")
+        title: I18n.t("Color adjustments")
+        help: I18n.t("Adjust the picture in software, handy for monitors without buttons. Applies to all displays.")
         OptionRow {
-            title: I18n.t("Atenuar por software")
+            title: I18n.t("Software dimming")
             Slider { implicitWidth: 240; from: 0.3; to: 1; step: 0.01; value: page.d.brightness; text: Math.round(_shown * 100) + "%"; onMoved: v => Settings.set("display", "brightness", v) }
         }
         OptionRow {
-            title: I18n.t("Contraste")
+            title: I18n.t("Contrast")
             Slider { implicitWidth: 240; from: 0.5; to: 1.5; step: 0.01; value: page.d.contrast; text: Math.round(_shown * 100) + "%"; onMoved: v => Settings.set("display", "contrast", v) }
         }
         OptionRow {
@@ -241,14 +241,14 @@ ColumnLayout {
             Slider { implicitWidth: 240; from: 0.5; to: 2; step: 0.01; value: page.d.gamma; text: _shown.toFixed(2); onMoved: v => Settings.set("display", "gamma", v) }
         }
         OptionRow {
-            title: I18n.t("Saturación")
+            title: I18n.t("Saturation")
             Slider { implicitWidth: 240; from: 0; to: 2; step: 0.01; value: page.d.saturation; text: Math.round(_shown * 100) + "%"; onMoved: v => Settings.set("display", "saturation", v) }
         }
         OptionRow {
             visible: !HyprApply.imageNeutral
             title: ""
             PillButton {
-                text: I18n.t("Restablecer")
+                text: I18n.t("Reset")
                 implicitHeight: 28
                 onClicked: Settings.setMany({ display: { brightness: 1, contrast: 1, gamma: 1, saturation: 1 } })
             }

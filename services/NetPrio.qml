@@ -4,9 +4,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Ancho de banda por app (netprio, ~/.local/share/netprio): lee el estado con `netprio json`
-// y cambia la configuración con `pkexec netprio …` (la regla de polkit no pide contraseña
-// en la sesión activa). Solo consulta mientras alguien lo usa (`users`).
+// Per-app bandwidth (netprio, ~/.local/share/netprio): reads state with `netprio json`
+// and changes config with `pkexec netprio …` (the polkit rule asks no password
+// in the active session). Only queries while someone uses it (`users`).
 Singleton {
     id: root
 
@@ -17,7 +17,7 @@ Singleton {
     readonly property bool enabled: installed && data.enabled === true
     readonly property bool active: installed && data.active === true
 
-    // id de app → { down, up } en bytes/s; "_other" = el resto
+    // app id → { down, up } in bytes/s; "_other" = the rest
     property var speeds: ({})
     property var _prev: null
 
@@ -26,7 +26,7 @@ Singleton {
     property string error: ""
     property var _queue: []
 
-    // tope total en kbit (el aplicado; si no, el medido)
+    // total cap in kbit (the applied one; otherwise the measured one)
     readonly property int totalDown: data.rates?.down ?? data.measured?.down ?? 0
     readonly property int totalUp: data.rates?.up ?? data.measured?.up ?? 0
 
@@ -34,7 +34,7 @@ Singleton {
         if (!poll.running) poll.running = true;
     }
 
-    // Ejecuta `netprio <args>` como root; los cambios van en cola para no pisarse
+    // Runs `netprio <args>` as root; changes are queued so they do not clobber each other
     function run(args: var): void {
         root._queue = root._queue.concat([args]);
         if (!act.running) root._next();
@@ -78,8 +78,8 @@ Singleton {
         onTriggered: root.refresh()
     }
 
-    // Si `netprio` no existe, el proceso puede no llegar a responder nunca: sin esto la
-    // página de Ancho de banda se quedaba en blanco (no hay «loaded», así que no sale el aviso).
+    // If `netprio` does not exist, the process may never respond: without this the
+    // Bandwidth page stayed blank (no "loaded", so the notice never shows).
     Timer {
         interval: 3000
         running: root.users > 0 && !root.loaded
@@ -120,7 +120,7 @@ Singleton {
                 const m = text.match(/__rc=(\d+)\s*$/);
                 const rc = m ? parseInt(m[1]) : 1;
                 const out = text.replace(/__rc=\d+\s*$/, "").trim();
-                // 126/127: pkexec cancelado o sin permiso
+                // 126/127: pkexec cancelled or not permitted
                 root.error = rc === 0 ? "" : (out.split("\n").filter(l => l.trim()).pop() ?? ("pkexec: " + rc));
                 root.refresh();
                 root._next();

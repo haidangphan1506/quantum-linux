@@ -5,25 +5,25 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Vigila los servicios de los que depende Quantum (red, Bluetooth, audio, portapapeles).
-// Si uno pasa de «activo» a «parado» o «fallido», suena error-service y sale un toast;
-// si vuelve a estar activo, suena recovered. Solo avisa, no reinicia nada.
+// Watches the services Quantum depends on (network, Bluetooth, audio, clipboard).
+// If one goes from "active" to "stopped" or "failed", error-service plays and a toast appears;
+// if it becomes active again, recovered plays. Only notifies, restarts nothing.
 Singleton {
     id: root
 
     // scope: "system" (systemctl), "user" (systemctl --user) o "proc" (pgrep -f match)
     readonly property var watched: [
-        { scope: "system", unit: "NetworkManager", label: I18n.t("Red (NetworkManager)"), icon: "network-error" },
+        { scope: "system", unit: "NetworkManager", label: I18n.t("Network (NetworkManager)"), icon: "network-error" },
         { scope: "system", unit: "bluetooth", label: I18n.t("Bluetooth"), icon: "bluetooth-disabled" },
         { scope: "user", unit: "pipewire", label: I18n.t("Audio (PipeWire)"), icon: "audio-card" },
         { scope: "user", unit: "wireplumber", label: I18n.t("Audio (WirePlumber)"), icon: "audio-card" },
-        { scope: "proc", match: "[w]l-paste --watch", label: I18n.t("Portapapeles"), icon: "edit-paste" },
+        { scope: "proc", match: "[w]l-paste --watch", label: I18n.t("Clipboard"), icon: "edit-paste" },
     ]
 
-    property var state: ({})      // etiqueta -> active | inactive | failed | missing
-    property var _down: ({})      // etiqueta -> true mientras está caído (para avisar al volver)
+    property var state: ({})      // label -> active | inactive | failed | missing
+    property var _down: ({})      // label -> true while down (to notify when it returns)
 
-    // Cada 10 s. Shell.qml lo llama al arrancar para empezar a vigilar.
+    // Every 10 s. Shell.qml calls it at startup to begin watching.
     function check(): void { if (!probe.running) probe.running = true; }
     Timer { interval: 10000; running: true; repeat: true; onTriggered: root.check() }
 
@@ -52,7 +52,7 @@ Singleton {
                     if (st === "missing") continue;
                     const ok = st === "active";
                     if (prev === undefined) {
-                        // primera lectura: solo avisa si ya está fallido (parado puede ser normal)
+                        // first reading: only notify if already failed (stopped may be normal)
                         if (st === "failed") root.report(w, st);
                     } else if (prev === "active" && !ok) {
                         root.report(w, st);
@@ -67,23 +67,23 @@ Singleton {
     }
 
     function hint(w: var): string {
-        if (w.scope === "proc") return I18n.t("Revisa que esté en marcha.");
+        if (w.scope === "proc") return I18n.t("Check that it is running.");
         return "systemctl" + (w.scope === "user" ? " --user" : "") + " restart " + w.unit;
     }
 
     function report(w: var, st: string): void {
-        const title = w.label + (st === "failed" ? I18n.t(" falló") : I18n.t(" se detuvo"));
+        const title = w.label + (st === "failed" ? I18n.t(" failed") : I18n.t(" stopped"));
         Sounds.play("error-service");
-        Sounds.toast(I18n.t("Servicio con error"), title + ". " + hint(w), "dialog-error");
+        Sounds.toast(I18n.t("Service error"), title + ". " + hint(w), "dialog-error");
     }
 
     function recovered(w: var): void {
         root._down[w.unit ?? w.match] = false;
         Sounds.play("recovered");
-        Sounds.toast(I18n.t("Servicio recuperado"), w.label + I18n.t(" volvió a funcionar."), "dialog-information");
+        Sounds.toast(I18n.t("Service recovered"), w.label + I18n.t(" is working again."), "dialog-information");
     }
 
-    // Pruebas: qs -c caelestia ipc call health status
+    // Tests: qs -c caelestia ipc call health status
     IpcHandler {
         target: "health"
         function check(): void { root.check(); }

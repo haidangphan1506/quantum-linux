@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# statusLine de Claude Code: recibe por stdin el JSON de la sesión (contexto, límites
-# 5 h / 7 días del suscriptor, coste…) y lo guarda en ~/.local/state/quantum/claude/<sesión>.json
-# para que la barra de Quantum lo lea (services/ClaudeUsage.qml vía claude-usage.py).
-# Imprime una línea corta, que Claude Code muestra debajo del chat. Nunca falla.
+# Claude Code statusLine: receives the session JSON on stdin (context, subscriber 5 h / 7 day
+# limits, cost…) and saves it to ~/.local/state/quantum/claude/<session>.json
+# for the Quantum bar to read (services/ClaudeUsage.qml via claude-usage.py).
+# Prints a short line, which Claude Code shows below the chat. Never fails.
 import json
 import os
 import sys
@@ -11,7 +11,7 @@ import time
 STATE = os.path.expanduser("~/.local/state/quantum/claude")
 
 
-# Mismas palabras que la barra de Quantum (idioma: ui.lang de ~/.config/quantum/settings.json)
+# Same words as the Quantum bar (language: ui.lang in ~/.config/quantum/settings.json)
 LABELS = {
     "vi": {"ctx": "Ngữ cảnh", "5h": "5 giờ", "7d": "7 ngày"},
     "en": {"ctx": "Context", "5h": "5 h", "7d": "7 days"},

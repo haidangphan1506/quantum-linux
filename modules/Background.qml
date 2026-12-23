@@ -6,8 +6,8 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Fondo de pantalla en cada monitor. Al cambiarlo, el nuevo se revela con un
-// círculo que crece desde el centro, con un anillo de luz en el borde.
+// Wallpaper on each monitor. When changed, the new one is revealed with a
+// circle growing from the center, with a ring of light on its edge.
 Variants {
     model: Quickshell.screens
 
@@ -15,12 +15,12 @@ Variants {
         id: win
 
         required property ShellScreen modelData
-        // «quantum:live» = fondo vivo (el átomo de Quantum animado); si no, una imagen
+        // "quantum:live" = live background (the animated Quantum atom); otherwise, an image
         readonly property bool live: Settings.appearance.wallpaper === "quantum:live"
-        // video: debajo va su póster (sirve para la animación al cambiar) y encima el video
+        // video: its poster goes underneath (used for the change animation) and the video on top
         readonly property bool video: !live && Wallpaper.isVideo(Settings.appearance.wallpaper)
         readonly property string source: !live ? Wallpaper.still(Settings.appearance.wallpaper) : ""
-        // radio del círculo que revela el fondo nuevo
+        // radius of the circle revealing the new background
         property real radius: 0
         readonly property real maxRadius: Math.hypot(width, height) / 2 + 40
         property bool revealing: false
@@ -48,10 +48,10 @@ Variants {
             sourceSize: Qt.size(win.width, win.height)
         }
 
-        // el fondo actual
+        // the current background
         Wall { id: under; visible: !win.live }
 
-        // el fondo nuevo: se carga escondido y se muestra a través del círculo
+        // the new background: loaded hidden and shown through the circle
         Wall {
             id: over
             visible: false
@@ -70,7 +70,7 @@ Variants {
             to: win.maxRadius
             duration: Math.round(1100 * Math.max(0.5, Theme.animMult))
             easing.type: Easing.InOutCubic
-            // al terminar, el nuevo pasa a ser el de abajo
+            // when finished, the new one becomes the bottom one
             onFinished: under.source = over.source
         }
         Connections {
@@ -107,7 +107,7 @@ Variants {
             maskThresholdMin: 0.5
             maskSpreadAtMin: 0.2
         }
-        // anillo de luz con los colores de Quantum en el borde del círculo
+        // ring of light in Quantum colors on the edge of the circle
         Rectangle {
             z: 2
             visible: win.revealing && !win.live && win.radius < win.maxRadius - 1
@@ -121,7 +121,7 @@ Variants {
             border.color: Theme.alpha(Theme.brandCyan, 0.7 * (1 - win.radius / win.maxRadius))
         }
 
-        // Fondo de video: en bucle, sin sonido; se pausa igual que el fondo vivo
+        // Video background: looped, muted; paused the same way as the live background
         LazyLoader {
             active: win.video
             Video {
@@ -136,14 +136,14 @@ Variants {
                 readonly property bool run: !Shell.gameMode && !(Wm.active?.fullscreen ?? false)
                 onRunChanged: run ? play() : pause()
                 Component.onCompleted: if (run) play()
-                // aparece cuando ya hay imagen (antes se ve el póster)
+                // appears once there is a picture (until then the poster is shown)
                 opacity: playbackState !== MediaPlayer.StoppedState && hasVideo ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 400 } }
             }
         }
 
-        // Fondo vivo: se pausa con juegos, ventanas a pantalla completa o maximizadas,
-        // el modo juego o la pantalla bloqueada, para no gastar batería ni gráfica.
+        // Live background: paused with games, full-screen or maximized windows,
+        // game mode or a locked screen, to avoid draining battery or GPU.
         LazyLoader {
             active: win.live
             LiveWallpaper {

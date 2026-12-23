@@ -2,11 +2,11 @@ import QtQuick
 import qs.services
 import qs.components
 
-// Clima: estado, temperatura, sensación y máxima/mínima.
+// Weather: condition, temperature, feels like and high/low.
 LockCard {
     implicitHeight: 220
     Component.onCompleted: Weather.refresh()
-    // al bloquear y luego cada 30 minutos (Weather no consulta más seguido que eso)
+    // on locking and then every 30 minutes (Weather does not query more often than that)
     Timer { interval: 30 * 60 * 1000; repeat: true; running: parent.visible; onTriggered: Weather.refresh() }
     Connections { target: Shell; function onLockRequested() { Weather.refresh(); } }
     Column {
@@ -32,15 +32,15 @@ LockCard {
                 transform: Translate { y: wIcon.bob }
             }
         }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Sensación de ") + Math.round(Weather.feels) + "°C"; font.pixelSize: 17; color: Theme.fg }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Máx ") + Math.round(Weather.high) + I18n.t("°C  ·  Mín ") + Math.round(Weather.low) + "°C"; font.pixelSize: 15; color: Theme.fgMuted }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Feels like ") + Math.round(Weather.feels) + "°C"; font.pixelSize: 17; color: Theme.fg }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("High ") + Math.round(Weather.high) + I18n.t("°C  ·  Low ") + Math.round(Weather.low) + "°C"; font.pixelSize: 15; color: Theme.fgMuted }
     }
     Column {
         anchors.centerIn: parent
         spacing: 8
         visible: !Weather.ready
         Icon { anchors.horizontalCenter: parent.horizontalCenter; text: "cloud_off"; size: 48; color: Theme.fgMuted }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Sin datos del clima"); color: Theme.fgMuted }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Conéctate a internet"); font.pixelSize: Theme.textSmall; color: Theme.fgMuted }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("No weather data"); color: Theme.fgMuted }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Connect to the internet"); font.pixelSize: Theme.textSmall; color: Theme.fgMuted }
     }
 }

@@ -16,7 +16,7 @@ Singleton {
 
     readonly property string icon: muted || volume <= 0 ? "volume_off" : volume < 0.34 ? "volume_mute" : volume < 0.67 ? "volume_down" : "volume_up"
 
-    // Se emite solo en cambios hechos por el usuario (teclas o deslizador)
+    // Emitted only on changes made by the user (keys or slider)
     signal changed
 
     function setVolume(v: real): void {
@@ -40,7 +40,7 @@ Singleton {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    // Los cambios de volumen hechos fuera del shell (teclas multimedia) también muestran el OSD
+    // Volume changes made outside the shell (media keys) also show the OSD
     Connections {
         target: root.sink?.audio ?? null
         function onVolumesChanged() { root.changed(); }

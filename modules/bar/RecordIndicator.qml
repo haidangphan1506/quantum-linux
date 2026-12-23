@@ -50,5 +50,5 @@ Item {
         onClicked: ScreenRecord.stop()
     }
 
-    HoverTip { target: root; hovered: area.containsMouse; text: I18n.t("Grabando pantalla · clic para detener") }
+    HoverTip { target: root; hovered: area.containsMouse; text: I18n.t("Recording screen · click to stop") }
 }

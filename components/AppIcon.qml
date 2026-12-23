@@ -3,16 +3,16 @@ import Quickshell
 import Quickshell.Widgets
 import qs.services
 
-// Ícono de app con respaldo: si el tema no tiene el ícono, usa el genérico,
-// y si tampoco existe, un ícono de Material Symbols (nunca el cuadro magenta).
+// App icon with fallback: if the theme lacks the icon, use the generic one,
+// and if that is missing too, a Material Symbols icon (never the magenta square).
 Item {
     id: root
 
     property string name: ""
     property int size: 24
-    // respaldo del tema si «name» no existe (vacío = sin respaldo: se ve el glifo)
+    // theme fallback if "name" does not exist (empty = no fallback: the glyph is shown)
     property string fallback: "application-x-executable"
-    // glifo de Material Symbols si no hay ningún archivo de ícono
+    // Material Symbols glyph if there is no icon file at all
     property string glyph: "apps"
 
     readonly property string path: {

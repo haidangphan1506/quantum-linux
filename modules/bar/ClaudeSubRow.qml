@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Fila pequeña de detalle del popup de Claude (ClaudeMeter): etiqueta · valor
+// Small detail row of the Claude popup (ClaudeMeter): label · value
 RowLayout {
     id: row
 

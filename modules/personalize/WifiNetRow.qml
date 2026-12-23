@@ -3,13 +3,13 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Fila de una red en Wi-Fi: candado, señal y, si pide contraseña, el campo en la misma fila.
+// Network row in Wi-Fi: lock, signal and, if it needs a password, the field in the same row.
 OptionRow {
     id: nr
     required property var modelData
     readonly property bool asking: Net.pendingSsid === modelData.name
     title: modelData.name
-    help: Net.connecting && Net.tracked === modelData ? I18n.t("Conectando…") : ""
+    help: Net.connecting && Net.tracked === modelData ? I18n.t("Connecting…") : ""
     MouseArea {
         parent: nr
         z: -1
@@ -40,11 +40,11 @@ OptionRow {
                 focus: nr.asking
                 onTextChanged: Net.password = text
                 onAccepted: Net.connectPending()
-                Txt { anchors.verticalCenter: parent.verticalCenter; visible: !pw.text; text: I18n.t("Contraseña"); color: Theme.fgMuted }
+                Txt { anchors.verticalCenter: parent.verticalCenter; visible: !pw.text; text: I18n.t("Password"); color: Theme.fgMuted }
             }
         }
-        PillButton { visible: nr.asking; text: I18n.t("Unirse"); primary: true; implicitHeight: 28; onClicked: Net.connectPending() }
-        PillButton { visible: nr.asking; text: I18n.t("Cancelar"); implicitHeight: 28; onClicked: Net.cancelPending() }
+        PillButton { visible: nr.asking; text: I18n.t("Join"); primary: true; implicitHeight: 28; onClicked: Net.connectPending() }
+        PillButton { visible: nr.asking; text: I18n.t("Cancel"); implicitHeight: 28; onClicked: Net.cancelPending() }
         Icon { visible: Net.securityKind(nr.modelData) !== "open"; text: "lock"; size: 16; color: Theme.fgMuted }
         Icon { text: nr.bars; size: 18; color: Theme.fg }
     }

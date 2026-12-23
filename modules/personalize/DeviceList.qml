@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Lista de dispositivos de audio (Sonido → Salida / Entrada), como la tabla de macOS:
-// nombre y tipo; el predeterminado va marcado. Clic para elegirlo.
+// Audio device list (Sound → Output / Input), like the macOS table:
+// name and type; the default is marked. Click to choose it.
 ColumnLayout {
     id: dl
 
@@ -15,20 +15,20 @@ ColumnLayout {
     function nodeName(n: var): string { return n?.description || n?.nickname || n?.name || "?"; }
     function kind(n: var): string {
         const s = (n?.name ?? "") + " " + (n?.description ?? "");
-        return /bluez|bluetooth/i.test(s) ? "Bluetooth" : /hdmi|displayport/i.test(s) ? "HDMI / DisplayPort" : /usb/i.test(s) ? "USB" : I18n.t("Integrado");
+        return /bluez|bluetooth/i.test(s) ? "Bluetooth" : /hdmi|displayport/i.test(s) ? "HDMI / DisplayPort" : /usb/i.test(s) ? "USB" : I18n.t("Built-in");
     }
 
     Layout.fillWidth: true
     spacing: 0
 
-    // cabecera de la tabla: Nombre · Tipo
+    // table header: Name · Type
     RowLayout {
         visible: dl.nodes.length > 0
         Layout.fillWidth: true
         Layout.topMargin: 6
         spacing: 10
-        Txt { Layout.fillWidth: true; text: I18n.t("Nombre"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
-        Txt { Layout.preferredWidth: Math.round(dl.width * 0.38); text: I18n.t("Tipo"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
+        Txt { Layout.fillWidth: true; text: I18n.t("Name"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
+        Txt { Layout.preferredWidth: Math.round(dl.width * 0.38); text: I18n.t("Type"); color: Theme.fgMuted; font.pixelSize: Theme.textSmall; font.weight: Font.DemiBold }
     }
 
     Repeater {
@@ -66,7 +66,7 @@ ColumnLayout {
         visible: dl.nodes.length === 0
         Layout.topMargin: 10
         Layout.bottomMargin: 10
-        text: I18n.t("No se encontraron dispositivos.")
+        text: I18n.t("No devices found.")
         color: Theme.fgMuted
         font.pixelSize: Theme.textSmall
     }

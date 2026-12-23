@@ -28,7 +28,7 @@ BAR = re.compile(r"(\[[#\-.o ]{5,}\]|\d+(\.\d+)?\s*[KMG]i?B/s|^\s*%\s+Total|^\s*
 log = []      # các dòng gần nhất (đã bỏ mã màu) để popup hiện từng bước
 log_bar = False
 
-pkgs = {}     # nombre -> {"pct": int, "state": str}
+pkgs = {}     # name -> {"pct": int, "state": str}
 order = []
 total = 0
 last = 0.0
@@ -102,7 +102,7 @@ def feed(line):
     m = STEP.search(line)
     if m:
         total = max(total, int(m.group(2)))
-        # el paso anterior ya terminó
+        # the previous step already finished
         for k in order:
             if pkgs[k]["state"] == "installing":
                 pkgs[k]["state"] = "done"

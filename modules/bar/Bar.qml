@@ -5,9 +5,9 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Barra superior: app activa | bandeja, estado, hora y apagado. Flotante (secciones
-// sueltas) o pegada (franja completa), según Personalizar. Con el modo «una sola
-// barra» no se muestra: todo va en la barra de tareas (Dock.qml).
+// Top bar: active app | tray, status, time and power. Floating (separate
+// sections) or attached (full strip), depending on Personalize. In "single
+// bar" mode it is not shown: everything goes in the taskbar (Dock.qml).
 Variants {
     model: Quickshell.screens
 
@@ -18,14 +18,14 @@ Variants {
 
         readonly property bool floating: Settings.layout.topBar.floating
 
-        // «Ocultar barra y dock»: la ventana no se muestra (sin franja ni hover)
+        // "Hide bar and dock": the window is not shown (no strip or hover)
         visible: !Settings.layout.chromeHidden
 
         screen: modelData
-        // en «una sola barra» el dock trae la bandeja y la hora; si el dock se mueve a otro borde, esta barra vuelve
+        // with "single bar" the dock carries the tray and clock; if the dock moves to another edge, this bar returns
         WlrLayershell.namespace: "quantum-bar"
         anchors { top: true; left: true; right: true }
-        // pegada = barra de menús estilo macOS (MacBar.qml), fina
+        // attached = macOS-style menu bar (MacBar.qml), thin
         implicitHeight: floating ? 54 : 30
         // ẩn → không giữ chỗ nữa; đổi giá trị thì cael_refit co/giãn cửa sổ (xem bên dưới)
         exclusiveZone: Settings.layout.chromeHidden ? 0 : implicitHeight
@@ -47,11 +47,11 @@ Variants {
             onTriggered: Quickshell.execDetached(["hyprctl", "eval", "cael_refit('top', " + delta + ")"])
         }
 
-        // franja completa (modo pegada)
+        // full strip (attached mode)
         Rectangle {
             anchors.fill: parent
             visible: !bar.floating
-            // translúcida: Hyprland desenfoca lo de detrás (layer_rule blur en decorators.lua)
+            // translucent: Hyprland blurs what is behind (layer_rule blur in decorators.lua)
             color: Theme.alpha(Theme.surface, 0.85)
         }
 
@@ -77,7 +77,7 @@ Variants {
             }
         }
 
-        // Izquierda: la app activa (o el logo si no hay ninguna)
+        // Left: the active app (or the logo if there is none)
         Section {
             id: activeApp
             readonly property var win: Wm.active && !Wm.isMinimized(Wm.active) ? Wm.active : null
@@ -86,8 +86,8 @@ Variants {
             anchors.leftMargin: bar.floating ? 10 : 6
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: bar.floating ? 3 : 0
-            // Franja completa = estilo barra de menús de macOS: el logo siempre en la esquina
-            // (como la manzana) y a su lado el nombre de la app activa en negrita, sin icono.
+            // Full strip = macOS menu bar style: the logo always in the corner
+            // (like the apple) and next to it the active app name in bold, without icon.
             Item {
                 implicitWidth: bar.floating ? 26 : 20
                 implicitHeight: implicitWidth
@@ -116,7 +116,7 @@ Variants {
             }
         }
 
-        // Derecha: bandeja, estado, hora, notificaciones y apagado
+        // Right: tray, status, time, notifications and power
         Section {
             visible: bar.floating
             anchors.right: parent.right

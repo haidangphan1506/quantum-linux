@@ -7,23 +7,23 @@ import qs.services
 import qs.components
 import "cards"
 
-// Pantalla de bloqueo: un panel de vidrio con la hora, tu foto y la contraseña al
-// centro, y tarjetas a los lados (se eligen y ordenan en Personalizar → Bloqueo).
-// Animaciones: entrada escalonada, reloj que rueda, órbitas de Quantum alrededor de
-// la foto, puntos de contraseña que aparecen, sacudida al fallar y salida al entrar.
+// Lock screen: a glass panel with the time, your photo and the password in the
+// center, and cards on the sides (chosen and ordered in Personalize → Lock).
+// Animations: staggered entrance, rolling clock, Quantum orbits around
+// the photo, password dots that pop in, shake on failure and exit on login.
 Item {
     id: root
 
     required property var lock
-    property bool preview: false          // vista previa desde Personalizar (no bloquea)
+    property bool preview: false          // preview from Personalize (does not lock)
     signal closePreview
     anchors.fill: parent
 
-    // Sin animaciones (Personalizar → Ventanas): todo aparece quieto
+    // Without animations (Personalize → Windows): everything appears still
     readonly property bool still: Theme.animations === "none"
     readonly property real k: Theme.animMult > 0 ? Theme.animMult : 0.001
 
-    // reloj de animación continuo (fondo, órbitas, resplandor)
+    // continuous animation clock (background, orbits, glow)
     property real time: 0
     readonly property bool lowPower: !!Quickshell.env("QUANTUM_SOFTWARE_GL")
     FrameAnimation {
@@ -36,13 +36,13 @@ Item {
         onTriggered: root.time += 0.05
     }
 
-    // entrada (0 → 1) y salida al desbloquear (0 → 1)
+    // entrance (0 → 1) and exit on unlock (0 → 1)
     property real appear: 0
     NumberAnimation on appear { from: 0; to: 1; duration: 1400 * root.k; easing.type: Easing.Linear }
     property real out: root.lock.leaving ? 1 : 0
     Behavior on out { NumberAnimation { duration: 600 * root.k; easing.type: Easing.InOutCubic } }
 
-    // avance (0..1) de un elemento que entra `delay` ms después y dura `len` ms
+    // progress (0..1) of an element that enters `delay` ms later and lasts `len` ms
     function stage(delay: real, len: real): real {
         return Math.max(0, Math.min(1, (appear * 1400 - delay) / len));
     }
@@ -55,7 +55,7 @@ Item {
     }
     readonly property bool h24: Settings.clock.format24h
 
-    // Tarjetas disponibles: clave → componente
+    // Available cards: key → component
     readonly property var cards: ({
         weather: weatherC, fetch: fetchC, media: mediaC, stats: statsC, notifs: notifsC, calendar: calendarC
     })
@@ -66,7 +66,7 @@ Item {
     Component { id: notifsC; NotifsCard {} }
     Component { id: calendarC; CalendarCard {} }
 
-    // ---------------------------------------------------------- fondo vivo
+    // ---------------------------------------------------------- live background
     Item {
         anchors.fill: parent
         opacity: 1 - 0.6 * root.out
@@ -79,7 +79,7 @@ Item {
             sourceSize: Qt.size(root.width / 2, root.height / 2)
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-            // acercamiento lento (efecto «Ken Burns»)
+            // slow zoom ("Ken Burns" effect)
             scale: 1.12 - 0.07 * root.ease(root.appear) + 0.025 * Math.sin(root.time * 0.08)
             layer.enabled: true
             layer.effect: MultiEffect { blurEnabled: true; blur: 0.4 + 0.6 * root.ease(root.stage(0, 700)); blurMax: 64 }
@@ -92,7 +92,7 @@ Item {
         }
         Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.38 * root.stage(0, 700)) }
 
-        // manchas de luz de colores que flotan detrás del panel
+        // colored light blobs floating behind the panel
         Repeater {
             model: [
                 { c: Theme.primary, x: 0.22, y: 0.3, r: 520, s: 0.11 },
@@ -124,11 +124,11 @@ Item {
         color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.78)
         border.width: 1
         border.color: Qt.rgba(1, 1, 1, 0.07)
-        // entra creciendo con rebote; al desbloquear se agranda y se desvanece
+        // grows in with a bounce; on unlock it enlarges and fades out
         scale: (0.9 + 0.1 * root.back(root.stage(0, 650))) * (1 + 0.06 * root.out)
         opacity: root.stage(0, 400) * (1 - root.out)
 
-        // borde con el degradado de Quantum girando lento
+        // border with the Quantum gradient slowly rotating
         Item {
             anchors.fill: parent
             opacity: 0.6
@@ -172,11 +172,11 @@ Item {
             anchors.margins: 18
             spacing: 18
 
-            // columnas de tarjetas (izquierda y derecha usan esta plantilla)
+            // card columns (left and right use this template)
             component Side: ColumnLayout {
                 id: side
                 property var keys: []
-                property int dir: -1                 // -1 entra desde la izquierda, 1 desde la derecha
+                property int dir: -1                 // -1 enters from the left, 1 from the right
                 Layout.preferredWidth: 430
                 Layout.minimumWidth: 430
                 Layout.maximumWidth: 430
@@ -205,7 +205,7 @@ Item {
                 dir: -1
             }
 
-            // centro: hora, foto y contraseña
+            // center: time, photo and password
             Item {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 520
@@ -216,7 +216,7 @@ Item {
                     anchors.verticalCenterOffset: -10
                     spacing: 0
 
-                    // hora: horas gigantes y minutos al lado; cada dígito rueda al cambiar
+                    // time: giant hours with minutes beside; each digit rolls when it changes
                     Row {
                         id: clockRow
                         readonly property real e: root.ease(root.stage(120, 700))
@@ -278,7 +278,7 @@ Item {
 
                     Item { width: 1; height: 36 }
 
-                    // foto de perfil en hexágono, con las órbitas de Quantum girando detrás
+                    // hexagonal profile photo, with Quantum orbits rotating behind
                     Item {
                         id: avatarBox
                         readonly property real e: root.stage(380, 800)
@@ -288,7 +288,7 @@ Item {
                         rotation: (1 - root.ease(e)) * -12
                         opacity: Math.min(1, e * 2)
 
-                        // resplandor que respira (rojo al fallar, verde al entrar)
+                        // breathing glow (red on failure, green on login)
                         Rectangle {
                             anchors.centerIn: parent
                             width: 300; height: 300; radius: 150
@@ -299,7 +299,7 @@ Item {
                             layer.enabled: true
                             layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
                         }
-                        // órbitas con electrones
+                        // orbits with electrons
                         Item {
                             anchors.centerIn: parent
                             width: 490; height: 490
@@ -329,7 +329,7 @@ Item {
                                         y: 245 + 58 * Math.sin(orb.a) - 6
                                         color: [Theme.brandCyan, Theme.brandIndigo, Theme.brandViolet][orb.index]
                                         border.width: 2; border.color: "white"
-                                        // por detrás de la foto (mitad de arriba) queda tapado
+                                        // behind the photo (top half) stays covered
                                         z: Math.sin(orb.a) > 0 ? 2 : -1
                                     }
                                 }
@@ -350,7 +350,7 @@ Item {
                                 sourceSize: Qt.size(660, 460)
                                 fillMode: Image.PreserveAspectCrop
                                 Component.onCompleted: source = avatar.sources[0]
-                                // si no hay foto, prueba la siguiente; al final queda el logo
+                                // if there is no photo, try the next; at the end the logo remains
                                 onStatusChanged: if (status === Image.Error) {
                                     avatar.si++;
                                     if (avatar.si < avatar.sources.length) source = avatar.sources[avatar.si];
@@ -379,7 +379,7 @@ Item {
                                     PathArc { x: avatar.width * 0.22; y: 0; radiusX: 30; radiusY: 30 }
                                 }
                             }
-                            // sin foto: logo de Quantum al centro, meciéndose suave
+                            // no photo: Quantum logo in the center, swaying gently
                             Image {
                                 visible: avatar.si >= avatar.sources.length
                                 anchors.centerIn: parent
@@ -389,7 +389,7 @@ Item {
                                 rotation: Math.sin(root.time * 0.6) * 8
                             }
                         }
-                        // al entrar: check verde sobre la foto
+                        // on login: green check over the photo
                         Rectangle {
                             anchors.centerIn: parent
                             width: 74; height: 74; radius: 37
@@ -402,7 +402,7 @@ Item {
 
                     Item { width: 1; height: 28 }
 
-                    // contraseña
+                    // password
                     Item {
                         id: fieldBox
                         readonly property real e: root.ease(root.stage(520, 650))
@@ -432,7 +432,7 @@ Item {
                                 anchors.rightMargin: 56
                                 verticalAlignment: TextInput.AlignVCenter
                                 echoMode: TextInput.Password
-                                color: "transparent"           // se ven los puntos animados
+                                color: "transparent"           // the animated dots are visible
                                 selectionColor: "transparent"
                                 selectedTextColor: "transparent"
                                 cursorDelegate: Item {}
@@ -447,12 +447,12 @@ Item {
                                 Txt {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !input.text
-                                    text: root.lock.busy ? I18n.t("Verificando…") : I18n.t("Escribe tu contraseña")
+                                    text: root.lock.busy ? I18n.t("Verifying…") : I18n.t("Type your password")
                                     color: Theme.fgMuted
                                     font.pixelSize: Theme.textNormal + 1
                                 }
                             }
-                            // puntos que aparecen con rebote; al verificar hacen una ola
+                            // dots popping in with a bounce; while verifying they do a wave
                             Row {
                                 x: 54; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 54 - 56
@@ -491,7 +491,7 @@ Item {
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.preview ? root.closePreview() : root.lock.tryUnlock() }
                             }
                         }
-                        // sacudida al fallar
+                        // shake on failure
                         SequentialAnimation {
                             id: shake
                             NumberAnimation { target: field; property: "x"; to: 16; duration: 45 }
@@ -508,7 +508,7 @@ Item {
                     Item { width: 1; height: 14 }
                     Txt {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.lock.success ? I18n.t("¡Hola de nuevo!") : root.lock.error || (Quickshell.env("USER") ?? "")
+                        text: root.lock.success ? I18n.t("Welcome back!") : root.lock.error || (Quickshell.env("USER") ?? "")
                         color: root.lock.success ? "#3DDC84" : root.lock.error ? Theme.error : Theme.fgMuted
                         font.weight: Font.DemiBold
                         opacity: root.ease(root.stage(620, 600))
@@ -524,7 +524,7 @@ Item {
         }
     }
 
-    // marca abajo
+    // brand at the bottom
     Row {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter

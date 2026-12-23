@@ -6,8 +6,8 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Fondo de pantalla como en Ajustes del Sistema de macOS: el fondo actual arriba con su
-// nombre, y debajo las colecciones (Quantum, tus fotos) en cuadrícula y «Agregar foto…».
+// Wallpaper as in macOS System Settings: current wallpaper on top with its
+// name, and below the collections (Quantum, your photos) in a grid and "Add Photo…".
 ColumnLayout {
     id: page
     spacing: 16
@@ -33,15 +33,15 @@ ColumnLayout {
         return "file://" + dir + "/thumbs/" + name + ".jpg";
     }
     function nameOf(path: string): string {
-        if (path === "quantum:live") return I18n.t("Fondo vivo de Quantum");
+        if (path === "quantum:live") return I18n.t("Quantum live wallpaper");
         return path.substring(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
     }
-    // cuadrícula fija (aunque haya pocas fotos, como en macOS)
+    // fixed grid (even with few photos, as in macOS)
     readonly property int cols: Math.max(3, Math.floor(page.width / 170))
     readonly property real tileW: (page.width - (cols - 1) * 10) / cols
     function setWallpaper(path: string): void { Settings.set("appearance", "wallpaper", path); }
 
-    // --------------------------------------------------------- fondo actual
+    // --------------------------------------------------------- current wallpaper
     Group {
         RowLayout {
             Layout.fillWidth: true
@@ -69,20 +69,20 @@ ColumnLayout {
                 Txt { Layout.fillWidth: true; text: page.nameOf(page.current); font.weight: Font.Bold; font.pixelSize: Theme.textNormal + 2; elide: Text.ElideRight }
                 Txt {
                     Layout.fillWidth: true
-                    text: page.live ? I18n.t("Animado") : Wallpaper.isVideo(page.current) ? I18n.t("Video") : I18n.t("Imagen")
+                    text: page.live ? I18n.t("Animated") : Wallpaper.isVideo(page.current) ? I18n.t("Video") : I18n.t("Picture")
                     color: Theme.fgMuted; font.pixelSize: Theme.textSmall
                 }
                 Txt {
                     Layout.fillWidth: true
-                    text: Settings.appearance.dynamicColors ? I18n.t("El color de acento sale de este fondo.") : ""
+                    text: Settings.appearance.dynamicColors ? I18n.t("The accent color comes from this wallpaper.") : ""
                     color: Theme.fgMuted; font.pixelSize: Theme.textSmall
                     visible: text !== ""
                 }
                 RowLayout {
                     Layout.topMargin: 6
                     spacing: 8
-                    PillButton { text: I18n.t("Agregar foto…"); icon: "add_photo_alternate"; implicitHeight: 28; onClicked: wallDialog.open() }
-                    PillButton { text: I18n.t("Usar sus colores"); implicitHeight: 28; enabled_: !Settings.appearance.dynamicColors; onClicked: Settings.set("appearance", "dynamicColors", true) }
+                    PillButton { text: I18n.t("Add Photo…"); icon: "add_photo_alternate"; implicitHeight: 28; onClicked: wallDialog.open() }
+                    PillButton { text: I18n.t("Use its colors"); implicitHeight: 28; enabled_: !Settings.appearance.dynamicColors; onClicked: Settings.set("appearance", "dynamicColors", true) }
                 }
             }
         }
@@ -90,15 +90,15 @@ ColumnLayout {
 
     FileDialog {
         id: wallDialog
-        title: I18n.t("Elegir fondo de pantalla")
-        nameFilters: [I18n.t("Imágenes y videos (*.png *.jpg *.jpeg *.webp *.mp4 *.webm *.mkv *.mov)")]
+        title: I18n.t("Choose wallpaper")
+        nameFilters: [I18n.t("Images and videos (*.png *.jpg *.jpeg *.webp *.mp4 *.webm *.mkv *.mov)")]
         onAccepted: {
             page.setWallpaper(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")));
             lister.running = true;
         }
     }
 
-    // Miniatura de un fondo
+    // Thumbnail of a wallpaper
     component Tile: Rectangle {
         id: tile
         required property string modelData
@@ -138,7 +138,7 @@ ColumnLayout {
         }
     }
 
-    // --------------------------------------------------------- colecciones
+    // --------------------------------------------------------- collections
     Group {
         title: "Quantum"
         boxed: false
@@ -147,7 +147,7 @@ ColumnLayout {
             columns: page.cols
             columnSpacing: 10
             rowSpacing: 10
-            // Fondo vivo: el átomo de Quantum animado
+            // Live background: the animated Quantum atom
             Rectangle {
                 id: liveTile
                 Layout.preferredWidth: page.tileW
@@ -166,7 +166,7 @@ ColumnLayout {
                     anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 6
                     width: liveT.implicitWidth + 12; height: 20; radius: 10
                     color: Qt.rgba(0, 0, 0, 0.55)
-                    Txt { id: liveT; anchors.centerIn: parent; text: I18n.t("Animado"); font.pixelSize: Theme.textSmall - 1; color: "white" }
+                    Txt { id: liveT; anchors.centerIn: parent; text: I18n.t("Animated"); font.pixelSize: Theme.textSmall - 1; color: "white" }
                 }
                 MouseArea { id: liveArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.setWallpaper("quantum:live") }
             }
@@ -176,8 +176,8 @@ ColumnLayout {
 
     Group {
         visible: page.mine.length > 0
-        title: I18n.t("Tus fotos")
-        help: I18n.t("De Imágenes y Imágenes/Wallpapers. También puedes usar Super + W.")
+        title: I18n.t("Your Photos")
+        help: I18n.t("From Pictures and Pictures/Wallpapers. You can also use Super + W.")
         boxed: false
         GridLayout {
             Layout.fillWidth: true

@@ -110,7 +110,7 @@ Không đưa vào repo: `herdr-app/` (có telemetry id cá nhân), `mimeapps.lis
 **Nhất quán, dọn dẹp:**
 - Code gọi `qs -c caelestia` nhưng một số comment ghi `qs -c quantum` và "Wayfire" (di sản từ bản trước). Installer tạo cả hai tên cấu hình để không lệch.
 - `shell.qml` ghim icon theme `MacTahoe` (AUR `mactahoe-icon-theme`, `install.sh` đã tự cài) → icon app trên dock giống macOS; nếu chưa cài sẽ dùng fallback Adwaita.
-- Các chuỗi giao diện trộn Tây Ban Nha/Việt (`i18n/strings.js` là từ điển chung) — chủ ý, không phải lỗi.
+- Chuỗi gốc trong giao diện là tiếng Anh; bản dịch tiếng Việt nằm ở `i18n/strings.js`.
 - `apps/agentviz/__pycache__/*.pyc` từng bị commit → đã gỡ khỏi git và thêm `.gitignore`.
 - Weather gọi `ipapi.co` / `open-meteo.com` (xác định vị trí theo IP khi chưa chọn thành phố) — lưu ý riêng tư.
 - Python (`scripts/*.py`, `collector.py`) và `keybinds.sh` qua kiểm tra cú pháp; chưa có test tự động nào trong repo.

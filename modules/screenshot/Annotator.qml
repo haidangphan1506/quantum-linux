@@ -5,16 +5,16 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Editor de capturas (como «Marcación» de macOS): círculo / rectángulo rojo, flecha, lápiz,
-// resaltador, nota de texto, deshacer y guardar / copiar. Las formas se guardan en coordenadas
-// de la imagen original, así que el resultado sale a tamaño completo.
+// Screenshot editor (like macOS "Markup"): red circle / rectangle, arrow, pencil,
+// highlighter, text note, undo and save / copy. Shapes are stored in coordinates
+// of the original image, so the result comes out at full size.
 FloatingWindow {
     id: win
 
-    required property string path           // ruta de la captura
+    required property string path           // screenshot path
     signal finished
 
-    title: I18n.t("Captura de pantalla")
+    title: I18n.t("Screen Capture")
     color: Theme.surface
     implicitWidth: Math.min(1280, Math.round((Quickshell.screens[0]?.width ?? 1920) * 0.7))
     implicitHeight: Math.min(860, Math.round((Quickshell.screens[0]?.height ?? 1080) * 0.75))
@@ -22,29 +22,29 @@ FloatingWindow {
     visible: true
     onVisibleChanged: if (!visible) win.finished()
 
-    // ------------------------------------------------------------ estado
+    // ------------------------------------------------------------ state
     property string tool: "ellipse"          // pen | arrow | rect | ellipse | highlight | text
     property color ink: "#ff3b30"
     property int strokeW: 4
-    property var shapes: []                  // [{ t, c, w, pts:[[x,y]…] o x0,y0,x1,y1, text }]
-    property var live: null                  // forma que se está dibujando
+    property var shapes: []                  // [{ t, c, w, pts:[[x,y]…] or x0,y0,x1,y1, text }]
+    property var live: null                  // shape being drawn
     property string status: ""
     property bool busy: false
 
     readonly property var tools: [
-        { id: "ellipse", icon: "circle", tip: I18n.t("Círculo") },
-        { id: "rect", icon: "crop_square", tip: I18n.t("Rectángulo") },
-        { id: "arrow", icon: "north_east", tip: I18n.t("Flecha") },
-        { id: "pen", icon: "edit", tip: I18n.t("Lápiz") },
-        { id: "highlight", icon: "ink_highlighter", tip: I18n.t("Resaltador") },
-        { id: "text", icon: "text_fields", tip: I18n.t("Nota de texto") },
+        { id: "ellipse", icon: "circle", tip: I18n.t("Circle") },
+        { id: "rect", icon: "crop_square", tip: I18n.t("Rectangle") },
+        { id: "arrow", icon: "north_east", tip: I18n.t("Arrow") },
+        { id: "pen", icon: "edit", tip: I18n.t("Pen") },
+        { id: "highlight", icon: "ink_highlighter", tip: I18n.t("Highlight") },
+        { id: "text", icon: "text_fields", tip: I18n.t("Text note") },
     ]
     readonly property var colors: ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#ffffff", "#1c1c1e"]
 
     function undo(): void { if (shapes.length) { const a = shapes.slice(0, -1); shapes = a; canvas.requestPaint(); } }
     function clearAll(): void { shapes = []; canvas.requestPaint(); }
 
-    // ------------------------------------------------------- guardar / copiar
+    // ------------------------------------------------------- save / copy
     readonly property string outDir: Quickshell.env("HOME") + "/Pictures/Screenshots"
     function outPath(): string {
         const base = win.path.replace(/\.png$/i, "").replace(/-edit(ado)?$/, "");
@@ -58,16 +58,16 @@ FloatingWindow {
         stage.grabToImage(r => {
             const ok = r.saveToFile(out);
             busy = false;
-            if (ok) then(out); else status = I18n.t("No se pudo guardar la imagen.");
+            if (ok) then(out); else status = I18n.t("Could not save the image.");
         }, Qt.size(img.implicitWidth, img.implicitHeight));
     }
     function save(): void {
-        render(out => { status = I18n.t("Guardada en ") + out; });
+        render(out => { status = I18n.t("Saved to ") + out; });
     }
     function copy(): void {
         render(out => {
             Quickshell.execDetached(["sh", "-c", "wl-copy < '" + out.replace(/'/g, "'\\''") + "'"]);
-            status = I18n.t("Copiada al portapapeles");
+            status = I18n.t("Copied to clipboard");
         });
     }
     function saveAndClose(): void { render(out => { Quickshell.execDetached(["sh", "-c", "wl-copy < '" + out.replace(/'/g, "'\\''") + "'"]); win.visible = false; }); }
@@ -81,7 +81,7 @@ FloatingWindow {
         anchors.fill: parent
         spacing: 0
 
-        // ------------------------------------------------------ barra de herramientas
+        // ------------------------------------------------------ toolbar
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 52
@@ -151,9 +151,9 @@ FloatingWindow {
                 Txt { visible: win.status !== ""; text: win.status; color: Theme.fgMuted; font.pixelSize: Theme.textSmall; elide: Text.ElideMiddle; Layout.maximumWidth: 260 }
                 IconButton { icon: "undo"; iconSize: 20; implicitWidth: 34; implicitHeight: 32; opacity: win.shapes.length ? 1 : 0.4; onClicked: win.undo() }
                 IconButton { icon: "delete"; iconSize: 20; implicitWidth: 34; implicitHeight: 32; opacity: win.shapes.length ? 1 : 0.4; onClicked: win.clearAll() }
-                PillButton { text: I18n.t("Guardar"); icon: "save"; implicitHeight: 30; onClicked: win.save() }
-                PillButton { text: I18n.t("Copiar"); icon: "content_copy"; implicitHeight: 30; onClicked: win.copy() }
-                PillButton { text: I18n.t("Listo"); primary: true; implicitHeight: 30; onClicked: win.saveAndClose() }
+                PillButton { text: I18n.t("Save"); icon: "save"; implicitHeight: 30; onClicked: win.save() }
+                PillButton { text: I18n.t("Copy"); icon: "content_copy"; implicitHeight: 30; onClicked: win.copy() }
+                PillButton { text: I18n.t("Done"); primary: true; implicitHeight: 30; onClicked: win.saveAndClose() }
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.alpha(Theme.fg, 0.1) }
         }
@@ -181,7 +181,7 @@ FloatingWindow {
                     scale: area.fit
                     transformOrigin: Item.TopLeft
 
-                    // lo que se exporta: imagen + anotaciones, a tamaño original
+                    // what gets exported: image + annotations, at original size
                     Item {
                         id: stage
                         anchors.fill: parent
@@ -205,7 +205,7 @@ FloatingWindow {
                             }
                         }
 
-                        // nota de texto en edición
+                        // text note being edited
                         Item {
                             id: textEdit
                             property real tx: 0
@@ -247,7 +247,7 @@ FloatingWindow {
                     enabled: !win.busy
                     cursorShape: Qt.CrossCursor
                     acceptedButtons: Qt.LeftButton
-                    // coordenadas de la imagen original
+                    // original image coordinates
                     function p(e): var { return [e.x / area.fit, e.y / area.fit]; }
                     onPressed: e => {
                         const [x, y] = p(e);
@@ -278,7 +278,7 @@ FloatingWindow {
         }
     }
 
-    // ------------------------------------------------------------ dibujo
+    // ------------------------------------------------------------ drawing
     function fontPx(): int { return 14 + strokeW * 4; }
     function rgba(c: string, a: real): string {
         const h = parseInt(c.slice(1, 7), 16);

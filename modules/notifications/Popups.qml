@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.services
 
-// Notificaciones emergentes arriba a la derecha.
+// Popup notifications at the top right.
 PanelWindow {
     id: win
 
@@ -33,8 +33,8 @@ PanelWindow {
                 popup: true
                 Layout.fillWidth: true
 
-                // Se esconde sola (queda en el historial del centro de control).
-                // La barrita de abajo muestra el tiempo que le queda; se pausa con el mouse encima.
+                // Hides by itself (stays in the control center history).
+                // The bar at the bottom shows the remaining time; it pauses while hovered.
                 readonly property int life: card.notif.expireTimeout > 0 ? card.notif.expireTimeout : 6000
                 property real remain: 1
                 NumberAnimation on remain {
@@ -64,7 +64,7 @@ PanelWindow {
                     }
                 }
 
-                // Arrastrar hacia la derecha la descarta
+                // Dragging right dismisses it
                 DragHandler {
                     id: drag
                     target: null
@@ -79,7 +79,7 @@ PanelWindow {
                     onTranslationChanged: if (active) slide.x = Math.max(0, translation.x)
                 }
 
-                // Entrada: llega desde la derecha con un rebote suave
+                // Entrance: arrives from the right with a soft bounce
                 opacity: Math.max(0, 1 - slide.x / 300) * appear
                 property real appear: 0
                 scale: 0.9 + 0.1 * appear

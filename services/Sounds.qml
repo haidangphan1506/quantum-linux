@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Sonidos del sistema (creados para Quantum, en assets/sounds). Se reproducen con
-// pw-play (PipeWire). Se activan, ajustan o apagan en Personalizar → Sonidos.
+// System sounds (made for Quantum, in assets/sounds). Played with
+// pw-play (PipeWire). Enabled, adjusted or turned off in Personalize → Sounds.
 Singleton {
     id: root
 
@@ -14,29 +14,29 @@ Singleton {
     readonly property real volume: Settings.sounds.volume
     readonly property string dir: Quickshell.shellDir + "/assets/sounds/"
 
-    // Estilos de sonidos (hechos para Quantum, branding/sounds): «quantum» es el original
+    // Sound styles (made for Quantum, branding/sounds): "quantum" is the original
     readonly property var packs: [
-        { id: "quantum", name: "Quantum", desc: I18n.t("Campanas de cristal suaves. El de siempre."), icon: "blur_on" },
-        { id: "cristal", name: I18n.t("Cristal"), desc: I18n.t("Campanitas brillantes y claras."), icon: "diamond" },
-        { id: "zen", name: "Zen", desc: I18n.t("Kalimba y madera: tranquilo y suave."), icon: "spa" },
-        { id: "espacial", name: I18n.t("Espacial"), desc: I18n.t("Sintetizadores con eco, como en el espacio."), icon: "rocket_launch" },
-        { id: "minimo", name: I18n.t("Mínimo"), desc: I18n.t("Toques cortitos que casi no se notan."), icon: "radio_button_unchecked" },
-        { id: "burbujas", name: I18n.t("Burbujas"), desc: I18n.t("Burbujas de agua, divertido."), icon: "bubble_chart" },
-        { id: "piano", name: "Piano", desc: I18n.t("Notas de piano."), icon: "piano" },
-        { id: "synthwave", name: "Synthwave", desc: I18n.t("Ochentero y con energía."), icon: "graphic_eq" },
+        { id: "quantum", name: "Quantum", desc: I18n.t("Soft glass bells. The classic."), icon: "blur_on" },
+        { id: "cristal", name: I18n.t("Crystal"), desc: I18n.t("Bright, clear little chimes."), icon: "diamond" },
+        { id: "zen", name: "Zen", desc: I18n.t("Kalimba and wood: calm and soft."), icon: "spa" },
+        { id: "espacial", name: I18n.t("Space"), desc: I18n.t("Echoing synths, like in outer space."), icon: "rocket_launch" },
+        { id: "minimo", name: I18n.t("Minimal"), desc: I18n.t("Short taps you barely notice."), icon: "radio_button_unchecked" },
+        { id: "burbujas", name: I18n.t("Bubbles"), desc: I18n.t("Water bubbles, fun."), icon: "bubble_chart" },
+        { id: "piano", name: "Piano", desc: I18n.t("Piano notes."), icon: "piano" },
+        { id: "synthwave", name: "Synthwave", desc: I18n.t("Eighties and energetic."), icon: "graphic_eq" },
     ]
     function file(pack: string, name: string): string {
         return dir + (pack && pack !== "quantum" ? pack + "/" : "") + name + ".oga";
     }
 
-    // Vista previa de un estilo (bienvenida, Personalizar): una sola a la vez. Tocar el
-    // mismo estilo otra vez la detiene; tocar otro corta la anterior y empieza la nueva.
+    // Preview of a style (welcome, Personalize): only one at a time. Tapping the
+    // same style again stops it; tapping another cuts the previous and starts the new one.
     property string previewing: ""
     property string _pending: ""
     function preview(pack: string): void {
         if (previewing === pack && previewProc.running) { _pending = ""; previewProc.signal(15); return; }
         _pending = pack;
-        if (previewProc.running) previewProc.signal(15);      // al terminar arranca la pendiente
+        if (previewProc.running) previewProc.signal(15);      // when finished, the pending one starts
         else _startPending();
     }
     function _startPending(): void {
@@ -53,13 +53,13 @@ Singleton {
     }
 
     // name: startup | volume | toggle-on | toggle-off | click | notification | lock | unlock | screenshot
-    //       error (contraseña mal) | error-network (red/Bluetooth falló) | error-service (un servicio se cayó)
-    //       warning (aviso sin romper nada) | recovered (un servicio volvió a funcionar)
+    //       error (wrong password) | error-network (network/Bluetooth failed) | error-service (a service went down)
+    //       warning (notice without breaking anything) | recovered (a service works again)
     function play(name: string): void {
         if (!enabled && name !== "test") return;
         if (name === "test") name = "notification";
         if (name === "startup" && !Settings.sounds.startup) return;
-        // no apilar el mismo sonido muchas veces (p. ej. al mover el volumen)
+        // do not stack the same sound many times (e.g. when moving the volume)
         const now = Date.now();
         if (now - (_last[name] ?? 0) < 70) return;
         _last[name] = now;
@@ -68,8 +68,8 @@ Singleton {
     }
     property var _last: ({})
 
-    // Toast del sistema para un problema o una recuperación. Va como «Quantum»: Notifs no lo
-    // vuelve a hacer sonar (ya suena el sonido de error de arriba).
+    // System toast for a problem or a recovery. Sent as "Quantum": Notifs does not
+    // play it again (the error sound above already plays).
     function toast(title: string, body: string, icon: string): void {
         Quickshell.execDetached(["notify-send", "-a", "Quantum", "-i", icon || "dialog-information", title, body]);
     }

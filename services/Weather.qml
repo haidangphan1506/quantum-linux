@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Clima para la pantalla de bloqueo (Open-Meteo: gratis y sin cuenta).
-// La ubicación sale de la IP (aproximada) o de la ciudad escrita en Personalizar.
-// Solo se consulta cuando se pide (al bloquear) y como mucho cada 30 minutos.
+// Weather for the lock screen (Open-Meteo: free and without account).
+// Location comes from the IP (approximate) or from the city typed in Personalize.
+// Only queried when requested (on lock) and at most every 30 minutes.
 Singleton {
     id: root
 
@@ -23,18 +23,18 @@ Singleton {
     readonly property string text: describe(code)
     readonly property string icon: iconFor(code, day)
 
-    // Códigos WMO → texto en español
+    // WMO codes → English text
     function describe(c: int): string {
-        if (c === 0) return I18n.t("Despejado");
-        if (c <= 2) return I18n.t("Parcialmente nublado");
-        if (c === 3) return I18n.t("Nublado");
-        if (c <= 48) return I18n.t("Niebla");
-        if (c <= 57) return I18n.t("Llovizna");
-        if (c <= 67) return I18n.t("Lluvia");
-        if (c <= 77) return I18n.t("Nieve");
-        if (c <= 82) return I18n.t("Chubascos");
-        if (c <= 86) return I18n.t("Nevadas");
-        return I18n.t("Tormenta");
+        if (c === 0) return I18n.t("Clear");
+        if (c <= 2) return I18n.t("Partly cloudy");
+        if (c === 3) return I18n.t("Cloudy");
+        if (c <= 48) return I18n.t("Fog");
+        if (c <= 57) return I18n.t("Drizzle");
+        if (c <= 67) return I18n.t("Rain");
+        if (c <= 77) return I18n.t("Snow");
+        if (c <= 82) return I18n.t("Showers");
+        if (c <= 86) return I18n.t("Snowfall");
+        return I18n.t("Thunderstorm");
     }
     function iconFor(c: int, isDay: bool): string {
         if (c === 0) return isDay ? "clear_day" : "clear_night";
@@ -50,7 +50,7 @@ Singleton {
 
     function refresh(): void {
         if (Quickshell.env("QUANTUM_DEMO_WEATHER")) {
-            // datos de ejemplo para capturas (sin consultar la ubicación real)
+            // sample data for screenshots (without querying the real location)
             const d = Quickshell.env("QUANTUM_DEMO_WEATHER").split(",").map(Number);
             temp = d[0]; feels = d[1]; high = d[2]; low = d[3]; code = d[4]; day = true;
             ready = true;
@@ -61,13 +61,13 @@ Singleton {
         proc.running = true;
     }
 
-    // Ubicación (ciudad elegida o por IP) y luego el pronóstico, en un solo paso
+    // Location (chosen city or by IP) and then the forecast, in a single step
     Process {
         id: proc
         command: ["sh", "-c",
             "city=\"$1\"; " +
             "if [ -n \"$city\" ]; then " +
-            "  loc=$(curl -sf -m 10 --get --data-urlencode \"name=$city\" -d count=1 -d language=es https://geocoding-api.open-meteo.com/v1/search) || exit 1; " +
+            "  loc=$(curl -sf -m 10 --get --data-urlencode \"name=$city\" -d count=1 -d language=en https://geocoding-api.open-meteo.com/v1/search) || exit 1; " +
             "  lat=$(printf '%s' \"$loc\" | grep -o '\"latitude\":[-0-9.]*' | head -1 | cut -d: -f2); " +
             "  lon=$(printf '%s' \"$loc\" | grep -o '\"longitude\":[-0-9.]*' | head -1 | cut -d: -f2); " +
             "else " +
@@ -75,7 +75,7 @@ Singleton {
             "  lat=$(printf '%s' \"$loc\" | grep -o '\"latitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
             "  lon=$(printf '%s' \"$loc\" | grep -o '\"longitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
             "fi; [ -n \"$lat\" ] && [ -n \"$lon\" ] || exit 1; " +
-            // la luz nocturna «al atardecer» (quantum-display) usa esta ubicación
+            // night light "at sunset" (quantum-display) uses this location
             "mkdir -p \"$2\" && printf '%s %s\\n' \"$lat\" \"$lon\" > \"$2/location\"; " +
             "curl -sf -m 10 \"https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
@@ -94,7 +94,7 @@ Singleton {
                     root.updated = Date.now();
                     root.ready = true;
                 } catch (e) {
-                    console.warn("Weather: respuesta inválida");
+                    console.warn("Weather: invalid response");
                 }
             }
         }

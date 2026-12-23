@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Botón redondo con un ícono y efecto al pasar el mouse.
+// Round button with an icon and a hover effect.
 Rectangle {
     id: root
 

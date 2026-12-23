@@ -5,16 +5,16 @@ import Quickshell.Services.Pam
 import Quickshell.Io
 import qs.services
 
-// Pantalla de bloqueo (protocolo seguro de Wayland + PAM).
+// Lock screen (secure Wayland protocol + PAM).
 Scope {
     id: root
 
     property string password: ""
-    // al volver a escribir, se quita el aviso de error
+    // on typing again, the error notice is cleared
     onPasswordChanged: if (password.length && error) error = ""
     property bool busy: false
     property string error: ""
-    // animación de salida: la pantalla se despide y recién entonces se desbloquea
+    // exit animation: the screen says goodbye and only then unlocks
     property bool leaving: false
     property bool success: false
 
@@ -80,14 +80,14 @@ Scope {
                 root.password = "";
                 root.leave();
             } else {
-                root.error = I18n.t("Contraseña incorrecta");
+                root.error = I18n.t("Wrong password");
                 root.password = "";
                 Sounds.play("error");
             }
         }
         onError: {
             root.busy = false;
-            root.error = I18n.t("No se pudo verificar la contraseña");
+            root.error = I18n.t("Could not verify the password");
         }
     }
 
@@ -100,8 +100,8 @@ Scope {
         }
     }
 
-    // Vista previa (Personalizar → Bloqueo): la misma pantalla en una capa normal,
-    // sin bloquear la sesión. Se cierra con Esc o Enter.
+    // Preview (Personalize → Lock): the same screen on a normal layer,
+    // without locking the session. Closed with Esc or Enter.
     property bool previewOpen: false
     LazyLoader {
         active: root.previewOpen
@@ -122,13 +122,13 @@ Scope {
         function lock(): void { Shell.lock(); }
         function preview(): void { root.previewOpen = true; Sounds.play("lock"); }
         function closePreview(): void { root.leave(); }
-        // solo en la vista previa (para videos y pruebas): escribe letras de a una
+        // preview only (for videos and tests): types letters one at a time
         function demoType(text: string): void {
             if (!root.previewOpen) return;
             demo.left = text;
             demo.start();
         }
-        function demoError(): void { if (root.previewOpen) { root.password = ""; root.error = ""; root.error = I18n.t("Contraseña incorrecta"); Sounds.play("error"); } }
+        function demoError(): void { if (root.previewOpen) { root.password = ""; root.error = ""; root.error = I18n.t("Wrong password"); Sounds.play("error"); } }
         function demoUnlock(): void { if (root.previewOpen) { root.success = true; root.password = ""; root.leave(); } }
     }
 }

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// «General»: apariencia (tema, color de acento) y barras de desplazamiento.
+// "General": appearance (theme, accent color) and scroll bars.
 ColumnLayout {
     id: page
 
@@ -13,7 +13,7 @@ ColumnLayout {
     readonly property var accents: ["#007AFF", "#5856D6", "#F74F9E", "#E0383E", "#F7821B", "#FFC600", "#62BA46", "#989898"]
     readonly property string accentNow: Settings.appearance.dynamicColors ? "" : String(Settings.appearance.accent).toUpperCase()
 
-    // ---- tema: Automático / Claro / Oscuro + color de acento
+    // ---- theme: Auto / Light / Dark + accent color
     Group {
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
@@ -67,7 +67,7 @@ ColumnLayout {
                 }
             }
         }
-        // Accent color: centrado, con la etiqueta a la izquierda de los puntos
+        // Accent color: centered, with the label left of the dots
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 14
@@ -96,7 +96,7 @@ ColumnLayout {
             }
         }
         Rectangle { Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; implicitHeight: 1; color: Theme.alpha(Theme.fg, 0.08) }
-        // Appearance: etiqueta + campo
+        // Appearance: label + field
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 10
@@ -111,7 +111,7 @@ ColumnLayout {
         }
     }
 
-    // ---- opciones: sin recuadro, casilla redonda a la izquierda e interruptor a la derecha
+    // ---- options: no box, round checkbox on the left and switch on the right
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
@@ -133,7 +133,7 @@ ColumnLayout {
         }
     }
 
-    // ---- barras de desplazamiento (radios como macOS)
+    // ---- scroll bars (radios like macOS)
     Group {
         OptionRow {
             title: I18n.t("Show scroll bars")

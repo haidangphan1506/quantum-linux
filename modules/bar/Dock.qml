@@ -6,10 +6,10 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Barra de tareas con el toque de Quantum: Inicio y Buscar, apps fijadas y abiertas.
-// Puede ir en cualquier borde (abajo, arriba, izquierda o derecha; Personalizar).
-// Encima se dibujan el nombre de la app al pasar el mouse y el menú del clic derecho
-// (en la misma superficie).
+// Taskbar with the Quantum touch: Start and Search, pinned and open apps.
+// Can go on any edge (bottom, top, left or right; Personalize).
+// The app name on hover and the right-click menu are drawn above it
+// (on the same surface).
 Variants {
     model: Quickshell.screens
 
@@ -17,54 +17,54 @@ Variants {
         id: dock
 
         required property ShellScreen modelData
-        // se esconde con juegos o videos a pantalla completa
+        // hides with full-screen games or videos
         readonly property bool shown: !(Wm.active?.fullscreen ?? false)
 
-        // Borde donde está el dock (Personalizar)
+        // Edge where the dock is (Personalize)
         readonly property string pos: ["bottom", "top", "left", "right"].includes(Settings.dock.position) ? Settings.dock.position : "bottom"
         readonly property bool vertical: pos === "left" || pos === "right"
 
-        // Aspecto (Personalizar)
+        // Look (Personalize)
         readonly property bool floating: Settings.dock.floating
-        // Aspecto: vidrio líquido (estilo macOS) o clásico (Personalizar)
+        // Look: liquid glass (macOS style) or classic (Personalize)
         readonly property bool liquid: Theme.liquid && Settings.dock.style !== "classic"
-        readonly property bool full: !floating          // ocupa todo el borde
-        // Como el dock de macOS: barra alta en forma de píldora, con iconos grandes
+        readonly property bool full: !floating          // occupies the whole edge
+        // Like the macOS dock: tall pill-shaped bar with large icons
         readonly property int barH: Math.round(64 * Theme.dockScale)
-        // posición del mouse sobre la barra (-1 fuera) a lo largo de la barra: los iconos crecen según la distancia
+        // mouse position over the bar (-1 outside) along the bar: icons grow with proximity
         readonly property real pointerPos: cardHover.hovered ? (vertical ? cardHover.point.position.y : cardHover.point.position.x) : -1
         readonly property Item cardItem: card
         readonly property int gap: floating ? 8 : 0
-        // «A la izquierda» (en vertical: arriba): las apps se alinean al principio de la barra
+        // "Left" (vertical: top): apps align to the start of the bar
         readonly property bool alignLeft: Settings.dock.align === "left"
-        // lado de la pantalla hacia el que se dibuja el icono al crecer (el lado del borde)
+        // screen side the icon is drawn toward as it grows (the edge side)
         readonly property int edgeOrigin: pos === "top" ? Item.Top : pos === "left" ? Item.Left : pos === "right" ? Item.Right : Item.Bottom
-        // Ocultar automáticamente: se asoma al llevar el mouse al borde
+        // Auto-hide: peeks out when the mouse reaches the edge
         readonly property bool autohide: Settings.dock.autohide
         property bool hovering: false
-        // también mientras se arrastra un icono (si no, al sacarlo de la barra para quitarlo se escondía)
-        // también mientras se arrastra un icono (o un stack), con un stack abierto o mientras se suelta un archivo encima
+        // also while dragging an icon (otherwise, dragging it off the bar to remove it would hide it)
+        // also while dragging an icon (or a stack), with a stack open or while dropping a file on it
         readonly property bool revealed: !autohide || hovering || popup || Shell.clipboardOpen || taskbar.dragFrom >= 0
                                          || stackDrag || stackOpen || dropping
 
-        // ---- Stacks: archivos y carpetas fijados junto a la papelera (como macOS)
+        // ---- Stacks: files and folders pinned next to the trash (like macOS)
         property bool stackDrag: false
         readonly property bool stackOpen: stackPopup.visible
         function openStack(item: Item, path: string, title: string): void { closeMenu(); hoverGroup = null; stackPopup.openStack(item, path, title); }
         function openStackMenu(item: Item): void { closeMenu(); hoverGroup = null; stackPopup.openMenu(item); }
         function removeStack(path: string): void { Settings.setStacks((Settings.dock.stacks ?? []).filter(p => p !== path)); }
 
-        // Soltar archivos o carpetas desde el gestor de archivos (Thunar, Nautilus…) sobre el dock: se fijan.
-        // Se acepta como COPIA: con «mover» el gestor de archivos podría borrar el original.
+        // Drop files or folders from the file manager (Thunar, Nautilus…) on the dock: they get pinned.
+        // Accepted as COPY: with "move" the file manager could delete the original.
         readonly property bool dropping: cardDrop.containsDrag || peekDrop.containsDrag || dropHold.running
-        Timer { id: dropHold; interval: 600 }   // el hueco entre la franja del borde y la barra no la esconde
+        Timer { id: dropHold; interval: 600 }   // the gap between the edge strip and the bar does not hide it
         function dropPaths(urls: var): var {
             const out = [];
             for (const u of urls ?? []) {
                 let s = String(u);
                 if (!s.startsWith("file://")) continue;
                 s = s.slice(7);
-                if (!s.startsWith("/")) s = s.slice(s.indexOf("/"));   // file://host/ruta
+                if (!s.startsWith("/")) s = s.slice(s.indexOf("/"));   // file://host/path
                 try { s = decodeURIComponent(s); } catch (e) {}
                 if (s.length > 1) s = s.replace(/\/+$/, "");
                 if (s && !out.includes(s)) out.push(s);
@@ -89,7 +89,7 @@ Variants {
             Settings.setStacks(list);
         }
 
-        // Estado del globo (nombre o lista de ventanas) y del menú contextual
+        // State of the bubble (name or window list) and of the context menu
         property var hoverGroup: null
         property Item hoverItem: null
         property var menuGroup: null
@@ -98,8 +98,8 @@ Variants {
         function scheduleHide(): void { hideTimer.restart(); }
         function cancelHide(): void { hideTimer.stop(); }
 
-        // Posición de un globo o menú junto a un icono: al lado del borde (vertical) o
-        // encima / debajo de la barra (horizontal). Siempre dentro de la pantalla.
+        // Position of a bubble or menu next to an icon: beside the edge (vertical) or
+        // above / below the bar (horizontal). Always inside the screen.
         function popupX(item: Item, w: real): real {
             if (vertical) return pos === "left" ? card.x + card.width + 8 : card.x - w - 8;
             const c = item.mapToItem(contentItem, item.width / 2, item.height / 2);
@@ -111,10 +111,10 @@ Variants {
             return Math.max(8, Math.min(height - h - 8, c.y - h / 2));
         }
 
-        // Alto de la barra de arriba (el dock arriba/izquierda/derecha queda debajo de ella)
+        // Height of the top bar (a top/left/right dock sits below it)
         readonly property int topInset: Settings.layout.topBar.floating ? 54 : 30
-        // Punto de un item del dock en coordenadas de pantalla, como si el dock estuviera visible
-        // (para el efecto genie: DockTargets). Se mide respecto a la tarjeta sin su transform.
+        // Point of a dock item in screen coordinates, as if the dock were visible
+        // (for the genie effect: DockTargets). Measured relative to the card without its transform.
         function screenPoint(item: Item, px: real, py: real): point {
             const q = item.mapToItem(card, px, py);
             const ox = pos === "right" ? dock.screen.width - dock.width : 0;
@@ -125,7 +125,7 @@ Variants {
         Component.onDestruction: if (DockTargets.dock === dock) { DockTargets.dock = null; DockTargets.taskbar = null; }
 
         screen: modelData
-        // «Ocultar barra y dock» (Centro de control / Dock y Escritorio): no se muestra nada
+        // "Hide bar and dock" (Control Center / Desktop & Dock): nothing is shown
         visible: (shown || card.opacity > 0.01) && !Settings.layout.chromeHidden
         WlrLayershell.namespace: "quantum-dock"
         WlrLayershell.layer: WlrLayer.Top
@@ -135,15 +135,15 @@ Variants {
             left: pos !== "right"
             right: pos !== "left"
         }
-        // La ventana tiene SIEMPRE el mismo tamaño en el eje perpendicular al borde (cambiarlo
-        // hacía que la barra saltara un instante al mostrar el globo). Lo transparente no se come
-        // los clics: la máscara de abajo solo deja pasar el mouse a la barra, el globo y el menú.
+        // The window ALWAYS has the same size on the axis perpendicular to the edge (changing it
+        // made the bar jump for an instant when showing the bubble). Transparent areas do not eat
+        // clicks: the mask below only lets the mouse through to the bar, the bubble and the menu.
         readonly property bool popup: (hoverGroup !== null && hoverItem !== null) || menuGroup !== null
         implicitWidth: vertical ? 360 : 0
         implicitHeight: vertical ? 0 : 360
         exclusiveZone: shown && !autohide && !Settings.layout.chromeHidden ? barH + gap + (floating ? 4 : 0) : 0
-        // Al activar / desactivar «Ocultar automáticamente» cambia la zona de trabajo: las ventanas
-        // que estaban a pantalla completa se ajustan a la nueva (minimize.lua: cael_refit).
+        // Toggling "Auto-hide" changes the work area: windows that were
+        // full screen adjust to the new one (minimize.lua: cael_refit).
         property int lastZone: exclusiveZone
         onExclusiveZoneChanged: {
             if (modelData !== Quickshell.screens[0]) { lastZone = exclusiveZone; return; }
@@ -163,14 +163,14 @@ Variants {
         mask: Region {
             item: dock.menuGroup !== null ? catcher : dock.revealed ? cardArea : peek
             Region { item: dock.popup && dock.menuGroup === null ? bubble : null }
-            // mientras se arrastra un archivo, también la franja del borde (para no perder el arrastre al asomarse)
+            // while dragging a file, also the edge strip (so the drag is not lost when peeking)
             Region { item: dock.dropping ? peek : null }
         }
 
-        // Zona de clics de la barra: la misma caja que la tarjeta pero SIN su animación.
-        // La máscara no se recalcula cuando cambia un transform: si usara la tarjeta,
-        // al desactivar «Ocultar automáticamente» quedaba calculada con la barra fuera de
-        // la pantalla, y los clics no llegaban a las apps.
+        // Bar click zone: the same box as the card but WITHOUT its animation.
+        // The mask is not recalculated when a transform changes: if it used the card,
+        // turning off "Auto-hide" left it computed with the bar off
+        // screen, and clicks did not reach the apps.
         Item {
             id: cardArea
             x: card.x
@@ -179,16 +179,16 @@ Variants {
             height: card.height
         }
 
-        // franja invisible de 3 px para asomar la barra oculta
+        // invisible 3 px strip to reveal the hidden bar
         Item {
             id: peek
             x: dock.pos === "right" ? dock.width - 3 : 0
             y: dock.pos === "bottom" ? dock.height - 3 : 0
             width: dock.vertical ? 3 : dock.width
             height: dock.vertical ? dock.height : 3
-            // al asomarse, se vuelve a esconder sola salvo que el mouse suba a la barra
+            // after peeking, it hides again on its own unless the mouse moves up to the bar
             HoverHandler { onHoveredChanged: if (hovered) { dock.hovering = true; revealTimer.interval = 1500; revealTimer.restart(); } }
-            // un archivo arrastrado hasta el borde también asoma la barra
+            // a file dragged to the edge also reveals the bar
             DropArea {
                 id: peekDrop
                 anchors.fill: parent
@@ -203,7 +203,7 @@ Variants {
             onTriggered: dock.hovering = false
         }
 
-        // Para probar sin mouse: qs ipc call dock hover|menu <n>
+        // To test without a mouse: qs ipc call dock hover|menu <n>
         IpcHandler {
             target: "dock"
             enabled: dock.modelData === Quickshell.screens[0]
@@ -212,18 +212,18 @@ Variants {
             function click(i: int): void { taskbar.buttonAt(i)?.clicked(); }
             function launch(i: int): void { taskbar.buttonAt(i)?.middleClicked(); }
             function clear(): void { dock.closeMenu(); dock.hoverGroup = null; dock.hoverItem = null; }
-            // stack de Descargas: abanico o menú del clic derecho; stackClose lo cierra
+            // Downloads stack: fan or right-click menu; stackClose closes it
             function stack(): void { dock.openStack(downloads, downloads.path, downloads.label); }
             function stackMenu(): void { dock.openStackMenu(downloads); }
             function stackClose(): void { stackPopup.close(); }
-            // fijar un archivo o carpeta como si se soltara sobre el dock
+            // pin a file or folder as if it were dropped on the dock
             function pin(path: string): void { dock.addStacks([path]); }
             function unpin(path: string): void { dock.removeStack(path); }
-            // clic en el stack fijado número i (0 = el primero)
+            // click on pinned stack number i (0 = the first)
             function stackClick(i: int): void { stackRep.itemAt(i)?.clicked(); }
         }
 
-        // Clic fuera del menú: lo cierra
+        // Click outside the menu: closes it
         MouseArea {
             id: catcher
             anchors.fill: parent
@@ -241,13 +241,13 @@ Variants {
                              : (dock.pos === "top" ? dock.gap : parent.height - height - dock.gap)
             // bo góc kiểu macOS: hình chữ nhật bo ~34% chiều cao (không phải viên thuốc)
             radius: dock.floating ? Math.round(dock.barH * 0.34) : 0
-            // Vidrio como el dock de macOS: tinte NEUTRO (blanco, no el color del tema), muy
-            // translucido; el blur de Hyprland (layer quantum-dock) hace el resto.
+            // Glass like the macOS dock: NEUTRAL tint (white, not the theme color), very
+            // translucent; Hyprland's blur (layer quantum-dock) does the rest.
             color: Theme.dark ? Qt.rgba(0.82, 0.82, 0.86, 0.08) : Qt.rgba(1, 1, 1, 0.16)
             border.width: dock.floating ? 1 : 0
-            // borde de luz: un reflejo blanco fino alrededor del vidrio
+            // light edge: a thin white reflection around the glass
             border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.65)
-            // reflejo interior: luz suave arriba que se desvanece abajo (como el vidrio de macOS)
+            // inner reflection: soft light at the top fading downward (like macOS glass)
             Rectangle {
                 visible: dock.floating
                 anchors.fill: parent
@@ -262,7 +262,7 @@ Variants {
             // Ẩn/hiện al pasar el mouse: un valor 0..1 controla deslizar + opacidad + escala.
             // Hiện: bulle un poco (OutBack cuando flota). Ocultar: más rápido, acelerando (InCubic).
             property real reveal: dock.shown && dock.revealed ? 1 : 0
-            // distancia que se desliza hacia su borde mientras está escondida
+            // distance it slides toward its edge while hidden
             readonly property real hideShift: (1 - reveal) * (dock.barH + dock.gap + 6)
             Behavior on reveal {
                 NumberAnimation {
@@ -289,8 +289,8 @@ Variants {
                 }
             }
 
-            // Vidrio líquido (macOS): borde de luz doble, brillo especular que cae desde el borde de luz
-            // y una sombra suave en el lado opuesto. La translucidez y el desenfoque los pone Hyprland (blur-quantum-dock).
+            // Liquid glass (macOS): double light edge, specular shine falling from the light edge
+            // and a soft shadow on the opposite side. Hyprland provides translucency and blur (blur-quantum-dock).
             Rectangle {
                 visible: dock.liquid && dock.floating
                 anchors.fill: parent
@@ -321,7 +321,7 @@ Variants {
                 }
             }
 
-            // línea del lado de adentro cuando está pegada
+            // line on the inner side when attached
             Rectangle {
                 visible: !dock.floating
                 anchors.top: dock.pos === "bottom" ? parent.top : undefined
@@ -333,18 +333,18 @@ Variants {
                 color: Theme.alpha(Theme.fg, 0.08)
             }
 
-            // Apps en fila (horizontal) o en columna (vertical)
+            // Apps in a row (horizontal) or column (vertical)
             readonly property bool startShown: Settings.dock.showStart
             readonly property bool searchShown: Settings.dock.showSearch
             readonly property bool dividerShown: (Settings.dock.showStart || Settings.dock.showSearch)
             readonly property bool downloadsShown: Settings.dock.showDownloads
             readonly property bool dropSlotShown: cardDrop.containsDrag
-            // elementos visibles de la fila (Inicio, Buscar, divisor, las apps, divisor, stacks, hueco al soltar,
-            // descargas y papelera): GridLayout necesita el conteo
+            // visible elements of the row (Start, Search, divider, apps, divider, stacks, drop gap,
+            // downloads and trash): GridLayout needs the count
             readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + (dividerShown ? 1 : 0) + 1 + 2
                                                          + stackRep.count + (dropSlotShown ? 1 : 0) + (downloadsShown ? 1 : 0))
 
-            // soltar archivos o carpetas encima de la barra: se fijan junto a la papelera
+            // drop files or folders on the bar: they are pinned next to the trash
             DropArea {
                 id: cardDrop
                 anchors.fill: parent
@@ -355,7 +355,7 @@ Variants {
             GridLayout {
                 id: row
                 flow: dock.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
-                // en vertical (TopToBottom) «rows» es cuántos elementos caben en la columna: los visibles
+                // vertical (TopToBottom): "rows" is how many elements fit in the column: the visible ones
                 rows: dock.vertical ? card.itemCount : 1
                 columns: dock.vertical ? 0 : card.itemCount
                 x: dock.vertical
@@ -373,9 +373,9 @@ Variants {
                     visible: Settings.dock.showStart
                     tip: "Launchpad"
                     active: Shell.launchpadOpen
-                    // abre la cuadrícula de apps a pantalla completa (modules/launchpad); otro clic la cierra
+                    // opens the full-screen app grid (modules/launchpad); another click closes it
                     onClicked: Shell.launchpadRequest(Shell.launchpadOpen ? "close" : "open")
-                    // icono de Launchpad de macOS: cuadro gris con la cuadrícula de colores
+                    // macOS Launchpad icon: gray square with the colored grid
                     Image {
                         anchors.centerIn: parent
                         width: Math.round(38 * Theme.dockScale); height: width
@@ -386,7 +386,7 @@ Variants {
                 }
                 DockButton {
                     visible: Settings.dock.showSearch
-                    tip: I18n.t("Buscar")
+                    tip: I18n.t("Search")
                     onClicked: Shell.toggleSpotlight()
                     AppIcon { anchors.centerIn: parent; name: "system-search"; fallback: ""; glyph: "search"; size: Math.round(38 * Theme.dockScale) }
                 }
@@ -401,7 +401,7 @@ Variants {
                     color: Theme.alpha(Theme.fg, 0.14)
                 }
                 Taskbar { id: taskbar; dock: dock }
-                // divisor y papelera al final, como en macOS (mismo estilo que el divisor de la barra de tareas)
+                // divider and trash at the end, as in macOS (same style as the taskbar divider)
                 Rectangle {
                     Layout.leftMargin: dock.vertical ? 0 : 6
                     Layout.rightMargin: dock.vertical ? 0 : 4
@@ -411,12 +411,12 @@ Variants {
                     implicitHeight: dock.vertical ? 1 : Math.round(34 * Theme.dockScale)
                     color: Theme.alpha(Theme.fg, 0.2)
                 }
-                // archivos y carpetas fijados (soltados desde el gestor de archivos)
+                // pinned files and folders (dropped from the file manager)
                 Repeater {
                     id: stackRep
                     model: Settings.dock.stacks ?? []
-                    // dentro del delegado «dock: dock» se referiría a su propia propiedad (undefined):
-                    // se pasa la ventana por aquí
+                    // inside the delegate "dock: dock" would refer to its own property (undefined):
+                    // the window is passed through here
                     readonly property var dockWindow: dock
                     StackButton {
                         required property var modelData
@@ -425,7 +425,7 @@ Variants {
                         onRemoveRequested: dock.removeStack(modelData)
                     }
                 }
-                // hueco donde caerá lo que se está soltando
+                // gap where the item being dropped will land
                 Rectangle {
                     visible: card.dropSlotShown
                     implicitWidth: Math.round(50 * Theme.dockScale)
@@ -436,16 +436,16 @@ Variants {
                     border.color: Theme.alpha(Theme.primary, 0.7)
                     Icon { anchors.centerIn: parent; text: "add"; size: Math.round(26 * Theme.dockScale); color: Theme.primary }
                 }
-                // carpeta de descargas al lado de la papelera, como macOS (un stack más)
+                // downloads folder next to the trash, like macOS (one more stack)
                 DownloadsButton { id: downloads; dock: dock; visible: card.downloadsShown }
                 TrashButton {}
             }
         }
 
-        // abanico de un stack (y su menú del clic derecho): capa propia, más alta que el dock
+        // fan of a stack (and its right-click menu): own layer, taller than the dock
         StackPopup { id: stackPopup; dock: dock }
 
-        // ------------------------------------------------ globo al pasar el mouse
+        // ------------------------------------------------ hover bubble
         Card {
             id: bubble
             readonly property var g: dock.hoverGroup
@@ -465,7 +465,7 @@ Variants {
                 anchors.centerIn: parent
                 spacing: 2
                 Txt {
-                    // como macOS: solo el nombre de la app (las ventanas se listan en el menu)
+                    // like macOS: only the app name (windows are listed in the menu)
                     text: bubble.g ? bubble.g.name : ""
                     font.weight: Font.DemiBold
                     Layout.maximumWidth: 320
@@ -482,7 +482,7 @@ Variants {
             onTriggered: { dock.hoverGroup = null; dock.hoverItem = null; }
         }
 
-        // ------------------------------------------------------ menú (clic derecho)
+        // ------------------------------------------------------ menu (right click)
         Card {
             id: menu
             readonly property var g: dock.menuGroup
@@ -503,7 +503,7 @@ Variants {
                 anchors.margins: 6
                 spacing: 2
 
-                // encabezado: clic = alternar 3/4 de pantalla <-> completa (si la app tiene ventanas)
+                // header: click = toggle 3/4 screen <-> full (if the app has windows)
                 Rectangle {
                     id: head
                     readonly property bool hasWins: menu.g !== null && menu.g.wins.length > 0
@@ -530,7 +530,7 @@ Variants {
                         }
                     }
                 }
-                // ventanas de la app (como macOS): clic para llevarla al frente
+                // app windows (like macOS): click to bring to front
                 Repeater {
                     model: menu.g ? menu.g.wins : []
                     Rectangle {
@@ -566,12 +566,12 @@ Variants {
                 }
                 Repeater {
                     model: menu.g ? [
-                        { icon: "add", text: I18n.t("Nueva ventana"), show: !!menu.g.entry, run: () => Apps.launch(menu.g.entry) },
-                        { icon: menu.g.pinned ? "keep_off" : "keep", text: menu.g.pinned ? I18n.t("Quitar de la barra") : I18n.t("Fijar en la barra"),
+                        { icon: "add", text: I18n.t("New window"), show: !!menu.g.entry, run: () => Apps.launch(menu.g.entry) },
+                        { icon: menu.g.pinned ? "keep_off" : "keep", text: menu.g.pinned ? I18n.t("Unpin from the bar") : I18n.t("Pin to the bar"),
                           show: !!menu.g.entry, run: () => Wm.togglePin(menu.g.id) },
-                        { icon: "visibility_off", text: I18n.t("Ocultar"),
+                        { icon: "visibility_off", text: I18n.t("Hide"),
                           show: menu.g.wins.some(w => !Wm.isMinimized(w)), run: () => menu.g.wins.forEach(w => Wm.minimize(w)) },
-                        { icon: "power_settings_new", text: I18n.t("Salir"),
+                        { icon: "power_settings_new", text: I18n.t("Quit"),
                           show: menu.g.wins.length > 0, run: () => menu.g.wins.forEach(w => w.close()) },
                     ].filter(o => o.show) : []
                     Rectangle {

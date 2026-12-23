@@ -6,19 +6,19 @@ import Quickshell.Hyprland
 import qs.services
 import qs.components
 
-// Menú desplegable estilo macOS (barra de menús). items: lista de
+// macOS-style drop-down menu (menu bar). items: list of
 // { text, shortcut?, enabled?, action: function } o { separator: true }.
 //
-// Es una capa propia (PanelWindow) y no un PopupWindow: en Hyprland 0.57 los
-// xdg_popup de la barra no recibían el ratón (ni hover ni clic: el clic caía en la
-// ventana de debajo y el grab se soltaba), así que ninguna acción se ejecutaba.
+// It is its own layer (PanelWindow) and not a PopupWindow: in Hyprland 0.57 the
+// bar's xdg_popups did not receive the mouse (no hover or click: the click fell on the
+// window below and the grab was released), so no action ran.
 PanelWindow {
     id: menu
 
     property Item anchorItem
     property var items: []
-    property var barWindow: null   // la barra entra en el grab: al pasar a otro botón se cambia de menú (como macOS)
-    property real closedAt: 0      // evita reabrir al hacer clic en el mismo botón para cerrarlo
+    property var barWindow: null   // the bar joins the grab: moving to another button switches menu (like macOS)
+    property real closedAt: 0      // prevents reopening when clicking the same button to close it
     property bool pressing: false
     signal opened()
 
@@ -58,14 +58,14 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: menu.barWindow ? [menu, menu.barWindow] : [menu]
         active: menu.visible
-        // por si acaso: si el clic es dentro del menú, no cerrar antes de recibirlo
+        // just in case: if the click is inside the menu, do not close before receiving it
         onCleared: if (!hover.hovered && !menu.pressing) menu.close()
     }
 
     Rectangle {
         anchors.fill: parent
         radius: 10
-        color: Theme.glassPanel   // vidrio translúcido (blur de Hyprland)
+        color: Theme.glassPanel   // translucent glass (Hyprland blur)
         Glass {}
         border.width: 1
         border.color: Theme.glassBorder
@@ -100,7 +100,7 @@ PanelWindow {
                         color: Theme.alpha(Theme.fg, 0.12)
                     }
 
-                    // resaltado al pasar el ratón (color de acento, como macOS)
+                    // hover highlight (accent color, like macOS)
                     Rectangle {
                         visible: !entry.sep
                         anchors.fill: parent

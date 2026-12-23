@@ -18,7 +18,7 @@ ShellRoot {
     readonly property string dir: Quickshell.shellDir
     readonly property string backend: dir + "/backend.py"
 
-    // ------------------------------------------------------------------ ajustes del shell (solo lectura)
+    // ------------------------------------------------------------------ shell settings (read-only)
     property var settings: ({})
     property var colors: ({})
     FileView {

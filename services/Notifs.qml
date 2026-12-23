@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 
-// Servidor de notificaciones: historial y ventanas emergentes.
+// Notification server: history and popups.
 Singleton {
     id: root
 
@@ -35,7 +35,7 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true;
-            // lista de apps para Ajustes → Notificaciones (como «Notificaciones de apps» en macOS)
+            // app list for Settings → Notifications (like "App Notifications" in macOS)
             const app = n.appName || "";
             const known = Settings.notifications.apps ?? [];
             if (app && !known.includes(app))
@@ -43,7 +43,7 @@ Singleton {
             const muted = (Settings.notifications.muted ?? []).includes(app);
             if ((!root.dnd && !muted) || n.urgency === NotificationUrgency.Critical) {
                 root.popups = [n, ...root.popups].slice(0, 5);
-                // los avisos de Quantum (errores, descargas) ya suenan con su propio sonido
+                // Quantum notices (errors, downloads) already play their own sound
                 if (app !== "Quantum") Sounds.play("notification");
             }
             n.closed.connect(() => root.dismissPopup(n));

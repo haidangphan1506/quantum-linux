@@ -6,9 +6,9 @@ import Quickshell.Io
 import qs.services
 import qs.components
 
-// Monitor del sistema en la barra superior: temperatura de la CPU, uso de CPU y RAM
-// en tiempo real. Al hacer clic abre un panel con todo el detalle (temperaturas de
-// CPU/GPU/SSD, red, disco, carga, tiempo encendido y procesos que más consumen).
+// System monitor in the top bar: CPU temperature, CPU and RAM usage
+// in real time. Clicking opens a panel with all the details (CPU/GPU/SSD
+// temperatures, network, disk, load, uptime and top processes).
 MouseArea {
     id: root
 
@@ -20,8 +20,8 @@ MouseArea {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    // clic: abre el panel de detalle FIJADO (no se cierra al hacer clic fuera) y, si ya
-    // está abierto, lo cierra · clic derecho: Monitor de actividad
+    // click: opens the detail panel PINNED (it does not close on outside click) and, if
+    // already open, closes it · right click: Activity Monitor
     onClicked: e => {
         if (e.button === Qt.RightButton) { panel.close(); Shell.toggleActivity(); }
         else if (panel.visible) panel.close();
@@ -35,8 +35,8 @@ MouseArea {
         target: root
         hovered: root.containsMouse && !panel.visible
         text: "CPU " + Math.round(SysInfo.cpu * 100) + "% · RAM " + Math.round(SysInfo.ram * 100) + "%"
-            + (SysInfo.temp > 0 ? " · " + I18n.t("Temperatura") + " " + Math.round(SysInfo.temp) + "°C" : "")
-            + " · " + I18n.t("Clic: fijar el detalle del sistema")
+            + (SysInfo.temp > 0 ? " · " + I18n.t("Temperature") + " " + Math.round(SysInfo.temp) + "°C" : "")
+            + " · " + I18n.t("Click: pin system details")
     }
 
     function shown(): bool {
@@ -45,10 +45,10 @@ MouseArea {
         return true;
     }
 
-    // Pruebas: qs -c caelestia ipc call sysmon open|close|toggle|pin|unpin|status (solo en la primera pantalla)
+    // Tests: qs -c caelestia ipc call sysmon open|close|toggle|pin|unpin|status (first screen only)
     IpcHandler {
         target: "sysmon"
-        // solo la instancia que se ve (la barra flotante o la pegada, no ambas) registra el handler
+        // only the visible instance (floating or attached bar, not both) registers the handler
         enabled: root.shown() && root.barWindow !== null && root.barWindow.screen === Quickshell.screens[0]
         function open(): void { panel.pinAndShow(); }
         function close(): void { panel.pinned = false; panel.close(); }
@@ -80,13 +80,13 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: 5
-        // fijado: se marca más fuerte para que se note que el panel no se cerrará solo
+        // pinned: highlighted more so it is clear the panel will not close by itself
         color: panel.pinned ? Theme.alpha(Theme.fg, 0.30)
              : panel.visible ? Theme.alpha(Theme.fg, 0.22)
              : root.containsMouse ? Theme.alpha(Theme.fg, 0.12) : "transparent"
     }
 
-    // Punto de "fijado" (no altera el ancho de la barra)
+    // "Pinned" dot (does not change the bar width)
     Rectangle {
         visible: panel.pinned
         anchors.right: parent.right
@@ -165,7 +165,7 @@ MouseArea {
         }
     }
 
-    // Tarjeta: ícono, título, valor grande y gráfico
+    // Card: icon, title, large value and chart
     component StatCard: Rectangle {
         id: sc
         property string icon
@@ -198,7 +198,7 @@ MouseArea {
         }
     }
 
-    // Fila de detalle: etiqueta · valor
+    // Detail row: label · value
     component InfoRow: RowLayout {
         property string icon
         property string label
@@ -231,14 +231,14 @@ MouseArea {
         id: panel
 
         property real closedAt: 0
-        // Fijado: el panel no se cierra al hacer clic fuera (para vigilar el sistema); se cierra con el botón de la barra, con Esc o desfijando
+        // Pinned: the panel does not close on outside click (to watch the system); close it with the bar button, Esc or by unpinning
         property bool pinned: false
-        // El grab de foco se pide mientras el panel está visible (así Esc siempre cierra).
-        // Al desfijar se vuelve a pedir para que el clic fuera cierre: estando fijado el grab
-        // pudo haberse soltado sin que el panel se cerrara.
+        // The focus grab is requested while the panel is visible (so Esc always closes).
+        // On unpinning it is requested again so an outside click closes: while pinned the grab
+        // may have been released without the panel closing.
         property bool grabWanted: false
         function open(): void { if (Date.now() - closedAt > 200) visible = true; }
-        // abrir y fijar de una vez (clic en la zona de temperatura/CPU de la barra)
+        // open and pin at once (click on the bar's temperature/CPU area)
         function pinAndShow(): void { pinned = true; visible = true; }
         function close(): void { pinned = false; if (visible) { visible = false; closedAt = Date.now(); } }
 
@@ -267,18 +267,18 @@ MouseArea {
 
         HyprlandFocusGrab {
             windows: root.barWindow ? [panel, root.barWindow] : [panel]
-            // se pide el foco también con el panel fijado: así Esc siempre lo cierra;
-            // el clic fuera solo cierra si no está fijado (ver onCleared)
+            // focus is requested even with the panel pinned: so Esc always closes it;
+            // an outside click only closes if not pinned (see onCleared)
             active: panel.visible && panel.grabWanted
-            // Al pulsar dentro del panel el compositor puede soltar el grab antes de entregar el clic:
-            // se espera un instante para que el pin tenga ocasión de fijarlo
+            // On pressing inside the panel the compositor may release the grab before delivering the click:
+            // wait an instant so the pin has a chance to pin it
             onCleared: if (!panel.pinned) clearTimer.restart()
         }
 
         Rectangle {
             anchors.fill: parent
             radius: 12
-            color: Theme.popover   // popover de macOS
+            color: Theme.popover   // macOS popover
             Glass {}
             border.width: 1
             border.color: panel.pinned ? Theme.alpha(Theme.macBlue, 0.55) : Theme.popoverBorder
@@ -293,8 +293,8 @@ MouseArea {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Txt { Layout.fillWidth: true; text: I18n.t("Sistema"); font.pixelSize: 15; font.weight: Font.Bold }
-                    // Pin: mantiene el panel abierto al hacer clic fuera
+                    Txt { Layout.fillWidth: true; text: I18n.t("System"); font.pixelSize: 15; font.weight: Font.Bold }
+                    // Pin: keeps the panel open on outside click
                     MouseArea {
                         implicitWidth: 26
                         implicitHeight: 26
@@ -314,7 +314,7 @@ MouseArea {
                             rotation: panel.pinned ? 0 : 45
                         }
                     }
-                    Txt { text: I18n.t("Encendido ") + SysInfo.fmtUptime(SysInfo.uptime); font.pixelSize: 12; color: Theme.fgMuted }
+                    Txt { text: I18n.t("Up ") + SysInfo.fmtUptime(SysInfo.uptime); font.pixelSize: 12; color: Theme.fgMuted }
                 }
 
                 RowLayout {
@@ -344,7 +344,7 @@ MouseArea {
                     }
                 }
 
-                // GPU: carga, frecuencia, VRAM, consumo y modo de rendimiento
+                // GPU: load, frequency, VRAM, power draw and performance mode
                 RowLayout {
                     visible: SysInfo.gpuOk
                     Layout.fillWidth: true
@@ -352,7 +352,7 @@ MouseArea {
                     StatCard {
                         icon: "developer_board"; title: "GPU"
                         value: Math.round(SysInfo.gpuBusy * 100) + "%"
-                        sub: SysInfo.gpuMhz > 0 ? SysInfo.gpuMhz + " / " + SysInfo.gpuMaxMhz + " MHz" : I18n.t("Rendimiento")
+                        sub: SysInfo.gpuMhz > 0 ? SysInfo.gpuMhz + " / " + SysInfo.gpuMaxMhz + " MHz" : I18n.t("Performance")
                         values: SysInfo.gpuHistory
                         accent: Theme.macGreen
                     }
@@ -372,14 +372,14 @@ MouseArea {
                             spacing: 6
                             InfoRow { icon: "memory_alt"; label: "VRAM"; value: SysInfo.gpuVramUsedGb.toFixed(1) + " / " + SysInfo.gpuVramTotalGb.toFixed(1) + " GB" }
                             Bar { value: SysInfo.gpuVramTotalGb > 0 ? SysInfo.gpuVramUsedGb / SysInfo.gpuVramTotalGb : 0; accent: Theme.macOrange }
-                            InfoRow { visible: SysInfo.gpuPower > 0; icon: "bolt"; label: I18n.t("Consumo"); value: SysInfo.gpuPower.toFixed(1) + " W" }
+                            InfoRow { visible: SysInfo.gpuPower > 0; icon: "bolt"; label: I18n.t("Consumption"); value: SysInfo.gpuPower.toFixed(1) + " W" }
                             InfoRow { visible: SysInfo.gpuTemp > 0; icon: "device_thermostat"; label: I18n.t("Temp."); value: Math.round(SysInfo.gpuTemp) + " °C"; valueColor: root.tempColor(SysInfo.gpuTemp) }
-                            InfoRow { visible: SysInfo.gpuPerf !== ""; icon: "speed"; label: I18n.t("Rendimiento"); value: SysInfo.gpuPerf }
+                            InfoRow { visible: SysInfo.gpuPerf !== ""; icon: "speed"; label: I18n.t("Performance"); value: SysInfo.gpuPerf }
                         }
                     }
                 }
 
-                // Temperaturas
+                // Temperatures
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: tCol.implicitHeight + 20
@@ -392,13 +392,13 @@ MouseArea {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 10
                         spacing: 6
-                        InfoRow { icon: "memory"; label: I18n.t("Procesador"); value: SysInfo.temp > 0 ? Math.round(SysInfo.temp) + " °C" : "—"; valueColor: root.tempColor(SysInfo.temp) }
-                        InfoRow { visible: SysInfo.gpuTemp > 0; icon: "developer_board"; label: I18n.t("Gráfica"); value: Math.round(SysInfo.gpuTemp) + " °C"; valueColor: root.tempColor(SysInfo.gpuTemp) }
+                        InfoRow { icon: "memory"; label: I18n.t("Processor"); value: SysInfo.temp > 0 ? Math.round(SysInfo.temp) + " °C" : "—"; valueColor: root.tempColor(SysInfo.temp) }
+                        InfoRow { visible: SysInfo.gpuTemp > 0; icon: "developer_board"; label: I18n.t("Graphics Card"); value: Math.round(SysInfo.gpuTemp) + " °C"; valueColor: root.tempColor(SysInfo.gpuTemp) }
                         InfoRow { visible: SysInfo.ssdTemp > 0; icon: "hard_drive"; label: "SSD"; value: Math.round(SysInfo.ssdTemp) + " °C"; valueColor: root.tempColor(SysInfo.ssdTemp) }
                     }
                 }
 
-                // Disco, red, carga
+                // Disk, network, load
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: dCol.implicitHeight + 20
@@ -411,17 +411,17 @@ MouseArea {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                         anchors.margins: 10
                         spacing: 6
-                        InfoRow { icon: "hard_drive"; label: I18n.t("Disco"); value: Math.round(SysInfo.diskUsedGb) + " / " + Math.round(SysInfo.diskTotalGb) + " GB" }
+                        InfoRow { icon: "hard_drive"; label: I18n.t("Disk"); value: Math.round(SysInfo.diskUsedGb) + " / " + Math.round(SysInfo.diskTotalGb) + " GB" }
                         Bar { value: SysInfo.disk; accent: Theme.macBlue }
                         InfoRow { visible: SysInfo.swapTotalGb > 0; icon: "swap_horiz"; label: "Swap"; value: SysInfo.swapUsedGb.toFixed(1) + " / " + SysInfo.swapTotalGb.toFixed(0) + " GB" }
-                        InfoRow { icon: "download"; label: I18n.t("Descarga"); value: SysInfo.fmtRate(SysInfo.netDown) }
-                        InfoRow { icon: "upload"; label: I18n.t("Subida"); value: SysInfo.fmtRate(SysInfo.netUp) }
-                        InfoRow { icon: "speed"; label: I18n.t("Carga (1/5/15 min)"); value: SysInfo.load }
+                        InfoRow { icon: "download"; label: I18n.t("Download"); value: SysInfo.fmtRate(SysInfo.netDown) }
+                        InfoRow { icon: "upload"; label: I18n.t("Upload"); value: SysInfo.fmtRate(SysInfo.netUp) }
+                        InfoRow { icon: "speed"; label: I18n.t("Load (1/5/15 min)"); value: SysInfo.load }
                     }
                 }
 
-                // Apps: suma de todos los procesos de cada programa (p. ej. todos los de Brave)
-                Txt { text: I18n.t("Apps que más consumen"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
+                // Apps: sum of all processes of each program (e.g. all of Brave's)
+                Txt { text: I18n.t("Top apps"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
                 Repeater {
                     model: SysInfo.apps
                     RowLayout {
@@ -433,10 +433,10 @@ MouseArea {
                         Txt { text: root.fmtProcMem(modelData.mem); font.pixelSize: 12; font.features: { "tnum": 1 }; color: Theme.fgMuted; Layout.minimumWidth: 70; horizontalAlignment: Text.AlignRight }
                     }
                 }
-                Txt { visible: SysInfo.apps.length === 0; text: I18n.t("Midiendo…"); font.pixelSize: 12; color: Theme.fgMuted }
+                Txt { visible: SysInfo.apps.length === 0; text: I18n.t("Measuring…"); font.pixelSize: 12; color: Theme.fgMuted }
 
-                // Procesos
-                Txt { text: I18n.t("Procesos que más consumen"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
+                // Processes
+                Txt { text: I18n.t("Top processes"); font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.fgMuted }
                 Repeater {
                     model: SysInfo.procs
                     RowLayout {
@@ -448,7 +448,7 @@ MouseArea {
                         Txt { text: root.fmtProcMem(modelData.mem); font.pixelSize: 12; font.features: { "tnum": 1 }; color: Theme.fgMuted; Layout.minimumWidth: 70; horizontalAlignment: Text.AlignRight }
                     }
                 }
-                Txt { visible: SysInfo.procs.length === 0; text: I18n.t("Midiendo…"); font.pixelSize: 12; color: Theme.fgMuted }
+                Txt { visible: SysInfo.procs.length === 0; text: I18n.t("Measuring…"); font.pixelSize: 12; color: Theme.fgMuted }
             }
         }
     }

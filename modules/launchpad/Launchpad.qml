@@ -8,10 +8,10 @@ import qs.services
 import qs.components
 
 // Launchpad (como macOS): vuốt 4 ngón lên (o IPC `launchpad toggle`).
-//  - Pantalla completa, fondo difuminado (capa quantum-launchpad, blur en decorators.lua).
-//  - Buscador pequeño arriba, cuadrícula de apps por páginas y puntos de página abajo.
-//  - Cambiar de página: arrastrar, rueda / 2 ngón ngang, ← →, clic en los puntos.
-//  - Clic = abrir app, clic derecho = menú (abrir / ocultar). Esc, clic en vacío o
+//  - Full screen, blurred background (quantum-launchpad layer, blur in decorators.lua).
+//  - Small search box at the top, paged app grid and page dots at the bottom.
+//  - Change page: drag, wheel / 2-finger horizontal, ← →, click the dots.
+//  - Click = open app, right click = menu (open / hide). Esc, click on empty space or
 //    vuốt 4 ngón xuống: cerrar.
 Scope {
     id: root
@@ -29,7 +29,7 @@ Scope {
     function hide(): void { open = false; }
     function toggle(): void { open ? hide() : show(); }
 
-    // estado para Shell.swipe() y órdenes que llegan desde ahí
+    // state for Shell.swipe() and commands arriving from there
     Binding { target: Shell; property: "launchpadOpen"; value: root.open }
     Connections {
         target: Shell
@@ -61,8 +61,8 @@ Scope {
             readonly property string query: search.text.trim()
             readonly property var results: Apps.search(search.text)
 
-            // pantalla completa (como el Launchpad de macOS) y cuadrícula de 7 x 5
-            readonly property real topPad: 210                  // hasta donde empiezan las apps
+            // full screen (like macOS Launchpad) with a 7 x 5 grid
+            readonly property real topPad: 210                  // where the apps start
             readonly property real gridW: Math.min(width - 160, 1400)
             readonly property real gridH: height - topPad - 110
             readonly property int cols: Math.max(4, Math.min(7, Math.floor(gridW / 150)))
@@ -72,7 +72,7 @@ Scope {
             readonly property real cellW: gridW / cols
             readonly property real cellH: Math.min(gridH / rows, 170)
 
-            // escritorios (workspaces) existentes, como los Spaces de macOS
+            // existing workspaces, like macOS Spaces
             readonly property var wsIds: Hyprland.workspaces.values.filter(w => w.id > 0).map(w => w.id).sort((a, b) => a - b)
             readonly property int curWsId: (mon?.activeWorkspace ?? Hyprland.focusedWorkspace)?.id ?? 1
             property int leaveTo: 0
@@ -87,10 +87,10 @@ Scope {
                 onTriggered: Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ workspace = ${win.leaveTo} })`])
             }
 
-            // selección con teclado (índice en results); -1 = ninguna
+            // keyboard selection (index in results); -1 = none
             property int sel: -1
-            // modelo de las casillas: solo cambia si cambia el conjunto de apps o la búsqueda (no al reordenar),
-            // así las casillas no se recrean y los demás íconos se deslizan a su nuevo sitio
+            // cell model: only changes if the app set or the search changes (not when reordering),
+            // so cells are not recreated and the other icons slide to their new place
             property var cellModel: []
             property string cellKey: "(init)"
             function syncCells(): void {
@@ -99,7 +99,7 @@ Scope {
                 cellKey = key;
                 cellModel = results;
             }
-            // solo vuelve a la primera página si cambió la búsqueda (no al reordenar con arrastrar)
+            // returns to the first page only if the search changed (not on drag reorder)
             property string lastQuery: ""
             onResultsChanged: {
                 sel = query !== "" && results.length > 0 ? 0 : -1;
@@ -123,28 +123,28 @@ Scope {
                 pages.currentIndex = Math.max(0, Math.min(pageCount - 1, i));
             }
 
-            // arrastrar para reordenar (solo sin búsqueda: así la lista es la de todas las apps)
+            // drag to reorder (only without search: then the list is all apps)
             property bool dragging: false
             property bool dragMoved: false
-            property bool dropPending: false   // al terminar la animación hay que guardar el orden
+            property bool dropPending: false   // when the animation ends the order must be saved
             property var dragApp: null
-            property int dragIdx: -1           // índice base (en results) de la app que se arrastra
-            property int hoverIdx: -1          // casilla donde caerá ahora
-            property int dragSlot0: -1         // casilla de origen
-            property bool committed: false     // ya se guardó el orden; el ícono solo está aterrizando
+            property int dragIdx: -1           // base index (in results) of the dragged app
+            property int hoverIdx: -1          // cell where it will land now
+            property int dragSlot0: -1         // origin cell
+            property bool committed: false     // the order is already saved; the icon is just landing
             property point dragPos: Qt.point(0, 0)
             property int edgeDir: 0
 
             readonly property real gridLeft: (width - gridW) / 2
             readonly property real gridTop: topPad + Math.max(0, (gridH - rows * cellH) / 2)
-            // posición de una casilla (slot global; cada página ocupa un ancho de pantalla)
+            // position of a cell (global slot; each page takes one screen width)
             function cellX(slot: int): real {
                 return Math.floor(slot / perPage) * width + gridLeft + ((slot % perPage) % cols) * cellW;
             }
             function cellY(slot: int): real {
                 return gridTop + Math.floor((slot % perPage) / cols) * cellH;
             }
-            // disposición por casillas: cada app tiene su casilla y puede haber huecos; con búsqueda, el orden de resultados
+            // cell layout: each app has its cell and there can be gaps; with search, the result order
             function buildSlots(list: var): var {
                 const n = Math.max(1, Math.ceil(list.length / perPage)) * perPage;
                 const saved = Settings.apps.order ?? [];
@@ -164,7 +164,7 @@ Scope {
             }
             readonly property var baseSlots: query === "" ? buildSlots(results) : null
             readonly property int slotCount: baseSlots ? baseSlots.length : results.length
-            // mover id a la casilla «to»: si estaba ocupada, las dos apps cambian de sitio (las demás no se mueven)
+            // move id to cell "to": if occupied, the two apps swap places (the others do not move)
             function previewSlots(base: var, id: string, to: int): var {
                 const arr = base.slice();
                 const from = arr.indexOf(id);
@@ -201,7 +201,7 @@ Scope {
                 ghostBody.y = 0;
             }
 
-            // índice de la casilla bajo el puntero (coordenadas de content), en la página actual
+            // index of the cell under the pointer (content coordinates), on the current page
             function dropIndex(p: point): int {
                 const pp = pages.mapFromItem(content, p.x, p.y);
                 const col = Math.max(0, Math.min(cols - 1, Math.floor((pp.x - (pages.width - gridW) / 2) / cellW)));
@@ -210,7 +210,7 @@ Scope {
                 return Math.max(0, Math.min(slotCount - 1, pages.currentIndex * perPage + row * cols + col));
             }
 
-            // pasar de página mientras se arrastra: con el puntero en el borde (se repite cada rato) o sobre un punto de página
+            // turn pages while dragging: with the pointer at the edge (repeats periodically) or over a page dot
             readonly property real edgeZone: 120
             property int dotIdx: -1
             function flipPage(d: int): void {
@@ -244,14 +244,14 @@ Scope {
                 onTriggered: if (win.edgeDir !== 0) win.flipPage(win.edgeDir)
             }
 
-            // soltar (commit) o cancelar: la app vuela a su casilla final (o a la original) y luego se guarda el orden
+            // drop (commit) or cancel: the app flies to its final (or original) cell, then the order is saved
             function release(commit: bool): void {
                 if (!dragging || settle.running) return;
                 edgeTimer.stop();
                 edgeDir = 0;
                 let target = dragSlot0;
                 if (commit && baseSlots && dragApp) {
-                    // se guarda ya: las demás apps se corren para llenar el hueco y el ícono aterriza en su casilla final
+                    // saved right away: the other apps shift to fill the gap and the icon lands in its final cell
                     const packed = previewSlots(baseSlots, dragApp.id, hoverIdx).filter(x => x !== "");
                     target = Math.max(0, packed.indexOf(dragApp.id));
                     committed = true;
@@ -260,7 +260,7 @@ Scope {
                     hoverIdx = dragSlot0;
                 }
                 const tlX = dragPos.x - cellW / 2, tlY = dragPos.y - cellH / 2;
-                // cellX es la posición en la tira de páginas; el ghost está en coordenadas de pantalla
+                // cellX is the position in the page strip; the ghost is in screen coordinates
                 settleX.to = cellX(target) - pages.currentIndex * pages.width - tlX;
                 settleY.to = cellY(target) - tlY;
                 settle.restart();
@@ -289,7 +289,7 @@ Scope {
                 ghostBody.y = 0;
             }
 
-            // menú contextual
+            // context menu
             property var ctxApp: null
             property point ctxPos: Qt.point(0, 0)
 
@@ -311,7 +311,7 @@ Scope {
                 }
             }
 
-            // fondo: oscurece toda la pantalla (y Hyprland difumina la capa)
+            // background: darkens the whole screen (and Hyprland blurs the layer)
             Rectangle {
                 anchors.fill: parent
                 color: Qt.rgba(0.04, 0.04, 0.06, 0.5 * root.p)
@@ -327,11 +327,11 @@ Scope {
                 focus: true
                 Keys.forwardTo: [search]
                 opacity: root.p
-                // como macOS: al abrir, la cuadrícula «se aleja» desde un poco más grande
+                // like macOS: on opening, the grid "pulls back" from slightly larger
                 scale: 1.12 - 0.12 * root.p
                 transformOrigin: Item.Center
 
-                // ------------------------------------------------ escritorios (Spaces)
+                // ------------------------------------------------ workspaces (Spaces)
                 Row {
                     id: spaces
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -369,7 +369,7 @@ Scope {
                             Txt {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
-                                text: I18n.t("Escritorio") + " " + sp.modelData
+                                text: I18n.t("Desktop") + " " + sp.modelData
                                 color: "white"
                                 font.weight: sp.current ? Font.DemiBold : Font.Normal
                             }
@@ -384,7 +384,7 @@ Scope {
                     }
                 }
 
-                // ------------------------------------------------ buscador
+                // ------------------------------------------------ search box
                 Rectangle {
                     id: searchBox
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -396,7 +396,7 @@ Scope {
                     border.width: 1
                     border.color: search.activeFocus ? Theme.macBlue : Qt.rgba(1, 1, 1, 0.16)
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                    // anillo de foco azul de macOS: se ve que el campo está activo
+                    // macOS blue focus ring: shows the field is active
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: -3
@@ -422,7 +422,7 @@ Scope {
                         Icon { text: "search"; size: 16; color: Qt.rgba(1, 1, 1, 0.7); anchors.verticalCenter: parent.verticalCenter }
                         Txt {
                             visible: search.text === "" && search.preeditText === ""
-                            text: I18n.t("Buscar")
+                            text: I18n.t("Search")
                             color: Qt.rgba(1, 1, 1, 0.55)
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -443,10 +443,10 @@ Scope {
                         selectionColor: Theme.primary
                         selectedTextColor: Theme.primaryFg
                         clip: true
-                        // sin foco y vacío, el «Buscar» va centrado; con foco pasa a la izquierda y aparece el cursor
+                        // unfocused and empty, "Search" is centered; with focus it moves left and the cursor appears
                         cursorDelegate: Rectangle { width: 1.5; color: "white"; visible: search.activeFocus && search.cursorVisible }
 
-                        // IBeam al pasar por encima del campo
+                        // IBeam when hovering the field
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.IBeamCursor
@@ -483,7 +483,7 @@ Scope {
                     }
                 }
 
-                // ------------------------------------------------ páginas
+                // ------------------------------------------------ pages
                 ListView {
                     id: pages
                     anchors.left: parent.left
@@ -505,14 +505,14 @@ Scope {
                         width: pages.width
                         height: pages.height
 
-                        // clic en un hueco vacío = cerrar (Flickable no deja pasar el clic al fondo)
+                        // click on an empty spot = close (Flickable does not let the click reach the background)
                         MouseArea {
                             anchors.fill: parent
                             onClicked: root.hide()
                         }
                     }
 
-                    // rueda / desplazamiento con 2 dedos: una página por gesto
+                    // wheel / 2-finger scroll: one page per gesture
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
@@ -529,18 +529,18 @@ Scope {
                         }
                     }
 
-                    // sin resultados
+                    // no results
                     Txt {
                         anchors.centerIn: parent
                         visible: win.results.length === 0
-                        text: I18n.t("No encontré nada con «") + search.text + "»"
+                        text: I18n.t("Nothing found for «") + search.text + "»"
                         color: Qt.rgba(1, 1, 1, 0.75)
                         font.pixelSize: Theme.textLarge
                     }
                 }
 
-                // ------------------------------------------------ apps: una capa; cada una tiene su casilla y
-                // al arrastrar las demás se deslizan a su nueva casilla
+                // ------------------------------------------------ apps: one layer; each has its cell and
+                // while dragging the others slide to their new cell
                 Item {
                     id: cellsLayer
                     x: -pages.contentX
@@ -559,8 +559,8 @@ Scope {
                             readonly property bool selected: win.sel >= 0 && !!win.results[win.sel] && win.results[win.sel].id === modelData.id
                             readonly property bool isDragged: win.dragging && !!win.dragApp && win.dragApp.id === modelData.id
                             readonly property int slot: win.slotOfId(modelData.id, gIndex)
-                            // animación al abrir / cerrar: los íconos aparecen en cascada (de arriba a la izquierda
-                            // hacia abajo a la derecha), creciendo desde pequeños; al cerrar vuelven a encogerse
+                            // open / close animation: icons appear in a cascade (from top left
+                            // to bottom right), growing from small; on close they shrink again
                             readonly property real delay: Math.min(0.4, ((local % win.cols) + Math.floor(local / win.cols)) * 0.035)
                             readonly property real t: Math.max(0, Math.min(1, (root.p - delay) / (1 - delay)))
 
@@ -568,7 +568,7 @@ Scope {
                             y: win.cellY(slot)
                             width: win.cellW
                             height: win.cellH
-                            // la casilla inicial no se anima (si no, al recrearse tras soltar entrarían desde el borde)
+                            // the initial cell is not animated (otherwise, recreated after a drop they would enter from the edge)
                             property bool placed: false
                             Component.onCompleted: Qt.callLater(() => cell.placed = true)
                             Behavior on x { enabled: cell.placed; NumberAnimation { duration: Math.round(340 * Theme.animMult); easing.type: Easing.OutCubic } }
@@ -645,7 +645,7 @@ Scope {
                     }
                 }
 
-                // ------------------------------------------------ puntos de página
+                // ------------------------------------------------ page dots
                 Row {
                     id: dotsRow
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -673,7 +673,7 @@ Scope {
                     }
                 }
 
-                // app que se arrastra: sigue al puntero; al soltar, vuela a la casilla final
+                // dragged app: follows the pointer; on release, flies to the final cell
                 Item {
                     id: ghost
                     visible: win.dragging && !!win.dragApp
@@ -711,7 +711,7 @@ Scope {
                     }
                 }
 
-                // ------------------------------------------------ menú contextual
+                // ------------------------------------------------ context menu
                 MouseArea {
                     anchors.fill: parent
                     visible: !!win.ctxApp
@@ -736,8 +736,8 @@ Scope {
                         spacing: 0
                         Repeater {
                             model: win.ctxApp ? [
-                                { icon: "open_in_new", text: I18n.t("Abrir"), run: () => win.launch(win.ctxApp) },
-                                { icon: "visibility_off", text: I18n.t("Ocultar del menú"), run: () => Apps.setVisible(win.ctxApp, false) }
+                                { icon: "open_in_new", text: I18n.t("Open"), run: () => win.launch(win.ctxApp) },
+                                { icon: "visibility_off", text: I18n.t("Hide from menu"), run: () => Apps.setVisible(win.ctxApp, false) }
                             ] : []
                             MouseArea {
                                 id: opt

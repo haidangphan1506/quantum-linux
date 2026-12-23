@@ -4,16 +4,16 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Fondos de video (mp4/webm/mkv/mov): el fondo de escritorio los reproduce en bucle y sin
-// sonido; el resto (bloqueo, Mission Control, vistas previas) usa una imagen fija:
-//   <carpeta>/thumbs/<nombre>.jpg         miniatura 480 px (selectores)
-//   <carpeta>/thumbs/<nombre>.poster.jpg  fotograma a tamaño real
-// Si faltan, prepare() los crea con ffmpeg y avisa con thumbsReady().
+// Video wallpapers (mp4/webm/mkv/mov): the desktop background loops them without
+// sound; elsewhere (lock, Mission Control, previews) a still image is used:
+//   <folder>/thumbs/<name>.jpg           480 px thumbnail (pickers)
+//   <folder>/thumbs/<name>.poster.jpg  full-size frame
+// If missing, prepare() creates them with ffmpeg and signals thumbsReady().
 Singleton {
     id: root
 
     readonly property var videoExts: ["mp4", "webm", "mkv", "mov", "m4v"]
-    // para `find`: -iname '*.mp4' -o ...
+    // for `find`: -iname '*.mp4' -o ...
     readonly property string findExpr: ["png", "jpg", "jpeg", "webp"].concat(videoExts).map(e => `-iname '*.${e}'`).join(" -o ")
 
     signal thumbsReady
@@ -30,13 +30,13 @@ Singleton {
     }
     function thumb(path: string): string { return "file://" + _thumbBase(path) + ".jpg"; }
 
-    // Imagen fija para mostrar el fondo donde no se reproduce video ("" si no hay fondo de archivo)
+    // Still image to show the wallpaper where video is not played ("" if no file wallpaper)
     function still(path: string): string {
         if (!path || !path.startsWith("/")) return "";
         return "file://" + (isVideo(path) ? _thumbBase(path) + ".poster.jpg" : path);
     }
 
-    // crea miniatura y póster de los videos que no los tengan
+    // creates thumbnail and poster for videos that lack them
     function prepare(paths: var): void {
         const vids = (paths ?? []).filter(p => isVideo(p));
         if (vids.length === 0 || gen.running) return;

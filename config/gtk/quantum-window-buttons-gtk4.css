@@ -1,5 +1,5 @@
 /* Quantum: nút cửa sổ kiểu macOS (đỏ / vàng / xanh) cho app GTK 4 / libadwaita.
-   En libadwaita el círculo es la imagen dentro del botón. */
+   In libadwaita the circle is the image inside the button. */
 windowcontrols > button {
   min-width: 14px;
   min-height: 14px;
@@ -26,8 +26,8 @@ windowcontrols > button:active > image { box-shadow: inset 0 0 0 20px rgba(0, 0,
 
 windowcontrols:backdrop > button > image { background-color: alpha(currentColor, 0.18); box-shadow: none; }
 
-/* GTK 4 desactiva «minimizar» porque Hyprland no anuncia esa capacidad; el clic lo atiende
-   Hyprland (dblclick.lua), así que el botón se ve normal y no transparente. */
+/* GTK 4 disables "minimize" because Hyprland does not advertise that capability; the click is handled
+   by Hyprland (dblclick.lua), so the button looks normal rather than transparent. */
 windowcontrols > button:disabled, windowcontrols > button:disabled > image { opacity: 1; filter: none; }
 windowcontrols > button.minimize:disabled > image { background-color: #febc2e; opacity: 1; }
 windowcontrols:backdrop > button.minimize:disabled > image { background-color: alpha(currentColor, 0.18); }

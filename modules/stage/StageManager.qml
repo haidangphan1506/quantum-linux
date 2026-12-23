@@ -6,22 +6,22 @@ import Quickshell.Hyprland
 import qs.services
 import qs.components
 
-// Stage Manager (como macOS Ventura+ / el de MacOsSHell-New, versión solo QML):
-//   · en el centro queda SOLO la ventana activa;
-//   · las demás ventanas del escritorio se apartan (special:stage<ws>) y aparecen como miniaturas
-//     en una columna a la izquierda, inclinadas en 3D (perspectiva) y con su título;
-//   · clic en una miniatura = intercambio: esa ventana pasa al centro y la que estaba se aparta;
-//   · al abrir una ventana nueva, la anterior se aparta sola.
-// La miniatura es una captura (grim) tomada justo antes de apartar la ventana.
-// Activar/desactivar:  qs -c quantum ipc call stagemanager toggle | on | off
+// Stage Manager (like macOS Ventura+ / the one in MacOsSHell-New, QML-only version):
+//   · ONLY the active window stays in the center;
+//   · the other windows of the workspace move aside (special:stage<ws>) and appear as thumbnails
+//     in a column on the left, tilted in 3D (perspective) with their title;
+//   · click on a thumbnail = swap: that window goes to the center and the previous one moves aside;
+//   · when a new window opens, the previous one moves aside by itself.
+// The thumbnail is a capture (grim) taken just before moving the window aside.
+// Enable/disable:  qs -c quantum ipc call stagemanager toggle | on | off
 Scope {
     id: root
 
     property bool enabled: false
     // addr -> { addr, title, cls, ws, w, h, img }
     property var stash: ({})
-    property int rev: 0                       // sube cuando cambia la miniatura de alguna ventana
-    property var queue: []                    // capturas pendientes (una a la vez)
+    property int rev: 0                       // bumps when some window's thumbnail changes
+    property var queue: []                    // pending captures (one at a time)
     property string prevAddr: ""
     readonly property string dir: "/tmp/quantum-stage"
 
@@ -37,7 +37,7 @@ Scope {
     }
     function stageName(ws: int): string { return "special:stage" + ws; }
 
-    // ventanas apartadas del escritorio actual, la más reciente primero
+    // windows moved aside from the current workspace, most recent first
     readonly property var items: {
         root.rev;
         const out = [];
@@ -54,7 +54,7 @@ Scope {
         return !n.startsWith("special:") && t.workspace.id > 0;
     }
 
-    // ── apartar una ventana: captura y luego muévela al workspace especial ──
+    // ── move a window aside: capture, then move it to the special workspace ──
     function stashWindow(t: var): void {
         const a = root.addr(t);
         if (a === "" || root.stash[a]) return;
@@ -93,7 +93,7 @@ Scope {
         }
     }
 
-    // ── traer una ventana al centro ──
+    // ── bring a window to the center ──
     function bring(a: string): void {
         const e = root.stash[a];
         if (!e) return;
@@ -105,7 +105,7 @@ Scope {
         Hyprland.dispatch("focuswindow address:" + a);
     }
 
-    // ── la ventana activa cambió: la anterior se aparta ──
+    // ── the active window changed: the previous one moves aside ──
     Connections {
         target: Hyprland
         function onActiveToplevelChanged(): void {
@@ -115,7 +115,7 @@ Scope {
             const pa = root.prevAddr;
             if (ca !== "") root.prevAddr = ca;
             if (ca === "" || ca === pa) return;
-            // la activa que estaba apartada (p. ej. por un atajo) vuelve al centro
+            // an active window that was aside (e.g. via a shortcut) returns to the center
             if (root.stash[ca]) {
                 const s = Object.assign({}, root.stash);
                 delete s[ca];
@@ -149,7 +149,7 @@ Scope {
             Hyprland.refreshToplevels();
             initT.restart();
         } else {
-            // devolver todas las ventanas al escritorio
+            // return all windows to the workspace
             for (const k in root.stash)
                 Hyprland.dispatch("movetoworkspacesilent " + root.stash[k].ws + ",address:" + k);
             root.stash = ({});
@@ -159,7 +159,7 @@ Scope {
     }
     onEnabledChanged: Shell.stageManager = enabled
 
-    // al activarlo, las ventanas que ya estaban abiertas en este escritorio también se apartan (menos la activa)
+    // when enabled, windows already open in this workspace also move aside (except the active one)
     Timer {
         id: initT
         interval: 250
@@ -179,7 +179,7 @@ Scope {
         function off(): void { root.setEnabled(false); }
     }
 
-    // ── columna izquierda ──
+    // ── left column ──
     LazyLoader {
         active: root.enabled && root.items.length > 0
 
@@ -187,7 +187,7 @@ Scope {
             id: win
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
             color: "transparent"
-            // Overlay: queda por encima de las ventanas a pantalla completa, así el borde izquierdo funciona también ahí
+            // Overlay: stays above full-screen windows, so the left edge works there too
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "quantum-stage"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -198,7 +198,7 @@ Scope {
             readonly property real thumbW: 128
             readonly property real maxH: 96
 
-            // Mostrar al llevar el ratón al borde izquierdo; se oculta al salir (con un pequeño retardo)
+            // Show when the mouse reaches the left edge; hide on leave (with a small delay)
             property bool reveal: false
             Timer { id: hideT; interval: 450; onTriggered: if (!col.hovering && !edge.containsMouse) win.reveal = false }
             Item {
@@ -241,10 +241,10 @@ Scope {
                         height: th + 18
                         property bool hot: ma.containsMouse
                         property bool leaving: false
-                        // al hacer clic la miniatura crece hacia el centro y se desvanece mientras la ventana entra
+                        // on click the thumbnail grows toward the center and fades while the window comes in
                         opacity: leaving ? 0 : 1
                         Behavior on opacity { NumberAnimation { duration: 200 } }
-                        // entrada escalonada al revelarse la columna
+                        // staggered entrance when the column is revealed
                         transform: Translate {
                             x: win.reveal ? 0 : -30
                             Behavior on x { NumberAnimation { duration: 300 + card.index * 70; easing.type: Easing.OutBack } }
@@ -258,7 +258,7 @@ Scope {
                             scale: card.leaving ? 1.7 : (card.hot ? 1.06 : 1)
                             transformOrigin: Item.Left
                             Behavior on scale { NumberAnimation { duration: card.leaving ? 200 : 140; easing.type: Easing.OutCubic } }
-                            // perspectiva: gira sobre el eje Y y se encoge hacia el borde, como en macOS
+                            // perspective: rotates on the Y axis and shrinks toward the edge, as in macOS
                             transform: Rotation {
                                 origin.x: 0; origin.y: tilt.height / 2
                                 axis { x: 0; y: 1; z: 0 }
@@ -306,7 +306,7 @@ Scope {
                     }
                 }
             }
-            // solo la columna recibe el ratón; el resto del borde deja pasar los clics
+            // only the column receives the mouse; the rest of the edge lets clicks through
             mask: Region { item: win.reveal ? col : edge }
         }
     }

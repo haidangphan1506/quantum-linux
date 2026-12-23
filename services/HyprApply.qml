@@ -6,13 +6,13 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.UPower
 
-// Lleva los Ajustes del Sistema a Hyprland y a las apps (sin quantum-theme):
-//  · Mouse, trackpad y teclado → hl.config({ input = … }) (al iniciar y al cambiar).
-//  · Night Shift y ajustes de imagen → un screen shader de Hyprland.
-//  · Escala de cada pantalla → hl.monitor (se recuerda en display.scales).
-//  · Animaciones y borde de ventanas, botones de las apps GTK y modo claro/oscuro
-//    (gsettings) → solo cuando el usuario los cambia, para no pisar la config a mano.
-// Tras `hyprctl reload` (configreloaded) se vuelve a aplicar lo que es de Quantum.
+// Carries System Settings over to Hyprland and apps (without quantum-theme):
+//  · Mouse, trackpad and keyboard → hl.config({ input = … }) (at startup and on change).
+//  · Night Shift and picture settings → a Hyprland screen shader.
+//  · Scale of each display → hl.monitor (remembered in display.scales).
+//  · Window animations and border, GTK app buttons and light/dark mode
+//    (gsettings) → only when the user changes them, so manual config is not overwritten.
+// After `hyprctl reload` (configreloaded) Quantum's settings are applied again.
 Singleton {
     id: root
 
@@ -21,15 +21,15 @@ Singleton {
     readonly property var k: Settings.keyboard
     readonly property var d: Settings.display
 
-    // Los cambios «solo cuando el usuario los hace» se ignoran hasta un rato después de
-    // leer settings.json (al cargarlo, los valores pasan de los de fábrica a los guardados).
+    // "Only when the user does it" changes are ignored until a while after
+    // reading settings.json (on load, values go from factory ones to saved ones).
     property bool ready: false
     Timer {
         running: Settings.loaded
         interval: 2500
         onTriggered: {
             root.ready = true;
-            root.syncColorScheme();     // Herdr, apps GTK/libadwaita y portales siguen el tema del shell
+            root.syncColorScheme();     // Herdr, GTK/libadwaita apps and portals follow the shell theme
             if (Settings.windows.doubleClick !== "fill") root.applyDblClick();
             root.applyScales();
         }
@@ -40,7 +40,7 @@ Singleton {
     }
     function num(v: real): string { return Number(v).toFixed(3); }
 
-    // ------------------------------------------------------------------ entrada
+    // ------------------------------------------------------------------ input
     property var touchpads: []
     Process {
         id: devProc
@@ -62,10 +62,10 @@ Singleton {
         let lua = `hl.config({ input = { sensitivity = ${num(m.speed)}, accel_profile = "${m.accel ? "adaptive" : "flat"}", ` +
                   `natural_scroll = ${m.natural}, scroll_factor = ${num(m.scrollSpeed)}, left_handed = ${m.leftHanded}, ` +
                   `repeat_rate = ${Math.round(k.repeatRate)}, repeat_delay = ${Math.round(k.repeatDelay)}, ` +
-                  // distribución del teclado: solo si se eligió una (si no, manda la config de Hyprland)
+                  // keyboard layout: only if one was chosen (otherwise the Hyprland config rules)
                   (k.layout ? `kb_layout = "${k.layout}", kb_variant = "${k.variant}", kb_options = "${k.options}", ` : "") +
                   `${tp} } })`;
-        // velocidad propia del trackpad (en Hyprland va por dispositivo)
+        // the trackpad's own speed (in Hyprland it is per device)
         for (const n of touchpads)
             lua += `; hl.device({ name = "${n}", sensitivity = ${num(t.speed)} })`;
         return lua;
@@ -74,7 +74,7 @@ Singleton {
     onInputLuaChanged: inputTimer.restart()
     Timer { id: inputTimer; interval: 200; onTriggered: root.applyInput() }
 
-    // Tamaño del puntero (Mouse → Tamaño del puntero)
+    // Pointer size (Mouse → Pointer size)
     Connections {
         target: Settings.mouse
         function onCursorSizeChanged(): void {
@@ -85,8 +85,8 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------- Night Shift e imagen
-    // Night Shift activo ahora: manual, o dentro del horario elegido
+    // ------------------------------------------------- Night Shift and picture
+    // Night Shift active now: manual, or within the chosen schedule
     property bool nightNow: false
     function inWindow(from: string, to: string): bool {
         const now = new Date();
@@ -107,7 +107,7 @@ Singleton {
         function onNightToChanged(): void { root.updateNight(); }
     }
 
-    // Kelvin → multiplicadores RGB (aproximación de Tanner Helland)
+    // Kelvin → RGB multipliers (Tanner Helland approximation)
     function kelvinRgb(kelvin: real): var {
         const tt = kelvin / 100;
         let r, g, b;
@@ -146,8 +146,8 @@ void main() {
 `;
     }
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/quantum"
-    property bool shaderSet: false     // el shader actual es nuestro (para no borrar uno ajeno)
-    property int slot: 0               // dos archivos alternos: Hyprland recarga al cambiar la ruta
+    property bool shaderSet: false     // the current shader is ours (so we do not delete someone else's)
+    property int slot: 0               // two alternating files: Hyprland reloads when the path changes
     onShaderSrcChanged: shaderTimer.restart()
     Timer { id: shaderTimer; interval: 120; onTriggered: root.applyShader() }
     function applyShader(): void {
@@ -172,8 +172,8 @@ void main() {
     }
     Process { running: true; command: ["mkdir", "-p", root.cacheDir] }
 
-    // ------------------------------------------------------------- pantallas
-    // Escala elegida en Pantallas: se aplica al iniciar y al reconectar el monitor
+    // ------------------------------------------------------------- displays
+    // Scale chosen in Displays: applied at startup and on monitor reconnect
     function applyScale(name: string, scale: real): void {
         hypr(`hl.monitor({ output = "${name}", mode = "preferred", position = "auto", scale = ${num(scale)} })`);
     }
@@ -183,7 +183,7 @@ void main() {
             if (sc[n] > 0) applyScale(n, sc[n]);
     }
 
-    // ---------------------------------------- ventanas y apps (solo al cambiar)
+    // ---------------------------------------- windows and apps (only on change)
     property bool lookTouched: false
     function applyLook(): void {
         const w = Settings.windows, ap = Settings.appearance;
@@ -192,7 +192,7 @@ void main() {
              `decoration = { active_opacity = ${op}, inactive_opacity = ${op}, blur = { enabled = ${ap.blur} } } })`);
     }
     function touchLook(): void { if (!ready) return; lookTouched = true; applyLook(); }
-    // Doble clic en la barra de título (hyprbars): llenar (3/4 ↔ completa), minimizar o nada
+    // Title bar double click (hyprbars): fill (3/4 ↔ full), minimize or nothing
     property bool dblTouched: false
     function applyDblClick(): void {
         const a = Settings.windows.doubleClick;
@@ -207,7 +207,7 @@ void main() {
         target: Settings.appearance
         function onWindowOpacityChanged(): void { root.touchLook(); }
         function onBlurChanged(): void { root.touchLook(); }
-        // íconos de las apps (GTK / Qt con gsettings)
+        // app icons (GTK / Qt with gsettings)
         function onIconThemeChanged(): void {
             if (!root.ready) return;
             const names = { papirus: Theme.dark ? "Papirus-Dark" : "Papirus", tela: "Tela", fluent: "Fluent", whitesur: "WhiteSur",
@@ -224,7 +224,7 @@ void main() {
         target: Settings.windows
         function onAnimationsChanged(): void { root.touchLook(); }
         function onBorderSizeChanged(): void { root.touchLook(); }
-        // botones de las apps con barra propia (GTK): a la izquierda como macOS o a la derecha
+        // buttons of apps with their own bar (GTK): on the left like macOS or on the right
         function onButtonsLeftChanged(): void {
             if (!root.ready) return;
             Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout",
@@ -234,7 +234,7 @@ void main() {
     function syncColorScheme(): void {
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", Theme.dark ? "prefer-dark" : "prefer-light"]);
     }
-    // Modo claro / oscuro también para apps GTK 4 / libadwaita y portales
+    // Light / dark mode also for GTK 4 / libadwaita apps and portals
     Connections {
         target: Theme
         function onDarkChanged(): void {
@@ -243,9 +243,9 @@ void main() {
         }
     }
 
-    // ------------------------------------- barra de título (hyprbars) según el tema
-    // Los colores de titlebar.lua salen de un archivo de esquema fijo; aquí siguen al tema real
-    // del shell (claro/oscuro, color de fondo) y cambian al instante.
+    // ------------------------------------- title bar (hyprbars) according to theme
+    // The colors in titlebar.lua come from a fixed scheme file; here they follow the shell's real theme
+    // (light/dark, background color) and change instantly.
     function hex(c: color, a: real): string {
         const h = v => ("0" + Math.round(v * 255).toString(16)).slice(-2);
         return "rgba(" + h(c.r) + h(c.g) + h(c.b) + h(a) + ")";
@@ -260,8 +260,8 @@ void main() {
     onBarLuaChanged: barTimer.restart()
     Timer { id: barTimer; interval: 150; onTriggered: root.applyBar() }
 
-    // ------------------------------------------- Modo de bajo consumo (Batería)
-    // Cuando toca, pasa a «ahorro de energía»; al dejar de tocar vuelve al modo de antes.
+    // ------------------------------------------- Low Power Mode (Battery)
+    // When due, switches to "power saver"; when no longer due, returns to the previous mode.
     readonly property string lowPower: Settings.power.lowPower
     readonly property bool lowActive: lowPower === "always" || (lowPower === "battery" && UPower.onBattery) || (lowPower === "adapter" && !UPower.onBattery)
     property int profileBefore: PowerProfile.Balanced
@@ -274,7 +274,7 @@ void main() {
         }
     }
 
-    // ------------------------------------------------------- tras recargar
+    // ------------------------------------------------------- after reload
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent): void {

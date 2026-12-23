@@ -6,22 +6,22 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 
-// Vista previa tipo Quick Look: imagen o video en una ventana flotante con cabecera.
-// Thunar la abre con Space (acción «Quick Look» en ~/.config/Thunar/uca.xml),
-// y el dock / doble clic la abren vía Shell.preview (cael-quicklook.desktop):
-//   qs -c caelestia ipc call preview open /ruta/archivo
-//   Space / Esc / clic fuera = cerrar. Clic en el video = pausar / reproducir.
+// Quick Look-style preview: image or video in a floating window with a header.
+// Thunar opens it with Space ("Quick Look" action in ~/.config/Thunar/uca.xml),
+// and the dock / double click open it via Shell.preview (cael-quicklook.desktop):
+//   qs -c caelestia ipc call preview open /path/to/file
+//   Space / Esc / click outside = close. Click on the video = pause / play.
 Scope {
     id: root
 
     property string path: ""
     property bool shown: false
     property real progress: 0
-    property bool full: false      // botón verde: ventana a pantalla completa
+    property bool full: false      // green button: full-screen window
     readonly property bool isVid: Wallpaper.isVideo(path)
     readonly property string fileName: path.split("/").pop()
 
-    // Mismo archivo otra vez = cerrar (como Quick Look con Space)
+    // Same file again = close (like Quick Look with Space)
     function open(p: string): void {
         if (shown && p === path) { shown = false; return; }
         path = p;
@@ -30,7 +30,7 @@ Scope {
     function show(p: string): void { path = p; shown = true; }
     function close(): void { shown = false; full = false; }
 
-    // desde el dock / menús (Shell.preview): siempre abre, no alterna
+    // from the dock / menus (Shell.preview): always opens, does not toggle
     Connections {
         target: Shell
         function onPreviewRequested(p: string): void { root.show(p); }
@@ -62,13 +62,13 @@ Scope {
         color: Theme.alpha(Theme.scrim, 0.55 * Math.min(1, root.progress))
         visible: root.shown || root.progress > 0.001
 
-        // clic fuera de la ventana = cerrar
+        // click outside the window = close
         MouseArea {
             anchors.fill: parent
             onClicked: root.close()
         }
 
-        // teclado: Space y Esc cierran
+        // keyboard: Space and Esc close
         Item {
             id: keys
             anchors.fill: parent
@@ -85,7 +85,7 @@ Scope {
             }
         }
 
-        // ------------------------------------------------------------ ventana
+        // ------------------------------------------------------------ window
         Rectangle {
             id: frame
             anchors.centerIn: parent
@@ -101,17 +101,17 @@ Scope {
             opacity: Math.min(1, root.progress)
             scale: 0.95 + 0.05 * Math.min(1, root.progress)
 
-            // absorbe los clics dentro de la ventana (no cierran)
+            // absorbs clicks inside the window (they do not close)
             MouseArea { anchors.fill: parent }
 
-            // ---- cabecera
+            // ---- header
             Rectangle {
                 id: header
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
                 height: 46
-                radius: frame.radius          // bo góc trên theo khung
+                radius: frame.radius          // round the top corners to match the frame
                 color: Theme.dark ? "#2b2b2b" : "#dcdcdc"
 
                 // tấm phủ để góc dưới của cabecera vuông (chỉ bo góc trên)
@@ -123,7 +123,7 @@ Scope {
                     color: parent.color
                 }
 
-                // ---- semáforo: rojo cerrar, amarillo mostrar en carpeta, verde pantalla completa
+                // ---- traffic lights: red close, yellow show in folder, green full screen
                 Row {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
@@ -132,11 +132,11 @@ Scope {
 
                     Repeater {
                         model: [
-                            { color: "#ff5f57", glyph: "×", tip: "Cerrar",
+                            { color: "#ff5f57", glyph: "×", tip: "Close",
                               act: () => root.close() },
-                            { color: "#febc2e", glyph: "−", tip: "Mostrar en carpeta",
+                            { color: "#febc2e", glyph: "−", tip: "Show in folder",
                               act: () => Quickshell.execDetached(["xdg-open", root.path.slice(0, root.path.lastIndexOf("/")) || "/"]) },
-                            { color: "#28c840", glyph: "+", tip: "Pantalla completa",
+                            { color: "#28c840", glyph: "+", tip: "Full Screen",
                               act: () => root.full = !root.full },
                         ]
 
@@ -194,7 +194,7 @@ Scope {
                         }
                         Txt {
                             width: parent.width
-                            text: root.isVid ? "Video" : "Imagen"
+                            text: root.isVid ? "Video" : "Picture"
                             color: Theme.fgMuted
                             font.pixelSize: 11
                         }
@@ -202,7 +202,7 @@ Scope {
                 }
             }
 
-            // línea divisoria bajo la cabecera
+            // divider line under the header
             Rectangle {
                 id: divider
                 anchors.top: header.bottom
@@ -212,7 +212,7 @@ Scope {
                 color: Theme.popoverBorder
             }
 
-            // ---- contenido (imagen o video)
+            // ---- content (image or video)
             Rectangle {
                 anchors.top: divider.bottom
                 anchors.bottom: parent.bottom
@@ -250,7 +250,7 @@ Scope {
                 asynchronous: true
                 autoTransform: true
                 smooth: true
-                // clic dentro de la imagen no cierra
+                // a click inside the image does not close
                 MouseArea { anchors.fill: parent }
             }
         }
@@ -263,7 +263,7 @@ Scope {
                 fillMode: VideoOutput.PreserveAspectFit
                 loops: MediaPlayer.Infinite
                 autoPlay: true
-                // (sin sonido ni controles: es una vista rápida)
+                // (no sound or controls: it is a quick look)
                 MouseArea {
                     anchors.fill: parent
                     onClicked: parent.playbackState === MediaPlayer.PlayingState ? parent.pause() : parent.play()
@@ -271,12 +271,12 @@ Scope {
             }
         }
 
-        // pista de teclas bajo la ventana
+        // key hint under the window
         Txt {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: 10
-            text: "Space / Esc: cerrar"
+            text: "Space / Esc: close"
             color: Qt.rgba(1, 1, 1, 0.6)
             font.pixelSize: 12
             opacity: Math.min(1, root.progress)

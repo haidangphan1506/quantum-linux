@@ -9,11 +9,11 @@ import qs.services
 import qs.components
 
 // Mission Control (como macOS): vuốt 3 ngón lên (o IPC `overview toggle`).
-//  - Arriba: los escritorios (workspaces) que tienen apps + el actual + «+» para uno nuevo.
-//    Clic = ir a ese escritorio. Arrastrar una ventana encima = moverla allí.
-//  - Centro: las ventanas del escritorio actual en cuadrícula, con vista en vivo.
-//    Al abrir, cada ventana vuela desde su sitio real a su hueco (y vuelve al cerrar).
-//    Clic = enfocar, botón ✕ = cerrar ventana.
+//  - Top: workspaces that have apps + the current one + "+" for a new one.
+//    Click = go to that workspace. Dragging a window onto it = move it there.
+//  - Center: windows of the current workspace in a grid, with live view.
+//    On opening, each window flies from its real place to its slot (and back on close).
+//    Click = focus, ✕ button = close window.
 //  - Esc, clic en el fondo o vuốt 3 ngón xuống: cerrar.
 Scope {
     id: root
@@ -23,10 +23,10 @@ Scope {
     Behavior on p { NumberAnimation { duration: Math.max(1, Theme.animSlow); easing.type: Easing.OutCubic } }
     readonly property bool shown: open || p > 0.001
 
-    // ventana activa al abrir (luego el overview tiene el foco del teclado)
+    // active window on opening (afterwards the overview has keyboard focus)
     property string activeAddr: ""
-    // ventana que debe quedar ENCIMA al cerrar (la elegida, o la activa si se cierra con
-    // gesto/Esc): así al volver cada miniatura a su sitio el apilado coincide con el real
+    // window that must end up ON TOP on close (the chosen one, or the active one if closed by
+    // gesture/Esc): so when each thumbnail returns to its place the stacking matches the real one
     property string targetAddr: ""
 
     function show(): void {
@@ -48,10 +48,10 @@ Scope {
         return a === "" ? "" : (a.startsWith("0x") ? a : "0x" + a);
     }
     function dispatch(code: string): void { Quickshell.execDetached(["hyprctl", "dispatch", code]); }
-    // Ir a otro escritorio: PRIMERO cerrar (soltar el foco del teclado) y luego cambiar.
-    // Si se cambiaba con el overview abierto, al cerrarse Hyprland devolvía el foco a la
-    // ventana anterior y con ella volvía al escritorio de antes.
-    property int leaveTo: 0          // > 0: se cierra para ir a ese escritorio (sin «volar» de vuelta)
+    // Go to another workspace: FIRST close (release keyboard focus), then switch.
+    // If switching with the overview open, on close Hyprland returned focus to the
+    // previous window and with it went back to the previous workspace.
+    property int leaveTo: 0          // > 0: closing to go to that workspace (without "flying" back)
     function gotoWs(id: int): void {
         leaveTo = id;
         open = false;
@@ -63,7 +63,7 @@ Scope {
         onTriggered: root.dispatch(`hl.dsp.focus({ workspace = ${root.leaveTo} })`)
     }
 
-    // estado para Shell.swipe() y órdenes que llegan desde ahí
+    // state for Shell.swipe() and commands arriving from there
     Binding { target: Shell; property: "overviewOpen"; value: root.open }
     Connections {
         target: Shell
@@ -75,7 +75,7 @@ Scope {
         function toggle(): void { root.toggle(); }
         function open(): void { root.show(); }
         function close(): void { root.hide(); }
-        function go(id: int): void { if (root.open) root.gotoWs(id); }   // = clic en un escritorio
+        function go(id: int): void { if (root.open) root.gotoWs(id); }   // = click on a workspace
     }
 
     LazyLoader {
@@ -96,7 +96,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
 
-            // ventanas reales (sin las minimizadas: viven en special:minimized, id < 0)
+            // real windows (without minimized ones: they live in special:minimized, id < 0)
             readonly property var allWins: Hyprland.toplevels.values.filter(t => t.wayland && t.workspace && t.workspace.id > 0)
             readonly property var curWins: allWins.filter(t => t.workspace.id === curId)
                 .slice().sort((a, b) => {
@@ -111,7 +111,7 @@ Scope {
             readonly property real monW: width
             readonly property real monH: height
 
-            // ---------------------------------------------------- cuadrícula
+            // ---------------------------------------------------- grid
             readonly property real stripH: 150
             readonly property rect area: Qt.rect(70, stripH + 70, width - 140, height - stripH - 70 - 60)
             readonly property var slots: layout(curWins, area)
@@ -159,7 +159,7 @@ Scope {
                 return out;
             }
 
-            // ---------------------------------------------------- arrastrar a otro escritorio
+            // ---------------------------------------------------- drag to another workspace
             property var dragWin: null
             property point dragPos: Qt.point(0, 0)
             property int dropWs: -1
@@ -173,7 +173,7 @@ Scope {
                 return -1;
             }
 
-            // fondo: oscurece (y Hyprland difumina la capa quantum-overview)
+            // background: darkens (and Hyprland blurs the quantum-overview layer)
             Rectangle {
                 anchors.fill: parent
                 color: Qt.rgba(0, 0, 0, 0.5 * root.p)
@@ -189,7 +189,7 @@ Scope {
                 Keys.onEscapePressed: root.hide()
             }
 
-            // ------------------------------------------------ franja de escritorios
+            // ------------------------------------------------ workspace strip
             Row {
                 id: strip
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -233,7 +233,7 @@ Scope {
                                 asynchronous: true
                                 opacity: 0.85
                             }
-                            // ventanas en miniatura, en su posición real
+                            // thumbnail windows, in their real position
                             Repeater {
                                 model: win.allWins.filter(t => t.workspace.id === wsCard.wsId)
                                 ClippingRectangle {
@@ -259,7 +259,7 @@ Scope {
                                     AppIcon {
                                         visible: !mini.hasContent
                                         anchors.centerIn: parent
-                                        size: 22   // FIJO: un tamaño ligado al marco hacía explotar la memoria (IconImage)
+                                        size: 22   // FIXED: a size bound to the frame made memory explode (IconImage)
                                         name: Wm.iconFor(modelData.wayland?.appId ?? "", modelData.wayland?.title ?? "")
                                     }
                                 }
@@ -269,7 +269,7 @@ Scope {
                             anchors.horizontalCenter: thumb.horizontalCenter
                             anchors.top: thumb.bottom
                             anchors.topMargin: 6
-                            text: I18n.t("Escritorio") + " " + wsCard.wsId
+                            text: I18n.t("Desktop") + " " + wsCard.wsId
                             font.pixelSize: 12
                             font.weight: wsCard.current ? Font.Bold : Font.Normal
                             color: "white"
@@ -287,7 +287,7 @@ Scope {
                     }
                 }
 
-                // «+»: escritorio nuevo (el siguiente número libre)
+                // "+": new workspace (the next free number)
                 Item {
                     width: 70
                     height: 190 * win.monH / Math.max(1, win.monW) + 26
@@ -314,12 +314,12 @@ Scope {
                 }
             }
 
-            // ------------------------------------------------ ventanas del escritorio actual
+            // ------------------------------------------------ windows of the current workspace
             Txt {
                 visible: win.curWins.length === 0
                 anchors.centerIn: parent
                 opacity: root.p * 0.8
-                text: I18n.t("No hay ventanas en este escritorio")
+                text: I18n.t("No windows on this desktop")
                 font.pixelSize: 18
                 color: "white"
             }
@@ -334,7 +334,7 @@ Scope {
                     readonly property var t: modelData
                     readonly property var at: t.lastIpcObject?.at ?? [win.width * 0.125, win.height * 0.125]
                     readonly property var sz: t.lastIpcObject?.size ?? [win.width * 0.75, win.height * 0.75]
-                    // de su sitio real (p = 0) a su hueco en la cuadrícula (p = 1)
+                    // from its real place (p = 0) to its slot in the grid (p = 1)
                     readonly property rect src: Qt.rect(at[0] - (win.mon?.x ?? 0), at[1] - (win.mon?.y ?? 0), sz[0], sz[1])
                     readonly property rect dst: win.slots[index] ?? src
                     readonly property bool dragging: win.dragWin === t
@@ -343,14 +343,14 @@ Scope {
                     property point grabOff: Qt.point(0, 0)
                     readonly property real k: dragging ? 0.45 : 1
 
-                    // al irse a otro escritorio, estas ventanas ya no se verán: se desvanecen en su hueco
+                    // when leaving for another workspace these windows will no longer be seen: they fade in their slot
                     readonly property real fp: root.leaveTo > 0 ? 1 : root.p
                     opacity: root.leaveTo > 0 ? root.p : 1
                     x: dragging ? win.dragPos.x - grabOff.x * k : src.x + (dst.x - src.x) * fp
                     y: dragging ? win.dragPos.y - grabOff.y * k : src.y + (dst.y - src.y) * fp
                     width: (src.width + (dst.width - src.width) * fp) * k
                     height: (src.height + (dst.height - src.height) * fp) * k
-                    // apilado real: focusHistoryID 0 = la más reciente (encima); la ventana destino, la primera
+                    // real stacking: focusHistoryID 0 = most recent (on top); the target window first
                     z: dragging ? 1000 : root.addr(t) === root.targetAddr ? 500 : 100 - (t.lastIpcObject?.focusHistoryID ?? 99)
 
                     // borde: cửa sổ đang active = màu chủ đạo; hover = sáng và dày hơn
@@ -365,7 +365,7 @@ Scope {
                         opacity: root.p
                         Behavior on border.width { NumberAnimation { duration: 120 } }
                     }
-                    // vista en vivo con esquinas redondeadas (ClippingRectangle recorta también la captura)
+                    // live view with rounded corners (ClippingRectangle also clips the capture)
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: 12
@@ -381,12 +381,12 @@ Scope {
                         AppIcon {
                             visible: !shot.hasContent
                             anchors.centerIn: parent
-                            size: Math.max(32, Math.min(96, Math.round(Math.min(tile.dst.width, tile.dst.height) * 0.35)))   // fijo durante la animación
+                            size: Math.max(32, Math.min(96, Math.round(Math.min(tile.dst.width, tile.dst.height) * 0.35)))   // fixed during the animation
                             name: Wm.iconFor(tile.t.wayland?.appId ?? "", tile.t.wayland?.title ?? "")
                         }
                     }
 
-                    // nombre de la app debajo (como macOS al pasar el ratón)
+                    // app name below (like macOS on hover)
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.bottom
@@ -451,7 +451,7 @@ Scope {
                         }
                     }
 
-                    // ✕ cerrar ventana
+                    // ✕ close window
                     Rectangle {
                         visible: tileMouse.containsMouse || closeMouse.containsMouse
                         x: -9; y: -9

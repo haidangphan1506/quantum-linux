@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 
-// Deslizador grueso con ícono, al estilo de los ajustes rápidos de Android.
+// Thick slider with an icon, in the style of Android quick settings.
 Item {
     id: root
 

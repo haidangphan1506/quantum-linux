@@ -50,12 +50,12 @@ Card {
             Icon { text: "deployed_code"; size: 20; color: Theme.primary }
             Txt {
                 Layout.fillWidth: true
-                text: I18n.t("Actualización de software")
+                text: I18n.t("Software Update")
                 font.pixelSize: Theme.textLarge; font.weight: Font.DemiBold
                 color: Theme.primary
             }
             Txt {
-                text: root.prog.done + " / " + root.prog.total + " " + I18n.t("paquetes")
+                text: root.prog.done + " / " + root.prog.total + " " + I18n.t("packages")
                 font.pixelSize: Theme.textSmall; color: Theme.fgMuted
             }
         }
@@ -109,7 +109,7 @@ Card {
             visible: (root.prog.packages ?? []).length > root.maxRows
             width: parent.width
             horizontalAlignment: Text.AlignRight
-            text: I18n.t("Y") + " " + ((root.prog.packages ?? []).length - root.maxRows) + " " + I18n.t("más")
+            text: I18n.t("And") + " " + ((root.prog.packages ?? []).length - root.maxRows) + " " + I18n.t("more")
             font.pixelSize: Theme.textSmall; color: Theme.fgMuted
         }
 
@@ -118,7 +118,7 @@ Card {
             width: parent.width
             Txt {
                 Layout.fillWidth: true
-                text: I18n.t("Progreso total")
+                text: I18n.t("Total progress")
                 font.pixelSize: Theme.textSmall; color: Theme.fgMuted
             }
             Txt {

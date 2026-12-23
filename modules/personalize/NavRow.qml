@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// Fila con flecha › que abre otra página (como las de General en macOS).
-// `value`: texto gris a la derecha (p. ej. el estado actual).
+// Row with a › arrow that opens another page (like those in General on macOS).
+// `value`: gray text on the right (e.g. the current state).
 OptionRow {
     id: root
 

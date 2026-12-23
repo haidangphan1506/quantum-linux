@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import qs.services
 import qs.components
 
-// «System»: las filas que antes estaban en General (Acerca de, actualizaciones,
-// almacenamiento, inicio, idioma, fecha y hora, apps). Pendiente de rediseñar.
+// "System": rows that used to be in General (About, updates,
+// storage, login, language, date and time, apps). Pending redesign.
 ColumnLayout {
     id: page
 

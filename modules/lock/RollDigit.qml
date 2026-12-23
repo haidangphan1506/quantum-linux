@@ -1,8 +1,8 @@
 import QtQuick
 import qs.services
 
-// Un dígito del reloj que, al cambiar, rueda: el nuevo baja desde arriba y el viejo
-// cae y se desvanece.
+// A clock digit that rolls when it changes: the new one comes down from the top and the old one
+// falls and fades out.
 Item {
     id: r
 

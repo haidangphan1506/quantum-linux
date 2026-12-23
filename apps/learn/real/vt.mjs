@@ -75,7 +75,7 @@ export class VT {
       return;
     }
     if (this.state === 4) { this.state = 0; return; }
-    if (this.state === 3) {   // OSC: hasta BEL o ESC \
+    if (this.state === 3) {   // OSC: up to BEL or ESC \
       if (ch === "\x07") { this.osc(this.buf); this.state = 0; }
       else if (ch === "\x1b") { this.state = 5; }
       else this.buf += ch;

@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Brillo de la pantalla del portátil (brightnessctl). En PCs de escritorio
-// no hay dispositivo y `available` queda en false.
+// Laptop screen brightness (brightnessctl). On desktop PCs
+// there is no device and `available` stays false.
 Singleton {
     id: root
 
@@ -32,7 +32,7 @@ Singleton {
         command: ["brightnessctl", "-c", "backlight", "-m", "info"]
         stdout: StdioCollector {
             onStreamFinished: {
-                // formato: dispositivo,clase,actual,porcentaje%,máximo
+                // format: device,class,current,percent%,max
                 const parts = text.trim().split(",");
                 if (parts.length >= 5) {
                     root.available = true;
