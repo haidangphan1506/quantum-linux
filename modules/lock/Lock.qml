@@ -93,6 +93,7 @@ Scope {
 
     WlSessionLock {
         id: lock
+        onLockedChanged: Shell.locked = locked
 
         WlSessionLockSurface {
             color: Theme.surface

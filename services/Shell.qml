@@ -41,6 +41,7 @@ Singleton {
     property bool wifiPage: false
     property bool btPage: false
     signal lockRequested
+    property bool locked: false           // lo actualiza Lock.qml
 
     // Vista previa (Quick Look) de imágenes y videos: el dock (carpetas en pila) y el menú la piden aquí.
     // Siempre abre (no alterna), así un doble clic no la abre y la cierra.

@@ -59,14 +59,27 @@ Cài một lần (tải khoảng 130 MB model, không cần GPU; chạy lại đ
 scripts/assistant-setup.sh
 ```
 
+**Rảnh tay**
+
+- **Gọi tên:** bật nút hình tai trong khung (hoặc `... ipc call assistant wake`), rồi nói "Trợ lý ơi, …" hoặc chỉ "Trợ lý ơi" và đợi
+  đáp. Mặc định tắt vì micro phải mở suốt. Mọi lời không có câu gọi bị bỏ ngay trên máy, không ghi và không gửi. Tự nghỉ khi khoá
+  màn hình hoặc pin từ 20% trở xuống.
+- **Chen ngang:** đang nghe trả lời mà nói một câu thì trợ lý im và nghe câu mới. Nói "thôi", "dừng lại đi" để dừng hẳn. Hơn một giây
+  đầu mỗi câu trả lời chưa chen được (bộ khử vọng đang học tiếng loa); lúc đó dùng `Super+D`. TV hoặc người khác nói gần micro cũng
+  có thể làm trợ lý im; tắt bằng `"assistant": {"barge": false}` trong `~/.config/quantum/settings.json`.
+- Khử vọng là `pipewire -c apps/assistant/echo.conf`, chỉ chạy trong lúc trợ lý nói, không đụng cấu hình PipeWire của máy.
+- Trợ lý vừa hỏi lại thì nghe luôn, khỏi gọi tên lần nữa.
+
+**Cần biết**
+
 - Cần lệnh `claude` (Claude Code) đã đăng nhập. Trợ lý dùng chung giới hạn 5 giờ / 7 ngày với Claude Code.
 - Nghe và đọc chạy trên máy (sherpa-onnx), âm thanh không ghi ra đĩa và không gửi đi. **Phần chữ nghe được thì gửi tới Claude**, và
   Claude Code lưu bản ghi trong `~/.claude/projects` như mọi phiên khác.
 - Claude chạy không có công cụ: không đọc file, không chạy lệnh, không điều khiển máy.
-- Micro chỉ mở khi đang nghe, có đèn báo cam trên thanh; khoá màn hình là đóng.
+- Có đèn báo cam trên thanh mỗi khi micro mở (hình tai: chỉ chờ gọi tên); bấm vào để đóng. Khoá màn hình là đóng.
 - Từ tiếng Anh hay bị nghe sai (vd. "Firefox"); phụ đề cho biết máy đã nghe thành gì.
 - Cài Quantum Shell từ trước: chép dòng `assistant toggle` trong `config/hypr/variable.lua` sang `~/.config/hypr/variable.lua`.
-- IPC: `qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | status`.
+- IPC: `qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | wake | status`.
 - Mã: `apps/assistant/voiced.py` (nghe, hỏi, đọc) ↔ `services/Assistant.qml` ↔ `modules/assistant/`.
 - Giọng đọc: Piper `vais1000`, huấn luyện từ bộ dữ liệu VAIS-1000 (CC BY 4.0). Model nghe `zipformer-vi` tải từ trang phát hành của
   sherpa-onnx, gói không kèm giấy phép nên repo không chép lại.

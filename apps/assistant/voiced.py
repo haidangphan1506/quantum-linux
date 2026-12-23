@@ -9,14 +9,20 @@ Nhận (stdin):
   {"cmd":"stop"}                     ngừng mọi thứ: nghe, nghĩ, nói
   {"cmd":"text","text":"..."}        hỏi bằng chữ
   {"cmd":"reset"}                    quên cuộc nói chuyện
-  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0}
+  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true}
 Gửi (stdout), khoá "event":
-  state (idle|listening|thinking|speaking), level (0..1), heard, delta, done, error (code, detail)
+  state (idle|listening|thinking|speaking), level (0..1), heard, delta, done, error (code, detail),
+  mic (open: micro đang mở hay không, tính cả lúc chờ gọi tên)
+
+Rảnh tay:
+  wake   lúc nghỉ, micro mở và chờ câu «Trợ lý ơi». Mọi lời khác bị bỏ ngay trên máy: không ghi, không gửi.
+  barge  lúc trợ lý đang nói, nghe qua micro đã khử vọng (echo.conf) để người dùng chen ngang được.
 
 Âm thanh chỉ ở trong bộ nhớ, không ghi ra đĩa và không gửi đi; chỉ phần chữ được gửi tới Claude.
 Claude chạy không có công cụ nào: không đọc file, không chạy lệnh.
 """
 import array
+import collections
 import json
 import os
 import queue
@@ -28,7 +34,7 @@ import sys
 import threading
 import time
 
-from speech import Splitter
+from speech import Splitter, after_wake, is_stop
 
 HOME = os.path.expanduser("~")
 MODELS = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "quantum/assistant/models")
@@ -44,6 +50,10 @@ WAIT_SPEECH = 7         # mở micro mà không ai nói
 MAX_SPEECH = 30
 IDLE_QUIT = 600         # nghỉ 10 phút thì thoát, trả lại RAM; lần sau là cuộc nói chuyện mới
 CLAUDE_QUIET = 45       # Claude không gửi gì trong chừng này giây
+BARGE = 5               # số khối (32 ms) có tiếng người liên tiếp thì coi là chen ngang, không phải tiếng động
+BARGE_PREROLL = RATE * 8 // 10  # lúc hai bên cùng nói, đầu câu nhỏ và nhận ra muộn hơn: lấy lùi nhiều hơn
+ECHO_LEARN = 1.2        # giây đầu bộ khử vọng còn đang học tiếng loa: chưa nhận chen ngang
+ECHO_MIC = "quantum_assistant_mic"
 RETRIES = 4             # claude tự thử lại 10 lần (hơn 1 phút); báo mất mạng sớm hơn
 
 PROMPT = (
@@ -136,11 +146,14 @@ class Engines:
             raise self.error
         return self
 
-    def vad(self):
+    def vad(self, barge=False):
         cfg = self.so.VadModelConfig()
         cfg.silero_vad.model = MODELS + "/silero_vad.onnx"
         cfg.silero_vad.min_silence_duration = SILENCE
         cfg.silero_vad.max_speech_duration = MAX_SPEECH
+        if barge:       # tiếng người còn lại sau khử vọng yếu hơn; thấp hơn 0,3 thì bắt nhầm tiếng loa sót
+            cfg.silero_vad.threshold = 0.3
+            cfg.silero_vad.min_speech_duration = 0.1
         cfg.sample_rate = RATE
         return self.so.VoiceActivityDetector(cfg, buffer_size_in_seconds=MAX_SPEECH + 10)
 
@@ -159,82 +172,214 @@ class Engines:
         return (x * 32767).astype("<i2").tobytes(), a.sample_rate
 
 
-class Ear:
-    """Nghe một câu từ micro."""
+class EchoCancel:
+    """Micro ảo đã trừ tiếng loa. Chỉ chạy trong lúc trợ lý nói, vì nó giữ micro mở."""
 
-    def __init__(self, engines):
-        self.engines = engines
-        self.cancel = threading.Event()
-        self.finish = threading.Event()
+    def __init__(self):
         self.proc = None
 
-    def listen(self):
-        """Trả về chữ nghe được, "" nếu không có ai nói."""
+    def start(self):
+        if self.proc and self.proc.poll() is None:
+            return
+        try:
+            self.proc = subprocess.Popen(
+                ["pipewire", "-c", os.path.join(os.path.dirname(os.path.realpath(__file__)), "echo.conf")],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:         # không dùng PipeWire: chỉ ngắt bằng phím
+            self.proc = None
+
+    def wait(self, cancel):
+        """Chờ micro ảo xuất hiện; False nếu máy không khử vọng được."""
+        end = time.monotonic() + 3
+        while self.proc and self.proc.poll() is None and time.monotonic() < end and not cancel.is_set():
+            try:
+                out = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True,
+                                     timeout=2).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                return False
+            if ECHO_MIC in out:
+                return True
+            time.sleep(0.05)
+        return False
+
+    def stop(self):
+        kill(self.proc)
+        self.proc = None
+
+
+mic_lock = threading.Lock()
+mics = set()
+
+
+def mic(ear, on):
+    """Báo micro mở hay đóng; hai lượt nối nhau thì có lúc hai Ear cùng mở."""
+    with mic_lock:
+        before = bool(mics)
+        (mics.add if on else mics.discard)(ear)
+        if bool(mics) != before:
+            emit("mic", open=on)
+
+
+class Ear:
+    """Một lần mở micro. listen(): nghe một câu; wake(): nghe mãi, trả từng đoạn cho on_text."""
+
+    def __init__(self, engines, source=None):
+        self.engines = engines
+        self.source = source
+        self.cancel = threading.Event()
+        self.finish = threading.Event()
+        self.go = threading.Event()     # đang chờ chen ngang thì chuyển sang nghe hẳn
+        self.live = False
+        self.proc = None
+
+    def close(self):
+        self.cancel.set()
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()
+
+    def _open(self):
         if self.engines.ready.is_set():
             self.engines.get()      # chưa cài thì báo ngay, khỏi mở micro
         try:
             self.proc = subprocess.Popen(
                 ["parec", "--format=s16le", f"--rate={RATE}", "--channels=1", "--latency-msec=30",
-                 "--client-name=Quantum Assistant"],
+                 "--client-name=Quantum Assistant"] + (["-d", self.source] if self.source else []),
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except FileNotFoundError:
             raise Fail("no-mic", "parec")
+        if self.cancel.is_set():
+            kill(self.proc)
+            return b""
         # parec treo khi không có nguồn âm thanh nào: không có dữ liệu trong 4 giây coi như không có micro
         first = threading.Timer(4, self.proc.kill)
         first.daemon = True
         first.start()
-        try:
-            return self._run(first)
-        finally:
-            first.cancel()
-            kill(self.proc)
-
-    def _run(self, first):
-        chunk = self.proc.stdout.read(WINDOW * 2)
+        chunk = self._read()
         first.cancel()
+        if len(chunk) < WINDOW * 2 and not self.cancel.is_set():
+            raise Fail("no-mic")
+        self.live = True
+        mic(self, True)
+        return chunk
+
+    def _read(self):
+        return self.proc.stdout.read(WINDOW * 2)
+
+    def _shut(self):
+        kill(self.proc)
+        self.live = False
+        mic(self, False)
+
+    def listen(self, on_barge=None):
+        """Trả về chữ nghe được, "" nếu không có ai nói.
+
+        on_barge: chờ không giới hạn; gọi hàm này ngay khi chắc là có người chen ngang, rồi nghe tiếp hết câu.
+        """
+        try:
+            return self._listen(on_barge, self._open())
+        finally:
+            self._shut()
+
+    def _listen(self, on_barge, chunk):
         if self.cancel.is_set():
             return ""
-        if len(chunk) < WINDOW * 2:
-            raise Fail("no-mic")
         e = self.engines.get()      # micro đã thu vào ống trong lúc chờ nạp, không mất lời
-        np, vad = e.np, e.vad()
-        heard = []                  # mọi khối từ lúc mở micro
+        np, vad = e.np, e.vad(on_barge is not None)
+        preroll = BARGE_PREROLL if on_barge else PREROLL
+        heard = Tape(np)
         silent = True               # toàn số 0: micro đang bị tắt tiếng
         speech = False
-        tick = 0
-        total = 0
-        limit = WAIT_SPEECH * RATE
+        tick = run = since = 0
         while not self.cancel.is_set() and not self.finish.is_set():
             if len(chunk) < WINDOW * 2:
                 raise Fail("no-mic")
-            x = np.frombuffer(chunk, dtype="<i2").astype(np.float32) / 32768
+            x = heard.add(chunk)
             silent = silent and not x.any()
-            heard.append(x)
-            vad.accept_waveform(x)
-            if not vad.empty():
-                break
-            speech = speech or vad.is_speech_detected()
-            total = len(heard) * WINDOW
-            if not speech and total > limit:
-                break
-            tick += 1
-            if tick % 2 == 0:       # khoảng 15 lần mỗi giây
-                emit("level", v=loudness(chunk))
-            chunk = self.proc.stdout.read(WINDOW * 2)
+            # chưa học xong thì đưa vào toàn im lặng, để tiếng loa sót không dính sang sau
+            learned = not on_barge or heard.total > ECHO_LEARN * RATE
+            vad.accept_waveform(x if learned else np.zeros_like(x))
+            if on_barge:
+                run = run + 1 if vad.is_speech_detected() else 0
+                if run >= BARGE or self.go.is_set():
+                    on_barge()
+                    on_barge = None
+                    speech = run > 0
+                    since = heard.total
+                else:
+                    while not vad.empty():      # tiếng động ngắn
+                        vad.pop()
+                    if not run:
+                        heard.trim(3 * RATE)
+            else:
+                if not vad.empty():
+                    break
+                speech = speech or vad.is_speech_detected()
+                if not speech and heard.total - since > WAIT_SPEECH * RATE:
+                    break
+                tick += 1
+                if tick % 2 == 0:       # khoảng 15 lần mỗi giây
+                    emit("level", v=loudness(chunk))
+            chunk = self._read()
         kill(self.proc)             # đóng micro trước khi nhận dạng
         if self.cancel.is_set():
             return ""
         vad.flush()
         if vad.empty():
-            if silent and total > 2 * RATE:
+            if silent and heard.total > 2 * RATE:
                 raise Fail("mic-muted")
             return ""
-        start = max(0, vad.front.start - PREROLL)
+        start = vad.front.start
         end = 0
         while not vad.empty():
             end = vad.front.start + len(vad.front.samples)
             vad.pop()
-        return e.transcribe(np.concatenate(heard)[start:end])
+        return e.transcribe(heard.cut(start - preroll, end))
+
+    def wake(self, on_text):
+        try:
+            chunk = self._open()
+            if self.cancel.is_set():
+                return
+            e = self.engines.get()
+            vad, heard = e.vad(), Tape(e.np)
+            while not self.cancel.is_set():
+                if len(chunk) < WINDOW * 2:
+                    raise Fail("no-mic")
+                vad.accept_waveform(heard.add(chunk))
+                while not vad.empty() and not self.cancel.is_set():
+                    seg = vad.front
+                    start, size = seg.start, len(seg.samples)
+                    vad.pop()
+                    on_text(e.transcribe(heard.cut(start - PREROLL, start + size)))
+                if not vad.is_speech_detected():
+                    heard.trim(3 * RATE)
+                chunk = self._read()
+        finally:
+            self._shut()
+
+
+class Tape:
+    """Âm thanh gần đây trong RAM, tra theo vị trí tính từ lúc mở micro (như vị trí của VAD)."""
+
+    def __init__(self, np):
+        self.np = np
+        self.blocks = collections.deque()
+        self.base = 0       # vị trí của khối đầu còn giữ
+        self.total = 0
+
+    def add(self, chunk):
+        x = self.np.frombuffer(chunk, dtype="<i2").astype(self.np.float32) / 32768
+        self.blocks.append(x)
+        self.total += len(x)
+        return x
+
+    def trim(self, keep):
+        while self.total - self.base > keep:
+            self.base += len(self.blocks.popleft())
+
+    def cut(self, start, end):
+        x = self.np.concatenate(self.blocks)
+        return x[max(0, start - self.base):max(0, end - self.base)]
 
 
 class Mouth:
@@ -505,7 +650,12 @@ class Assistant:
         self.turn = 0
         self.state = "idle"
         self.voice = True
+        self.wake = False           # chờ gọi «Trợ lý ơi» lúc nghỉ
+        self.barge = True           # cho chen ngang bằng giọng
+        self.hands = False          # lượt này bắt đầu bằng giọng gọi hoặc chen ngang, không phải bằng phím
+        self.asked = False          # câu trả lời kết thúc bằng câu hỏi
         self.ear = None
+        self.echo = EchoCancel()
         self.split = Splitter()
         self.used = time.monotonic()
         self.engines = Engines()
@@ -519,31 +669,54 @@ class Assistant:
             self.state = state
             emit("state", state=state)
 
+    def _idle(self):
+        """Hết việc: tắt khử vọng, và nếu đang bật gọi tên thì quay lại chờ."""
+        self._close_ear()
+        self.hands = False
+        self._set("idle")
+        threading.Thread(target=self._stop_echo, args=(self.turn,), daemon=True).start()
+        if self.wake:
+            self.ear = ear = Ear(self.engines)
+            threading.Thread(target=self._wait_wake, args=(ear,), daemon=True).start()
+
+    def _stop_echo(self, turn):
+        with self.lock:
+            if turn == self.turn and self.state == "idle":
+                self.echo.stop()
+
+    def _close_ear(self):
+        if self.ear:
+            self.ear.close()
+            self.ear = None
+
     def _watch(self):
         while True:
             time.sleep(5)
             self.brain.check()
             with self.lock:
-                if self.state == "idle" and time.monotonic() - self.used > IDLE_QUIT:
+                if self.state != "idle" or time.monotonic() - self.used < IDLE_QUIT:
+                    continue
+                if not self.wake:
                     self.quit()
+                elif self.brain.proc:       # còn phải chờ gọi tên: chỉ quên cuộc nói chuyện cũ
+                    self.brain.close()
+                    emit("forgot")
 
     def _new_turn(self):
         """Bỏ mọi việc đang làm và bắt đầu lượt mới."""
         self.turn += 1
-        if self.ear:
-            self.ear.cancel.set()
-            if self.ear.proc and self.ear.proc.poll() is None:
-                self.ear.proc.kill()
-            self.ear = None
+        self._close_ear()
+        self.asked = False
         self.mouth.stop(self.turn)
         self.brain.interrupt()
         self.split = Splitter()
         return self.turn
 
     # ---- lệnh từ shell
-    def listen(self):
+    def listen(self, hands=False):
         with self.lock:
             turn = self._new_turn()
+            self.hands = hands
             self.ear = ear = Ear(self.engines)
             self._set("listening")
         threading.Thread(target=self.brain.warm, daemon=True).start()
@@ -551,20 +724,21 @@ class Assistant:
 
     def finish(self):
         with self.lock:
-            if self.ear:
+            if self.ear and self.state == "listening":
                 self.ear.finish.set()
 
     def stop(self):
         with self.lock:
             self._new_turn()
-            self._set("idle")
+            self._idle()
 
-    def text(self, text):
+    def text(self, text, hands=False):
         text = text.strip()
         if not text:
             return
         with self.lock:
             turn = self._new_turn()
+            self.hands = hands
             self._set("thinking")
         threading.Thread(target=self._ask, args=(turn, text), daemon=True).start()
 
@@ -578,16 +752,95 @@ class Assistant:
             self.reset()
         self.mouth.speed = min(2.0, max(0.5, float(d.get("speed", self.mouth.speed))))
         self.voice = bool(d.get("voice", self.voice))
+        self.barge = bool(d.get("barge", self.barge))
+        with self.lock:
+            wake = bool(d.get("wake", self.wake))
+            if wake != self.wake:
+                self.wake = wake
+                self.used = time.monotonic()
+                if self.state == "idle":
+                    self._idle()
 
     def quit(self, *_):
         if self.ear:
             self.ear.cancel.set()
-        for proc in (self.ear and self.ear.proc, self.mouth.proc, self.brain.proc):
+        for proc in (self.ear and self.ear.proc, self.mouth.proc, self.brain.proc, self.echo.proc):
             if proc and proc.poll() is None:
                 proc.kill()
         os._exit(0)
 
     # ---- từng chặng của một lượt (chạy trên luồng riêng)
+    def _wait_wake(self, ear):
+        """Chờ gọi tên. Micro mất giữa chừng (rút tai nghe) thì thử lại mãi, không làm phiền."""
+        while not ear.cancel.is_set():
+            try:
+                ear.wake(lambda text: self._called(ear, text))
+            except Fail as e:
+                if e.code == "no-voice":
+                    with self.lock:
+                        if ear is self.ear:
+                            self.ear = None
+                            self.wake = False
+                            emit("error", code=e.code, detail=e.detail)
+                    return
+            except Exception as e:
+                print("wake:", repr(e), file=sys.stderr, flush=True)
+            ear.cancel.wait(5)
+
+    def _called(self, ear, text):
+        rest = after_wake(text)
+        if rest is None:
+            return
+        with self.lock:
+            if ear is not self.ear:
+                return
+            if is_stop(rest):
+                return
+            if rest:
+                emit("heard", text=rest)
+                self.text(rest, hands=True)
+                return
+            # chỉ gọi tên: đáp một tiếng rồi nghe
+            turn = self._new_turn()
+            self.hands = self.asked = True
+            emit("called")
+            if self._can_speak():
+                self.mouth.say(turn, "Mình nghe đây.")
+                self.mouth.end(turn)
+            else:
+                self.listen(hands=True)
+
+    def _wait_barge(self, turn, ear):
+        try:
+            if not self.echo.wait(ear.cancel):
+                return
+            now = []
+
+            def barged():
+                with self.lock:
+                    if ear is not self.ear or turn != self.turn or self.state != "speaking":
+                        ear.close()
+                        return
+                    self.ear = None         # giữ micro này mở qua lượt mới
+                    now.append(self._new_turn())
+                    self.ear = ear
+                    self.hands = True
+                    self._set("listening")
+            text = ear.listen(barged)
+        except Exception as e:      # không chen ngang được thì vẫn còn phím
+            if not isinstance(e, Fail):
+                print("barge:", repr(e), file=sys.stderr, flush=True)
+            text = ""
+        if now:
+            # câu quá ngắn («dừng lại đi») hay bị nghe méo vì loa còn đang nói: đừng đem hỏi Claude, cứ im
+            # và nghe tiếp. Muốn dừng thì không nói gì thêm, muốn hỏi thì nhắc lại lúc đã yên.
+            if len(text.split()) <= 3 and not is_stop(text) and after_wake(text) is None:
+                with self.lock:
+                    if now[0] == self.turn:
+                        self.listen(hands=True)
+            else:
+                self._heard(now[0], text)
+
     def _listen(self, turn, ear):
         try:
             text = ear.listen()
@@ -597,12 +850,17 @@ class Assistant:
         except Exception as e:      # lỗi lạ của bộ nghe: báo ra, đừng kẹt ở «đang nghe»
             self._error(turn, Fail("voice", str(e)))
             return
+        self._heard(turn, text)
+
+    def _heard(self, turn, text):
         with self.lock:
             if turn != self.turn:
                 return
             self.ear = None
-            if not text:
-                self._set("idle")
+            rest = after_wake(text)     # «Trợ lý ơi» nói cả lúc micro đã mở thì bỏ phần gọi
+            text = text if rest is None else rest
+            if not text or is_stop(text):
+                self._idle()
                 return
             emit("heard", text=text)
             self._set("thinking")
@@ -622,6 +880,7 @@ class Assistant:
                 return
             self.used = time.monotonic()
             emit("delta", text=text)
+            self.asked = text.rstrip().endswith("?") if text.strip() else self.asked
             self._speak(turn, self.split.feed(text))
 
     def _done(self, turn):
@@ -633,7 +892,7 @@ class Assistant:
             if self._can_speak():
                 self.mouth.end(turn)
             else:
-                self._set("idle")
+                self._idle()
 
     def _can_speak(self):
         # chưa cài bộ giọng nói thì vẫn trò chuyện bằng chữ, không coi là lỗi
@@ -646,36 +905,49 @@ class Assistant:
 
     def _speaking(self, turn):
         with self.lock:
-            if turn == self.turn:
-                self._set("speaking")
+            if turn != self.turn:
+                return
+            self._set("speaking")
+            if self.barge:
+                self.echo.start()
+                self.ear = ear = Ear(self.engines, ECHO_MIC)
+                threading.Thread(target=self._wait_barge, args=(turn, ear), daemon=True).start()
 
     def _spoken(self, turn):
         with self.lock:
-            if turn == self.turn:
-                self._set("idle")
+            if turn != self.turn:
+                return
+            if self.hands and self.asked:   # đang rảnh tay mà trợ lý vừa hỏi lại: nghe luôn, khỏi gọi tên lần nữa
+                if self.ear and self.ear.live:
+                    self.ear.go.set()       # micro khử vọng đang mở sẵn: dùng tiếp, không hụt chữ đầu
+                else:
+                    self.listen(hands=True)
+            else:
+                self._idle()
 
     def _mouth_error(self, turn, e):
         """Không phát được tiếng: giữ câu trả lời đang hiện, chỉ báo lỗi loa."""
         with self.lock:
             if turn != self.turn or e.code == "no-voice":
                 if turn == self.turn:
-                    self._set("idle")
+                    self._idle()
                 return
             self.mouth.stop(-1)
             emit("error", code=e.code, detail=e.detail)
-            self._set("idle")
+            self._idle()
 
     def _error(self, turn, e):
         with self.lock:
             if turn != self.turn:
                 return
-            self.ear = None
+            self._close_ear()
+            self.asked = False
             emit("error", code=e.code, detail=e.detail)
             if e.code in SAY and self._can_speak():
                 self.mouth.say(turn, SAY[e.code])
                 self.mouth.end(turn)
             else:
-                self._set("idle")
+                self._idle()
 
 
 def main():

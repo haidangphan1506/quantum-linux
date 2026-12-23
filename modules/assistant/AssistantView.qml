@@ -49,6 +49,14 @@ Card {
                 HoverTip { target: parent; hovered: modelArea.containsMouse; text: I18n.t("Cambiar modelo (empieza una conversación nueva)") }
             }
             IconButton {
+                icon: Settings.assistant.wake ? "hearing" : "hearing_disabled"
+                iconSize: 18
+                iconColor: Settings.assistant.wake ? Theme.macOrange : Theme.fg
+                implicitWidth: 32; implicitHeight: 32
+                tooltip: Settings.assistant.wake ? I18n.t("Dejar de esperar «Trợ lý ơi»") : I18n.t("Despertar al decir «Trợ lý ơi» (el micrófono queda abierto)")
+                onClicked: Assistant.setWake(!Settings.assistant.wake)
+            }
+            IconButton {
                 icon: Settings.assistant.voice ? "volume_up" : "volume_off"
                 iconSize: 18
                 implicitWidth: 32; implicitHeight: 32
@@ -209,7 +217,7 @@ Card {
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !input.text && input.preeditText === ""
-                    text: I18n.t("Escribe o pulsa Super+D para hablar")
+                    text: Assistant.waking && Assistant.micOpen ? I18n.t("Di «Trợ lý ơi» o escribe") : I18n.t("Escribe o pulsa Super+D para hablar")
                     color: Theme.fgMuted
                 }
             }

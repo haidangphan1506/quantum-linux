@@ -366,6 +366,8 @@ Singleton {
                 property string model: "sonnet"          // sonnet | haiku (nhanh hơn)
                 property bool voice: true                // đọc câu trả lời thành tiếng
                 property real speed: 1.0                 // tốc độ đọc (0.5..2)
+                property bool wake: false                // chờ gọi «Trợ lý ơi» (micro mở suốt)
+                property bool barge: true                // nói chen ngang lúc trợ lý đang nói
             }
             property JsonObject clock: JsonObject {
                 property bool format24h: true

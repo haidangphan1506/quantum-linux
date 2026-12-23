@@ -1345,6 +1345,10 @@ var en = {
     "Escribe o pulsa Super+D para hablar": "Type, or press Super+D to talk",
     "Enviar ya": "Send now",
     "Hablar": "Talk",
+    "Dejar de esperar «Trợ lý ơi»": "Stop waiting for “Trợ lý ơi”",
+    "Despertar al decir «Trợ lý ơi» (el micrófono queda abierto)": "Wake up on “Trợ lý ơi” (keeps the microphone open)",
+    "Di «Trợ lý ơi» o escribe": "Say “Trợ lý ơi”, or type",
+    "Esperando «Trợ lý ơi» · clic para cerrar el micrófono": "Waiting for “Trợ lý ơi” · click to close the microphone",
 };
 
 var vi = {
@@ -2690,4 +2694,8 @@ var vi = {
     "Escribe o pulsa Super+D para hablar": "Gõ chữ, hoặc bấm Super+D để nói",
     "Enviar ya": "Gửi luôn",
     "Hablar": "Nói",
+    "Dejar de esperar «Trợ lý ơi»": "Thôi chờ câu “Trợ lý ơi”",
+    "Despertar al decir «Trợ lý ơi» (el micrófono queda abierto)": "Đánh thức bằng “Trợ lý ơi” (micro sẽ mở suốt)",
+    "Di «Trợ lý ơi» o escribe": "Gọi “Trợ lý ơi”, hoặc gõ chữ",
+    "Esperando «Trợ lý ơi» · clic para cerrar el micrófono": "Đang chờ gọi “Trợ lý ơi” · nhấp để đóng micro",
 };

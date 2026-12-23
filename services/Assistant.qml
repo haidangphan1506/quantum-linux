@@ -3,11 +3,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import qs.services
 
 // Trợ lý giọng nói. Việc nặng (nghe, hỏi Claude, đọc) nằm ở apps/assistant/voiced.py; ở đây chỉ giữ
-// trạng thái cho giao diện và gửi lệnh. Tiến trình đó chỉ mở khi dùng lần đầu, tự thoát sau 10 phút nghỉ.
-// IPC: qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | status
+// trạng thái cho giao diện và gửi lệnh. Tiến trình đó chỉ mở khi dùng lần đầu, tự thoát sau 10 phút nghỉ;
+// bật gọi tên thì nó chạy suốt để chờ câu «Trợ lý ơi».
+// IPC: qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | wake | status
 Singleton {
     id: root
 
@@ -17,6 +19,10 @@ Singleton {
     property string error: ""               // mã lỗi, xem errorText()
     readonly property bool busy: state !== "idle"
     readonly property bool listening: state === "listening"
+    property bool micOpen: false            // micro đang mở, tính cả lúc chờ gọi tên
+    // chờ gọi tên: tạm nghỉ khi khoá màn hình hoặc pin yếu
+    readonly property bool lowBattery: UPower.onBattery && (UPower.displayDevice?.isLaptopBattery ?? false) && UPower.displayDevice.percentage <= 0.2
+    readonly property bool waking: Settings.assistant.wake && !Shell.locked && !lowBattery
     readonly property alias messages: log
     signal answered
 
@@ -50,6 +56,18 @@ Singleton {
         if (proc.running)
             send({ cmd: "stop" });
         _replying = false;
+    }
+
+    function setWake(on: bool): void {
+        _crashes = 0;
+        error = "";
+        setOption("wake", on);
+    }
+    onWakingChanged: _sync()
+    Component.onCompleted: _sync()
+    function _sync(): void {
+        if (proc.running || waking)
+            send(_config());
     }
 
     function close(): void {
@@ -91,8 +109,7 @@ Singleton {
         Settings.set("assistant", key, value);
         if (key === "model")
             messages.clear();       // đổi model là bắt đầu cuộc mới
-        if (proc.running)
-            send(_config());
+        _sync();
     }
 
     function install(): void {
@@ -119,10 +136,12 @@ Singleton {
 
     // ------------------------------------------------------------- tiến trình
     property var _queue: []
+    property int _crashes: 0
+    Timer { id: restart; interval: 3000; onTriggered: root._sync() }
 
     function _config(): var {
         const s = Settings.assistant;
-        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed };
+        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge };
     }
 
     function send(o: var): void {
@@ -147,12 +166,26 @@ Singleton {
         switch (d.event) {
         case "state":
             state = d.state;
+            if (busy)
+                _crashes = 0;
             level = 0;
             break;
         case "level":
             level = d.v;
             break;
+        case "mic":
+            micOpen = d.open;
+            break;
+        case "called":      // vừa được gọi tên
+            open = true;
+            error = "";
+            break;
+        case "forgot":      // nghỉ lâu, Claude đã quên cuộc này
+            log.clear();
+            break;
         case "heard":
+            open = true;
+            error = "";
             _add(true, d.text);
             break;
         case "delta":
@@ -170,6 +203,8 @@ Singleton {
             _replying = false;
             error = d.code;
             open = true;
+            if (d.code === "no-voice" && Settings.assistant.wake)
+                Settings.set("assistant", "wake", false);
             break;
         }
     }
@@ -199,6 +234,9 @@ Singleton {
             root._queue = [];
             root.state = "idle";
             root.level = 0;
+            root.micOpen = false;
+            if (root.waking && ++root._crashes <= 3)
+                restart.start();
         }
     }
 
@@ -214,6 +252,7 @@ Singleton {
         function show(): void { root.show(); }
         function stop(): void { root.close(); }
         function ask(text: string): void { root.ask(text); }
-        function status(): string { return root.error && !root.busy ? "error:" + root.error : root.state; }
+        function wake(): void { root.setWake(!Settings.assistant.wake); }
+        function status(): string { return (root.error && !root.busy ? "error:" + root.error : root.state) + (root.micOpen ? " mic" : ""); }
     }
 }
