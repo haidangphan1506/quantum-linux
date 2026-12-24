@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 import qs.components
+import "calc.js" as Calc
 
 // Búsqueda estilo Spotlight (icono de búsqueda de la barra): una barra compacta
 // en el centro; los resultados aparecen debajo solo cuando se escribe algo.
@@ -34,13 +36,57 @@ PanelWindow {
     NumberAnimation { id: anim; target: win; property: "enter" }
 
     readonly property string query: input.text.trim()
-    readonly property var results: query === "" ? [] : Apps.search(input.text).slice(0, 7)
+    // Resultados: cálculo o conversión, apps, archivos de la carpeta personal y la web.
+    // Cada uno: { name, sub, app (ícono de app) | symbol, run() }
+    readonly property var results: {
+        if (query === "") return [];
+        const out = [];
+        const value = Calc.convert(query) ?? Calc.evaluate(query);
+        if (value !== null)
+            out.push({ name: value, sub: I18n.t("Intro para copiar"), symbol: "calculate",
+                       run: () => Quickshell.execDetached(["wl-copy", "--", value]) });
+        for (const app of Apps.search(query).slice(0, 5))
+            out.push({ name: app.name, sub: "", app: app.icon, run: () => Apps.launch(app) });
+        const home = Quickshell.env("HOME");
+        for (const path of files) {
+            const dir = path.endsWith("/");
+            const clean = dir ? path.slice(0, -1) : path;
+            const cut = clean.lastIndexOf("/");
+            out.push({ name: clean.slice(cut + 1), sub: clean.slice(0, cut).replace(home, "~"), symbol: dir ? "folder" : "draft",
+                       run: () => Quickshell.execDetached(["xdg-open", clean]) });
+        }
+        out.push({ name: I18n.t("Buscar en la web"), sub: query, symbol: "travel_explore",
+                   run: () => Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query)]) });
+        return out;
+    }
+
+    // Archivos: fd con un pequeño retardo al escribir (el texto va como argumento, sin shell)
+    property var files: []
+    property string searched: ""
+    onQueryChanged: { files = []; fileDelay.restart(); }
+    Timer {
+        id: fileDelay
+        interval: 180
+        onTriggered: {
+            fileProc.running = false;
+            if (win.query.length < 2 || !win.open) return;
+            win.searched = win.query;
+            fileProc.command = ["fd", "--ignore-case", "--fixed-strings", "--absolute-path", "--max-results", "5", "--", win.query, Quickshell.env("HOME")];
+            fileProc.running = true;
+        }
+    }
+    Process {
+        id: fileProc
+        stdout: StdioCollector {
+            onStreamFinished: if (win.searched === win.query) win.files = text.split("\n").filter(l => l)
+        }
+    }
 
     function activate(i: int): void {
         const item = results[i];
         if (!item)
             return;
-        Apps.launch(item);
+        item.run();
         Shell.spotlightOpen = false;
     }
 
@@ -56,7 +102,7 @@ PanelWindow {
         { icon: "folder", label: I18n.t("Archivos"), run: () => Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) },
         { icon: "layers", label: I18n.t("Acciones"), run: () => Shell.overviewRequest("open") },
         { icon: "content_paste", label: I18n.t("Portapapeles"), run: () => Shell.toggleClipboard() },
-        { icon: "mood", label: "Emoji", run: () => Quickshell.execDetached(["sh", "-c", "for c in smile wofi-emoji rofimoji emote gnome-characters; do command -v $c >/dev/null && exec $c; done"]) }
+        { icon: "mood", label: "Emoji", run: () => Quickshell.execDetached(["sh", "-c", "for c in gnome-characters smile wofi-emoji rofimoji emote; do command -v $c >/dev/null && exec $c; done"]) }
     ]
     property string hoverLabel: ""
     Timer { id: hoverClear; interval: 350; onTriggered: win.hoverLabel = "" }
@@ -179,12 +225,27 @@ PanelWindow {
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     spacing: 12
-                    AppIcon { size: 30; name: row.modelData.icon }
+                    AppIcon { visible: !!row.modelData.app; size: 30; name: row.modelData.app ?? "" }
+                    Icon {
+                        visible: !row.modelData.app
+                        Layout.preferredWidth: 30
+                        text: row.modelData.symbol ?? ""
+                        size: 24
+                        color: row.ListView.isCurrentItem ? Theme.primaryFg : Theme.fg
+                    }
                     Txt {
                         Layout.fillWidth: true
                         text: row.modelData.name
                         color: row.ListView.isCurrentItem ? Theme.primaryFg : Theme.fg
                         elide: Text.ElideRight
+                    }
+                    Txt {
+                        Layout.maximumWidth: row.width * 0.45
+                        visible: text !== ""
+                        text: row.modelData.sub
+                        color: row.ListView.isCurrentItem ? Theme.primaryFg : Theme.fgMuted
+                        font.pixelSize: Theme.textSmall
+                        elide: Text.ElideMiddle
                     }
                     Txt {
                         visible: row.ListView.isCurrentItem

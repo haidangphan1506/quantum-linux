@@ -69,6 +69,7 @@ ShellRoot {
             DockHost {}
             Lock {}
             Popups {}
+            NotifCenter {}
             Osd {}
             Screenshot {}
             Preview {}

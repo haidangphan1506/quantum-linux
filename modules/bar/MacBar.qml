@@ -280,10 +280,10 @@ Item {
         }
         Status { implicitHeight: 24; radius: 5 }
         // Fecha y hora en una sola línea, peso normal: «T7 31 thg 10  16:15»
-        // Solo informativo: clic no abre el panel (dashboard)
+        // Clic: Centro de notificaciones (como macOS)
         Item {
             id: clockBtn
-            MouseArea { id: clockHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+            MouseArea { id: clockHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Shell.toggleNotifCenter() }
             HoverTip {
                 target: clockBtn
                 hovered: clockHover.containsMouse
