@@ -48,6 +48,23 @@ Cấu hình Hyprland nằm ở `config/hypr/` (`hyprland.lua` nạp các module 
 `Ctrl+Shift+Esc` Task Manager · `Super+1..0` workspace · cử chỉ 3/4 ngón (touchpad).
 Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem `grep -rn IpcHandler .`).
 
+### Giống macOS (mới)
+
+| Tính năng | Cách dùng |
+|---|---|
+| Tự khoá, tắt màn hình, tự ngủ, khoá trước khi ngủ | Cài đặt → Màn hình khoá (mặc định: khoá sau 15 phút, tắt màn hình sau 20 phút, không tự ngủ) |
+| Spotlight: tính toán, đổi đơn vị (`10 km to mi`), tìm file, tìm web | `Super+Space` |
+| Trung tâm thông báo | bấm đồng hồ hoặc `Super+N` |
+| Bảng emoji · nhận chữ trong ảnh · thu phóng | `Super+Ctrl+Space` · `Super+Shift+T` · `Super+Alt+=` / `-` |
+| File trên desktop, widget, góc nóng | Cài đặt → Màn hình nền & Dock |
+| Độ phân giải, tần số quét, vị trí màn hình | Cài đặt → Màn hình |
+| Thời gian sử dụng (mặc định tắt), Trợ năng, Quyền riêng tư | thanh bên Cài đặt |
+| Người dùng, Chia sẻ (SSH, LocalSend, KDE Connect), Sao lưu | Cài đặt → Hệ thống |
+| Màn hình đăng nhập | `./install.sh --greeter` |
+
+Đã cài từ trước: chạy lại `./install.sh` để có gói mới, và chép `config/hypr` sang `~/.config/hypr` để có phím tắt mới.
+Chưa có: menu thật của ứng dụng trên thanh menu, cài đặt Ethernet/VPN, máy in, tường lửa.
+
 ### Trợ lý giọng nói
 
 Bấm `Super+D` rồi nói tiếng Việt; trợ lý trả lời thành tiếng, có phụ đề và linh vật diễn theo. Cùng phím đó: đang nghe thì

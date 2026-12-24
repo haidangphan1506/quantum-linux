@@ -132,6 +132,9 @@ vars.keybinds = {
     -- Screenshot vung chon (SUPER+S). Scratchpad "magic" cu da bo phim nay.
     { key = mainMod .. " + S", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-region.sh") },
 
+    -- Nhan chu trong anh (Live Text): chon vung -> chu duoc chep vao clipboard
+    { key = mainMod .. " + SHIFT + T", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/ocr-region.sh") },
+
     -- Quay man hinh (gpu-screen-recorder): bam de bat dau, bam lai de dung va luu ~/Videos/Recordings
     { key = mainMod .. " + SHIFT + R", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screen-record.sh") },            -- toan man hinh
     { key = mainMod .. " + ALT + R",   action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screen-record.sh --region") },   -- chon vung
