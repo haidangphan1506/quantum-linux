@@ -140,6 +140,10 @@ for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-stor
   run install -Dm644 "$REPO/assets/$d.desktop" "$HOME/.local/share/applications/$d.desktop"
   run install -Dm644 "$REPO/assets/$d.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$d.svg"
 done
+# icon «Cài đặt» giống macOS: lấy bánh răng của MacTahoe nếu theme đã cài (không có thì giữ icon riêng)
+for f in /usr/share/icons/MacTahoe*/apps/scalable/preferences-system.svg; do
+  if [[ -f "$f" ]]; then run install -Dm644 "$f" "$HOME/.local/share/icons/hicolor/scalable/apps/quantum-personalize.svg"; break; fi
+done
 # Quantum Store dùng icon App Store của MacTahoe (Icon=Appstore); không có theme đó thì dùng icon riêng trong hicolor
 run install -Dm644 "$REPO/assets/quantum-store.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/Appstore.svg"
 run gtk-update-icon-cache -qf "$HOME/.local/share/icons/hicolor" 2>/dev/null || true

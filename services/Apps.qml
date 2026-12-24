@@ -197,10 +197,31 @@ Singleton {
 
     // Quita de la barra las apps fijadas que no están instaladas y, si quedan pocas,
     // fija las instaladas más usadas. Se hace cuando el escaneo de .desktop terminó.
+    // los ajustes pueden leerse después de la lista de apps: limpiar entonces también
+    Connections {
+        target: Settings
+        function onLoadedChanged(): void { Qt.callLater(root.cleanPinned); }
+    }
+
     function cleanPinned(): void {
-        if (!root.packagesLoaded || DesktopEntries.applications.values.length === 0) return;
+        if (!Settings.loaded || !root.packagesLoaded || DesktopEntries.applications.values.length === 0) return;
         const before = (Settings.dock.pinned ?? []).slice();
-        let pins = before.filter(id => root.installed(id));
+        const nautilus = "org.gnome.Nautilus", files = "quantum-files";
+        // «Archivos» de Quantum Linux sustituye a Nautilus solo si está instalado
+        let wanted = before;
+        if (root.installed(files)) {
+            if (!Settings.ui.filesPinned && wanted.includes(nautilus) && !wanted.includes(files))
+                wanted = wanted.map(id => id === nautilus ? files : id);
+            if (!Settings.ui.filesPinned) Settings.setUi("filesPinned", true);
+        } else if (root.installed(nautilus)) {
+            wanted = wanted.map(id => id === files ? nautilus : id);
+            // versiones anteriores cambiaban Nautilus por «Archivos» aunque no existiera y
+            // luego lo quitaban: reponerlo una vez
+            if (Settings.ui.filesPinned && !Settings.ui.filesRestored && !wanted.includes(nautilus))
+                wanted = [nautilus].concat(wanted);
+            if (!Settings.ui.filesRestored) Settings.setUi("filesRestored", true);
+        }
+        let pins = wanted.filter(id => root.installed(id));
         if (pins.length < 3)
             for (const e of root.frequent(4))
                 if (pins.length < 4 && pins.indexOf(e.id) < 0) pins.push(e.id);

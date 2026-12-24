@@ -210,7 +210,7 @@ GridLayout {
             AppIcon {
                 id: icon
                 anchors.centerIn: parent
-                size: Math.round(38 * Theme.dockScale)
+                size: Math.round(44 * Theme.dockScale)
                 // kitty: icono de Terminal de macOS (el del tema trae el gato)
                 name: ["kitty", "kitty-open"].includes(btn.g.icon) ? "utilities-terminal" : btn.g.icon
                 opacity: (btn.running && btn.g.wins.every(w => Wm.isMinimized(w)) ? 0.6 : 1) * (btn.unpinHere ? 0.45 : 1)
@@ -269,11 +269,12 @@ GridLayout {
                 anchors.right: root.dock.pos === "right" ? parent.right : undefined
                 anchors.horizontalCenter: root.vertical ? undefined : parent.horizontalCenter
                 anchors.verticalCenter: root.vertical ? parent.verticalCenter : undefined
-                anchors.margins: 2
+                // en el margen de la barra, debajo del icono (que ocupa casi toda la celda)
+                anchors.margins: -2
                 // mientras abre (aún sin ventana) el punto parpadea suave, como el de macOS
                 visible: (btn.running || btn.launching) && Settings.dock.showIndicators
-                width: 5; height: 5
-                radius: 2.5
+                width: 4; height: 4
+                radius: 2
                 color: btn.focused ? Theme.fg : Theme.alpha(Theme.fg, 0.55)
                 SequentialAnimation on opacity {
                     running: btn.launching && !btn.running
@@ -320,7 +321,7 @@ GridLayout {
             ClippingRectangle {
                 anchors.centerIn: parent
                 width: Math.round(56 * Theme.dockScale)
-                height: Math.round(38 * Theme.dockScale)
+                height: Math.round(44 * Theme.dockScale)
                 radius: 6
                 color: Theme.alpha(Theme.fg, 0.1)
                 border.width: 1

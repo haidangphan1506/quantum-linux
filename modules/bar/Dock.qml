@@ -233,6 +233,8 @@ Variants {
 
         Card {
             id: card
+            // el dock dibuja su propio vidrio líquido más abajo: con el de Card encima salía un borde doble y grueso
+            glass: false
             width: dock.vertical ? dock.barH : (dock.full ? parent.width - 2 * dock.gap : row.implicitWidth + 12)
             height: dock.vertical ? (dock.full ? parent.height - 2 * dock.gap : row.implicitHeight + 16) : dock.barH
             x: dock.vertical ? (dock.pos === "left" ? dock.gap : parent.width - width - dock.gap)
@@ -336,12 +338,11 @@ Variants {
             // Apps en fila (horizontal) o en columna (vertical)
             readonly property bool startShown: Settings.dock.showStart
             readonly property bool searchShown: Settings.dock.showSearch
-            readonly property bool dividerShown: (Settings.dock.showStart || Settings.dock.showSearch)
             readonly property bool downloadsShown: Settings.dock.showDownloads
             readonly property bool dropSlotShown: cardDrop.containsDrag
             // elementos visibles de la fila (Inicio, Buscar, divisor, las apps, divisor, stacks, hueco al soltar,
             // descargas y papelera): GridLayout necesita el conteo
-            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + (dividerShown ? 1 : 0) + 1 + 2
+            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + 1 + 2
                                                          + stackRep.count + (dropSlotShown ? 1 : 0) + (downloadsShown ? 1 : 0))
 
             // soltar archivos o carpetas encima de la barra: se fijan junto a la papelera
@@ -367,7 +368,7 @@ Variants {
                 Behavior on x { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 rowSpacing: 6
-                columnSpacing: 6
+                columnSpacing: 2
 
                 DockButton {
                     visible: Settings.dock.showStart
@@ -378,7 +379,7 @@ Variants {
                     // icono de Launchpad de macOS: cuadro gris con la cuadrícula de colores
                     Image {
                         anchors.centerIn: parent
-                        width: Math.round(38 * Theme.dockScale); height: width
+                        width: Math.round(44 * Theme.dockScale); height: width
                         source: Quickshell.shellDir + "/assets/quantum-launchpad.svg"
                         sourceSize: Qt.size(128, 128)
                         smooth: true
@@ -388,17 +389,7 @@ Variants {
                     visible: Settings.dock.showSearch
                     tip: I18n.t("Buscar")
                     onClicked: Shell.toggleSpotlight()
-                    AppIcon { anchors.centerIn: parent; name: "system-search"; fallback: ""; glyph: "search"; size: Math.round(38 * Theme.dockScale) }
-                }
-                Rectangle {
-                    visible: (Settings.dock.showStart || Settings.dock.showSearch)
-                    Layout.leftMargin: dock.vertical ? 0 : 4
-                    Layout.rightMargin: dock.vertical ? 0 : 4
-                    Layout.topMargin: dock.vertical ? 4 : 0
-                    Layout.bottomMargin: dock.vertical ? 4 : 0
-                    implicitWidth: dock.vertical ? 28 : 1
-                    implicitHeight: dock.vertical ? 1 : 28
-                    color: Theme.alpha(Theme.fg, 0.14)
+                    AppIcon { anchors.centerIn: parent; name: "system-search"; fallback: ""; glyph: "search"; size: Math.round(44 * Theme.dockScale) }
                 }
                 Taskbar { id: taskbar; dock: dock }
                 // divisor y papelera al final, como en macOS (mismo estilo que el divisor de la barra de tareas)

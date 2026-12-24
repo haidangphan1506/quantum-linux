@@ -47,6 +47,7 @@ ShellRoot {
         Power.init();
         Backup.init();
         ScreenTime.init();
+        Apps.loadPackages();      // crea Apps ya: limpia y repone las apps fijadas en el dock
     }
 
     Splash {

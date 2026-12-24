@@ -39,7 +39,7 @@ Singleton {
         appearance: { mode: "light", dynamicColors: false, accent: "#6A5CFF", panelOpacity: 0.86, blur: true, textScale: 1.0,
                       glass: { bar: true, dock: true, panels: true, windows: false }, windowOpacity: 0.9 },
         layout: { chromeHidden: false, topBar: { floating: false, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
-        dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: true, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
+        dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: false, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
         clock: { format24h: true, showDate: true, showSeconds: false },
         lock: { left: ["weather", "fetch", "media"], right: ["stats", "notifs"], showNotifContent: false, city: "" },
         windows: { tiling: false, corners: "soft", animations: "normal", openAnimation: "zoom", minimizeAnimation: "zoom", buttonsLeft: false,
@@ -233,12 +233,8 @@ Singleton {
             // ventana (org.quickshell), que no tiene .desktop y nunca aparecía en la barra.
             if (pins.includes("org.quickshell") && !pins.includes("quantum-personalize"))
                 pins = pins.map(p => p === "org.quickshell" ? "quantum-personalize" : p);
-            // Archivos (quantum-files) reemplaza a Nautilus en la barra, una sola vez
-            if (!adapter.ui.filesPinned && pins.includes("org.gnome.Nautilus") && !pins.includes("quantum-files"))
-                pins = pins.map(p => p === "org.gnome.Nautilus" ? "quantum-files" : p);
             if (pins.join(",") !== (adapter.dock.pinned ?? []).join(","))
                 root.setPinned(pins);
-            if (!adapter.ui.filesPinned) root.setUi("filesPinned", true);
         }
 
         JsonAdapter {
@@ -337,7 +333,7 @@ Singleton {
             }
             property JsonObject dock: JsonObject {
                 // apps fijadas en la barra de tareas (ids de .desktop)
-                property var pinned: ["quantum-files", "firefox", "kitty", "quantum-center", "quantum-personalize"]
+                property var pinned: ["org.gnome.Nautilus", "firefox", "kitty", "quantum-personalize"]
                 property string position: "bottom"       // bottom | top | left | right
                 property string style: "liquid"         // liquid | classic: aspecto del dock (liquid = vidrio líquido estilo macOS)
                 property string minimizeEffect: "genie"  // genie | scale: cómo se minimiza y restaura una ventana (minimize.lua + GenieFx)
@@ -345,7 +341,7 @@ Singleton {
                 property string align: "center"          // center | left
                 property string size: "medium"           // small | medium | large
                 property bool autohide: false
-                property bool showSearch: true
+                property bool showSearch: false
                 property bool showStart: true
                 property bool showTray: true
                 property bool showUpdates: true
@@ -436,6 +432,7 @@ Singleton {
             }
             property JsonObject ui: JsonObject {
                 property bool filesPinned: false         // ya se cambió Nautilus por Archivos en la barra
+                property bool filesRestored: false       // ya se repuso el gestor de archivos perdido
                 property bool advanced: false
                 property string style: "quantum"
                 property string page: "general"

@@ -34,6 +34,6 @@ DockButton {
         name: root.full ? "user-trash-full" : "user-trash"
         fallback: "user-trash"
         glyph: "delete"
-        size: Math.round(38 * Theme.dockScale)
+        size: Math.round(44 * Theme.dockScale)
     }
 }
