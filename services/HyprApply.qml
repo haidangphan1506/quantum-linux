@@ -173,14 +173,20 @@ void main() {
     Process { running: true; command: ["mkdir", "-p", root.cacheDir] }
 
     // ------------------------------------------------------------- pantallas
-    // Escala elegida en Pantallas: se aplica al iniciar y al reconectar el monitor
-    function applyScale(name: string, scale: real): void {
-        hypr(`hl.monitor({ output = "${name}", mode = "preferred", position = "auto", scale = ${num(scale)} })`);
+    // Lo elegido en Pantallas (resolución, escala, posición): se aplica al iniciar y al
+    // reconectar el monitor. `o` sustituye lo guardado (para probar antes de confirmar).
+    function applyMonitor(name: string, o: var): void {
+        const mode = o?.mode ?? (d.modes ?? {})[name] ?? "preferred";
+        const scale = o?.scale ?? (d.scales ?? {})[name] ?? 0;
+        const place = o?.place ?? (d.places ?? {})[name] ?? "";
+        const mirror = place.startsWith("mirror:") ? place.slice(7) : "";
+        const position = place && !mirror ? "auto-" + place : "auto";
+        hypr(`hl.monitor({ output = "${name}", mode = "${mode}", position = "${position}", scale = ${scale > 0 ? num(scale) : '"auto"'}`
+             + (mirror ? `, mirror = "${mirror}"` : "") + ` })`);
     }
     function applyScales(): void {
-        const sc = d.scales ?? {};
-        for (const n of Object.keys(sc))
-            if (sc[n] > 0) applyScale(n, sc[n]);
+        const names = new Set([].concat(Object.keys(d.scales ?? {}), Object.keys(d.modes ?? {}), Object.keys(d.places ?? {})));
+        for (const n of names) applyMonitor(n, null);
     }
 
     // ---------------------------------------- ventanas y apps (solo al cambiar)

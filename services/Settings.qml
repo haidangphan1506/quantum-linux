@@ -299,6 +299,8 @@ Singleton {
                 property real gamma: 1.0                 // 0.5..2
                 property real saturation: 1.0            // 0..2 (filtro de Wayfire si no es 1)
                 property var scales: ({})                // escala elegida por pantalla { "eDP-1": 1.25 } (HyprApply)
+                property var modes: ({})                 // resolución y frecuencia { "DP-1": "2560x1440@165.00" }
+                property var places: ({})                // { "HDMI-A-1": "left" | "right" | "up" | "down" | "mirror:eDP-1" }
             }
             // Mouse y touchpad (van a la sección [input] de wayfire.ini)
             property JsonObject mouse: JsonObject {
