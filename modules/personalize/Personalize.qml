@@ -42,6 +42,7 @@ Scope {
                 { id: "sounds", g: 2, t: I18n.t("Sound"), h: I18n.t("Efectos de sonido, salida y entrada."), i: "volume_up", k: "#FF2D55", c: soundsPage },
                 { id: "general", g: 3, t: I18n.t("General"), ht: I18n.t("Appearance"), h: I18n.t("Apariencia, color de acento y barras de desplazamiento."), i: "settings", k: "#8E8E93", c: generalPage },
                 { id: "system", g: 3, t: I18n.t("System"), h: I18n.t("Acerca de, actualizaciones, almacenamiento, idioma, fecha y hora."), i: "computer", k: "#8E8E93", c: systemPage },
+                { id: "disk", g: 3, t: I18n.t("Detalles del disco"), h: I18n.t("Discos, particiones y espacio libre de cada volumen."), i: "hard_drive", k: "#5856D6", c: diskPage },
                 { id: "appearance", g: 3, t: I18n.t("Appearance"), h: I18n.t("Modo claro u oscuro, color de acento, vidrio, íconos y texto."), i: "contrast", k: "#3A3A3C", c: appearancePage },
                 { id: "desktop", g: 4, t: I18n.t("Desktop & Dock"), h: I18n.t("Dock, barra de tareas, navegador predeterminado y ventanas."), i: "dock_to_bottom", k: "#3A3A3C", c: desktopPage },
                 { id: "display", g: 4, t: I18n.t("Displays"), h: I18n.t("Tamaño del texto, brillo, Night Shift y color."), i: "light_mode", k: "#007AFF", c: displayPage },
@@ -98,6 +99,7 @@ Scope {
             Component { id: aboutPage; AboutPage {} }
             Component { id: updatePage; SoftwareUpdatePage {} }
             Component { id: storagePage; StoragePage {} }
+            Component { id: diskPage; DiskPage {} }
             Component { id: loginPage; LoginItemsPage {} }
             Component { id: languagePage; LanguagePage {} }
             Component { id: dateTimePage; DateTimePage {} }

@@ -1379,6 +1379,17 @@ var en = {
     "Nunca puede leer archivos, ejecutar comandos, borrar nada ni apagar el equipo.": "It can never read files, run commands, delete anything or shut down the computer.",
     "Permitir acciones": "Allow actions",
     "Volumen, brillo, música, abrir apps y ajustes, modo oscuro. Bloquear, apagar Wi-Fi o Bluetooth y el modo juego piden confirmación con el ratón.": "Volume, brightness, music, opening apps and settings, dark mode. Locking, turning off Wi-Fi or Bluetooth and game mode ask for a click.",
+    "Detalles del disco": "Disk Details",
+    "Discos, particiones y espacio libre de cada volumen.": "Disks, partitions and free space on each volume.",
+    "Leyendo discos…": "Reading disks…",
+    "No se encontraron discos.": "No disks found.",
+    "Extraíble": "Removable",
+    "Sin particionar": "Unpartitioned",
+    "Memoria de intercambio (swap)": "Swap",
+    "Sin montar": "Not mounted",
+    "Inodos": "Inodes",
+    "Montado en": "Mounted at",
+    "Volver a leer": "Refresh"
 };
 
 var vi = {
@@ -2758,4 +2769,15 @@ var vi = {
     "Nunca puede leer archivos, ejecutar comandos, borrar nada ni apagar el equipo.": "Trợ lý không bao giờ đọc file, chạy lệnh, xoá gì hay tắt máy được.",
     "Permitir acciones": "Cho phép thao tác",
     "Volumen, brillo, música, abrir apps y ajustes, modo oscuro. Bloquear, apagar Wi-Fi o Bluetooth y el modo juego piden confirmación con el ratón.": "Âm lượng, độ sáng, nhạc, mở ứng dụng và cài đặt, chế độ tối. Khoá máy, tắt wifi hay bluetooth và chế độ trò chơi phải bấm chuột xác nhận.",
+    "Detalles del disco": "Chi tiết ổ đĩa",
+    "Discos, particiones y espacio libre de cada volumen.": "Ổ đĩa, phân vùng và dung lượng trống của từng phân vùng.",
+    "Leyendo discos…": "Đang đọc ổ đĩa…",
+    "No se encontraron discos.": "Không tìm thấy ổ đĩa.",
+    "Extraíble": "Tháo rời được",
+    "Sin particionar": "Chưa phân vùng",
+    "Memoria de intercambio (swap)": "Bộ nhớ hoán đổi (swap)",
+    "Sin montar": "Chưa gắn",
+    "Inodos": "Inode",
+    "Montado en": "Gắn tại",
+    "Volver a leer": "Làm mới"
 };
