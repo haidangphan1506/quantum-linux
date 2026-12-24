@@ -57,6 +57,8 @@ Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem 
 | Trung tâm thông báo | bấm đồng hồ hoặc `Super+N` |
 | Bảng emoji · nhận chữ trong ảnh · thu phóng | `Super+Ctrl+Space` · `Super+Shift+T` · `Super+Alt+=` / `-` |
 | File trên desktop, widget, góc nóng | Cài đặt → Màn hình nền & Dock |
+| Desktop: kéo thả (vào thư mục), khoanh chọn nhiều file, kéo widget, menu chuột phải (thư mục mới, dán, đổi hình nền) | trực tiếp trên desktop |
+| Desktop, bàn phím: đổi tên · thùng rác · xem nhanh · sao chép/cắt/dán | `Enter` · `Delete` · `Space` · `Ctrl+C/X/V` |
 | Độ phân giải, tần số quét, vị trí màn hình | Cài đặt → Màn hình |
 | Thời gian sử dụng (mặc định tắt), Trợ năng, Quyền riêng tư | thanh bên Cài đặt |
 | Người dùng, Chia sẻ (SSH, LocalSend, KDE Connect), Sao lưu | Cài đặt → Hệ thống |

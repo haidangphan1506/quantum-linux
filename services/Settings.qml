@@ -416,6 +416,8 @@ Singleton {
             property JsonObject desktop: JsonObject {
                 property bool icons: true
                 property var widgets: []                 // calendar | weather | media | stats
+                property var widgetPos: ({})             // { id: [x, y] } de los widgets movidos
+                property var positions: ({})             // { nombre: [columna desde la derecha, fila] }
             }
             // Esquinas activas: "" | overview | launchpad | notifications | lock | screensaver | screenoff
             property JsonObject corners: JsonObject {

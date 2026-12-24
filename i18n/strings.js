@@ -1484,7 +1484,14 @@ var en = {
     "Crear una cuenta": "Create an account",
     "Crear…": "Create…",
     "Actualizar la lista": "Refresh the list",
-    "La copia de seguridad falló": "The backup failed"
+    "La copia de seguridad falló": "The backup failed",
+    "Carpeta sin título": "untitled folder",
+    "Renombrar": "Rename",
+    "Nueva carpeta": "New Folder",
+    "Ordenar iconos": "Clean Up",
+    "Recolocar widgets": "Reset widget positions",
+    "Cambiar el fondo de pantalla…": "Change Wallpaper…",
+    "Opciones del escritorio…": "Desktop Options…"
 };
 
 var vi = {
@@ -2969,5 +2976,12 @@ var vi = {
     "Crear una cuenta": "Tạo tài khoản",
     "Crear…": "Tạo…",
     "Actualizar la lista": "Cập nhật danh sách",
-    "La copia de seguridad falló": "Sao lưu thất bại"
+    "La copia de seguridad falló": "Sao lưu thất bại",
+    "Carpeta sin título": "Thư mục chưa đặt tên",
+    "Renombrar": "Đổi tên",
+    "Nueva carpeta": "Thư mục mới",
+    "Ordenar iconos": "Sắp xếp biểu tượng",
+    "Recolocar widgets": "Đặt lại vị trí widget",
+    "Cambiar el fondo de pantalla…": "Đổi hình nền…",
+    "Opciones del escritorio…": "Tuỳ chọn desktop…"
 };
