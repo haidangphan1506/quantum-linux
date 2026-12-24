@@ -91,6 +91,8 @@ ShellRoot {
             // Mochi, linh vật nổi trên desktop
             Buddy {}
             HotCorners {}
+            DesktopIcons {}
+            Widgets {}
             // Trợ lý giọng nói (Super+D)
             AssistantPanel {}
         }
