@@ -15,11 +15,16 @@ hl.config({
         },
 
         blur = {
-            enabled   = true,
-            size      = 10,     -- mo dam nhu kinh macOS
-            passes    = 3,
-            vibrancy  = 0.1696,
-            noise     = 0.02,
+            -- Liquid Glass nhu macOS: nhoe sau, mau phia sau duoc day ruc len (vibrancy), it nhieu hat
+            enabled           = true,
+            size              = 9,
+            passes            = 4,
+            vibrancy          = 0.55,
+            vibrancy_darkness = 0.2,
+            brightness        = 1.0,
+            contrast          = 1.05,
+            noise             = 0.008,
+            popups            = true,
         },
     },
 })
@@ -118,3 +123,20 @@ hl.layer_rule({
     blur  = true,
     ignore_alpha = 0.05,
 })
+
+-- Cac lop con lai dung kinh cua shell (truoc day Spotlight khong duoc lam mo)
+for _, rule in ipairs({
+    { ns = "spotlight", alpha = 0.05 },
+    { ns = "stack",     alpha = 0.05 },
+    { ns = "stage",     alpha = 0.05 },
+    { ns = "reboot",    alpha = 0.15 },
+    { ns = "screenshot", alpha = 0.05 },
+    { ns = "desktop",   alpha = 0.2 },   -- chi mo sau widget va menu, khong mo quanh chu cua icon
+}) do
+    hl.layer_rule({
+        name  = "blur-quantum-" .. rule.ns,
+        match = { namespace = "^quantum-" .. rule.ns .. "$" },
+        blur  = true,
+        ignore_alpha = rule.alpha,
+    })
+end

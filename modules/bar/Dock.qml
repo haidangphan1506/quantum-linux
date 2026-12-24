@@ -233,8 +233,7 @@ Variants {
 
         Card {
             id: card
-            // el dock dibuja su propio vidrio líquido más abajo: con el de Card encima salía un borde doble y grueso
-            glass: false
+            glass: dock.liquid && dock.floating
             width: dock.vertical ? dock.barH : (dock.full ? parent.width - 2 * dock.gap : row.implicitWidth + 12)
             height: dock.vertical ? (dock.full ? parent.height - 2 * dock.gap : row.implicitHeight + 16) : dock.barH
             x: dock.vertical ? (dock.pos === "left" ? dock.gap : parent.width - width - dock.gap)
@@ -243,24 +242,10 @@ Variants {
                              : (dock.pos === "top" ? dock.gap : parent.height - height - dock.gap)
             // bo góc kiểu macOS: hình chữ nhật bo ~34% chiều cao (không phải viên thuốc)
             radius: dock.floating ? Math.round(dock.barH * 0.34) : 0
-            // Vidrio como el dock de macOS: tinte NEUTRO (blanco, no el color del tema), muy
-            // translucido; el blur de Hyprland (layer quantum-dock) hace el resto.
-            color: Theme.dark ? Qt.rgba(0.82, 0.82, 0.86, 0.08) : Qt.rgba(1, 1, 1, 0.16)
-            border.width: dock.floating ? 1 : 0
-            // borde de luz: un reflejo blanco fino alrededor del vidrio
+            // el material (canto de luz y brillo) lo pone Card/Glass; aquí solo el tinte
+            color: Theme.dockTint
+            border.width: dock.floating && !dock.liquid ? 1 : 0
             border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.65)
-            // reflejo interior: luz suave arriba que se desvanece abajo (como el vidrio de macOS)
-            Rectangle {
-                visible: dock.floating
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: parent.radius - 1
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.06 : 0.12) }
-                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.02) }
-                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.04 : 0.08) }
-                }
-            }
             // Ẩn/hiện al pasar el mouse: un valor 0..1 controla deslizar + opacidad + escala.
             // Hiện: bulle un poco (OutBack cuando flota). Ocultar: más rápido, acelerando (InCubic).
             property real reveal: dock.shown && dock.revealed ? 1 : 0
@@ -288,38 +273,6 @@ Variants {
                 onHoveredChanged: {
                     if (hovered) { revealTimer.stop(); dock.hovering = true; }
                     else { revealTimer.interval = 250; revealTimer.restart(); }
-                }
-            }
-
-            // Vidrio líquido (macOS): borde de luz doble, brillo especular que cae desde el borde de luz
-            // y una sombra suave en el lado opuesto. La translucidez y el desenfoque los pone Hyprland (blur-quantum-dock).
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                border.width: 1.5
-                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.32 : 0.75)
-            }
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                anchors.margins: 2
-                radius: Math.max(0, parent.radius - 2)
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.07 : 0.3)
-            }
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                anchors.margins: 2
-                radius: Math.max(0, parent.radius - 2)
-                gradient: Gradient {
-                    orientation: dock.vertical ? Gradient.Horizontal : Gradient.Vertical
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.2 : 0.5) }
-                    GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.03) }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.16 : 0.04) }
                 }
             }
 

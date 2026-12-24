@@ -82,12 +82,18 @@ Singleton {
     readonly property real panelOpacity: Settings.appearance?.panelOpacity ?? 0.86
     // Vidrio estilo Control Center de macOS: fondo muy translúcido (con blur de Hyprland,
     // layer «quantum-panel») y casillas de vidrio claro encima
-    readonly property color glassPanel: alpha(surface, dark ? 0.5 : 0.45)
+    readonly property color glassPanel: alpha(surface, frosted ? (dark ? 0.42 : 0.38) : (dark ? 0.82 : 0.85))
+    // barra de menús y dock: casi transparentes con desenfoque; sin él, casi opacos para leerse
+    readonly property color barTint: alpha(surface, frosted ? (dark ? 0.34 : 0.48) : (dark ? 0.85 : 0.88))
+    readonly property color dockTint: frosted ? (dark ? Qt.rgba(0.14, 0.14, 0.17, 0.26) : Qt.rgba(1, 1, 1, 0.22))
+                                              : alpha(surface, dark ? 0.8 : 0.82)
     readonly property color glassTile: dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.5)
     readonly property color glassTileHover: dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.68)
     readonly property color glassBorder: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.55)
     // vidrio líquido (estilo macOS Tahoe): borde de luz y brillo en los paneles (componente Glass)
     readonly property bool liquid: Settings.appearance?.liquid ?? true
+    // Liquid Glass de verdad: translúcido y con el desenfoque del compositor detrás
+    readonly property bool frosted: liquid && (Settings.appearance?.blur ?? true)
     // Efecto vidrio: opacidad de cada parte (bar, dock, panels); sin vidrio, casi opaca
     function glassOpacity(kind: string): real {
         return (Settings.appearance?.glass?.[kind] ?? true) ? panelOpacity : 0.97;
