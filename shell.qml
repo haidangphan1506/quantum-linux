@@ -32,6 +32,7 @@ import "modules/preview"
 import "modules/stage"
 import "modules/buddy"
 import "modules/assistant"
+import "modules/desktop"
 
 // Quantum Shell: el escritorio de Quantum Linux.
 // Primero aparece la pantalla de carga (liviana) y el resto se carga de fondo, sin
@@ -41,7 +42,10 @@ ShellRoot {
     readonly property bool hyprApply: HyprApply.inputLua !== ""
 
     // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
-    Component.onCompleted: Health.check();
+    Component.onCompleted: {
+        Health.check();
+        Power.init();
+    }
 
     Splash {
         desktopReady: desktop.item !== null
@@ -85,6 +89,7 @@ ShellRoot {
             StageManager {}
             // Mochi, linh vật nổi trên desktop
             Buddy {}
+            HotCorners {}
             // Trợ lý giọng nói (Super+D)
             AssistantPanel {}
         }

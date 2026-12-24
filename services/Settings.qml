@@ -27,6 +27,10 @@ Singleton {
     property alias apps: adapter.apps
     property alias screensaver: adapter.screensaver
     property alias power: adapter.power
+    property alias assistant: adapter.assistant
+    property alias desktop: adapter.desktop
+    property alias corners: adapter.corners
+    property alias backup: adapter.backup
 
     // Valores de fábrica de todo lo visual (= estilo «Quantum»). Los estilos se
     // aplican encima de esto, así un estilo siempre se ve igual.
@@ -117,7 +121,7 @@ Singleton {
         if (adapter[section] === undefined)
             return;
         adapter[section][key] = value;
-        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant"].includes(section))   // no son parte de los estilos
+        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant", "desktop", "corners", "backup"].includes(section))   // no son parte de los estilos
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -144,7 +148,7 @@ Singleton {
         for (const sec of Object.keys(obj))
             if (adapter[sec] !== undefined && typeof obj[sec] === "object")
                 _merge(adapter[sec], obj[sec]);
-        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant"].includes(k)))
+        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant", "desktop", "corners", "backup"].includes(k)))
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -391,6 +395,11 @@ Singleton {
             // Batería: «Modo de bajo consumo» como en macOS (lo aplica HyprApply con power-profiles-daemon)
             property JsonObject power: JsonObject {
                 property string lowPower: "never"        // never | always | battery | adapter
+                // inactividad, en segundos (0 = nunca); lo vigila tools/idle
+                property int lockAfter: 900
+                property int screenOffAfter: 1200
+                property int sleepAfter: 0
+                property bool lockOnSleep: true          // bloquear antes de suspender (scripts/sleep-lock.sh)
             }
             // Sonidos del sistema
             property JsonObject sounds: JsonObject {
@@ -399,6 +408,23 @@ Singleton {
                 property bool startup: true
                 property real volume: 0.6
                 property bool volumeFeedback: true       // sonar al cambiar el volumen
+            }
+            // Escritorio: iconos de la carpeta Escritorio y widgets
+            property JsonObject desktop: JsonObject {
+                property bool icons: true
+                property var widgets: []                 // calendar | weather | media | stats
+            }
+            // Esquinas activas: "" | overview | launchpad | notifications | lock | screensaver | screenoff
+            property JsonObject corners: JsonObject {
+                property string topLeft: ""
+                property string topRight: ""
+                property string bottomLeft: ""
+                property string bottomRight: ""
+            }
+            // Copias de seguridad (scripts/backup.sh)
+            property JsonObject backup: JsonObject {
+                property string dest: ""
+                property bool auto: false                // una vez al día
             }
             property JsonObject ui: JsonObject {
                 property bool filesPinned: false         // ya se cambió Nautilus por Archivos en la barra

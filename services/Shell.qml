@@ -19,6 +19,7 @@ Singleton {
     property bool activityOpen: false
     property bool aboutOpen: false
     property bool gameMode: false
+    property bool notifCenterOpen: false
     property bool stageManager: false   // lo actualiza StageManager.qml
 
     // Cử chỉ vuốt 3 ngón dọc (Hyprland -> IPC `shell swipe up|down`):
@@ -55,6 +56,7 @@ Singleton {
         clipboardOpen = false;
         spotlightOpen = false;
         controlCenterOpen = false;
+        notifCenterOpen = false;
         sessionOpen = false;
         wallpapersOpen = false;
         wifiPage = false;
@@ -77,6 +79,16 @@ Singleton {
         const opening = !controlCenterOpen;
         closeAll();
         controlCenterOpen = opening;
+    }
+
+    function toggleNotifCenter(): void {
+        const opening = !notifCenterOpen;
+        closeAll();
+        notifCenterOpen = opening;
+    }
+
+    function screenPower(on: bool): void {
+        Quickshell.execDetached(["hyprctl", "eval", `hl.dispatch(hl.dsp.dpms({ action = "${on ? "enable" : "disable"}" }))`]);
     }
 
     // Abre el centro de control en la página de redes Wi-Fi.
@@ -187,6 +199,7 @@ Singleton {
         function preview(file: string): void { root.preview(file); }
         function clipboard(): void { root.toggleClipboard(); }
         function controlCenter(): void { root.toggleControlCenter(); }
+        function notifications(): void { root.toggleNotifCenter(); }
         function wifi(): void { root.openWifi(); }
         function bluetooth(): void { root.openBluetooth(); }
         function session(): void { root.toggleSession(); }
