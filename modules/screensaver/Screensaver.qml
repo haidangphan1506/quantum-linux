@@ -32,6 +32,7 @@ Scope {
     // La inactividad la detecta un proceso aparte (tools/idle/shell.qml): IdleMonitor
     // revienta Quickshell al destruirse (cada recarga / al salir). Aquí solo se arranca.
     property bool isIdle: false
+    onIsIdleChanged: Shell.away = isIdle
     Process {
         running: true
         command: ["qs", "-p", Quickshell.shellDir + "/tools/idle/shell.qml", "-n", "-d"]

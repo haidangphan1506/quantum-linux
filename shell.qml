@@ -45,6 +45,8 @@ ShellRoot {
     Component.onCompleted: {
         Health.check();
         Power.init();
+        Backup.init();
+        ScreenTime.init();
     }
 
     Splash {

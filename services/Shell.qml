@@ -20,6 +20,7 @@ Singleton {
     property bool aboutOpen: false
     property bool gameMode: false
     property bool notifCenterOpen: false
+    property bool away: false             // sin usar el equipo (lo actualiza Screensaver.qml)
     property bool stageManager: false   // lo actualiza StageManager.qml
 
     // Cử chỉ vuốt 3 ngón dọc (Hyprland -> IPC `shell swipe up|down`):

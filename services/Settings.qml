@@ -31,6 +31,7 @@ Singleton {
     property alias desktop: adapter.desktop
     property alias corners: adapter.corners
     property alias backup: adapter.backup
+    property alias privacy: adapter.privacy
 
     // Valores de fábrica de todo lo visual (= estilo «Quantum»). Los estilos se
     // aplican encima de esto, así un estilo siempre se ve igual.
@@ -121,7 +122,7 @@ Singleton {
         if (adapter[section] === undefined)
             return;
         adapter[section][key] = value;
-        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant", "desktop", "corners", "backup"].includes(section))   // no son parte de los estilos
+        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant", "desktop", "corners", "backup", "privacy"].includes(section))   // no son parte de los estilos
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -148,7 +149,7 @@ Singleton {
         for (const sec of Object.keys(obj))
             if (adapter[sec] !== undefined && typeof obj[sec] === "object")
                 _merge(adapter[sec], obj[sec]);
-        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant", "desktop", "corners", "backup"].includes(k)))
+        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant", "desktop", "corners", "backup", "privacy"].includes(k)))
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -427,6 +428,9 @@ Singleton {
             property JsonObject backup: JsonObject {
                 property string dest: ""
                 property bool auto: false                // una vez al día
+            }
+            property JsonObject privacy: JsonObject {
+                property bool screenTime: false          // registrar tiempo de uso (services/ScreenTime)
             }
             property JsonObject ui: JsonObject {
                 property bool filesPinned: false         // ya se cambió Nautilus por Archivos en la barra

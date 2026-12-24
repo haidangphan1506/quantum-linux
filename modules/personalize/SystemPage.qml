@@ -21,6 +21,11 @@ ColumnLayout {
         NavRow { title: page.titleOf("storage"); icon: "hard_drive"; iconColor: "#8E8E93"; onClicked: page.host.go("storage") }
     }
     Group {
+        NavRow { title: page.titleOf("users"); icon: "group"; iconColor: "#8E8E93"; onClicked: page.host.go("users") }
+        NavRow { title: page.titleOf("sharing"); icon: "share"; iconColor: "#8E8E93"; onClicked: page.host.go("sharing") }
+        NavRow { title: page.titleOf("backup"); icon: "history"; iconColor: "#34C759"; onClicked: page.host.go("backup") }
+    }
+    Group {
         NavRow { title: page.titleOf("login"); icon: "list"; iconColor: "#8E8E93"; onClicked: page.host.go("login") }
     }
     Group {

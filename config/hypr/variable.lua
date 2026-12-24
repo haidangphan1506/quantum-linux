@@ -42,7 +42,16 @@ end
 
 -- Each entry: { key = "<bind string>", action = <hl.dsp dispatcher>, opts = <optional hl.bind opts> }
 -- Consumed by hyprlands/keybinds.lua, which just loops over this list and calls hl.bind.
+-- Zoom de accesibilidad: amplía alrededor del puntero (cursor:zoom_factor, 1 = normal)
+local zoom = 1
+local function zoom_by(step)
+    zoom = math.max(1, math.min(5, zoom + step))
+    hl.config({ cursor = { zoom_factor = zoom } })
+end
+
 vars.keybinds = {
+    { key = mainMod .. " + ALT + equal", action = function() zoom_by(0.5) end, opts = { repeating = true } },
+    { key = mainMod .. " + ALT + minus", action = function() zoom_by(-0.5) end, opts = { repeating = true } },
     -- Mo terminal (kitty + fish)
     { key = mainMod .. " + RETURN",         action = hl.dsp.exec_cmd(vars.terminal) },
     { key = "CTRL + ALT + T",               action = hl.dsp.exec_cmd(vars.terminal) },
