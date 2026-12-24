@@ -14,6 +14,10 @@ GridLayout {
     id: root
 
     required property var dock
+    // El dock tiene dos filas: «lead» solo con el Finder (delante de Launchpad) y la otra con el resto
+    property bool lead: false
+    readonly property var groups: Wm.groups.filter(g => (g.id === Wm.finderId) === lead)
+    readonly property var minimized: lead ? [] : Wm.minimizedItems
     readonly property bool vertical: dock.vertical
     // hacia afuera del dock (el lado del borde): -1 = izquierda o arriba, +1 = derecha o abajo
     readonly property real outSign: dock.pos === "bottom" || dock.pos === "left" ? -1 : 1
@@ -28,7 +32,7 @@ GridLayout {
     // contra estas posiciones fijas (no contra la posición ya ampliada), así no se realimenta al crecer
     readonly property real baseSize: Math.round(50 * Theme.dockScale)
     function baseCenter(i: int): real {
-        const gs = Wm.groups;
+        const gs = root.groups;
         let p = i * (baseSize + (vertical ? rowSpacing : columnSpacing));
         for (let k = 1; k <= i; k++) if (gs[k] && !gs[k].pinned && gs[k - 1].pinned) p += 12;   // divisor entre fijadas y abiertas
         return p + baseSize / 2;
@@ -77,7 +81,7 @@ GridLayout {
 
     Repeater {
         id: rep
-        model: Wm.groups
+        model: root.groups
 
         DockButton {
             id: btn
@@ -98,7 +102,8 @@ GridLayout {
             active: focused
             flat: true
             // divisor entre las apps fijadas y las que solo estan abiertas (como macOS)
-            readonly property bool firstUnpinned: index > 0 && !g.pinned && Wm.groups[index - 1].pinned
+            readonly property bool firstUnpinned: !root.lead && !g.pinned
+                && (index > 0 ? root.groups[index - 1].pinned : Wm.finderId !== "")
             Layout.leftMargin: firstUnpinned && !root.vertical ? 12 : 0
             Layout.topMargin: firstUnpinned && root.vertical ? 12 : 0
             Rectangle {
@@ -116,7 +121,7 @@ GridLayout {
             onShownChanged: if (shown) launching = false
 
             // reordenar arrastrando: el que se arrastra sigue al mouse y los demás se corren
-            draggable: true
+            draggable: !root.lead   // como en macOS, el Finder no se mueve ni se quita
             z: dragging ? 10 : 0
             // al soltar fuera de la barra, una app fijada se quita; si no, se reordena
             readonly property bool unpinHere: btn.index === root.dragFrom && root.unpinning
@@ -134,7 +139,8 @@ GridLayout {
                 const unpin = root.unpinning;
                 root.resetDrag();
                 if (unpin) Wm.togglePin(id);
-                else if (to !== from) Wm.moveGroup(id, to);
+                // «to» cuenta dentro de esta fila: pasarlo al índice entre todas las apps
+                else if (to !== from) Wm.moveGroup(id, Wm.groups.findIndex(x => x.id === root.groups[to].id));
             }
             transform: Translate {
                 id: shift
@@ -289,7 +295,7 @@ GridLayout {
 
     // Ventanas minimizadas: a la derecha (abajo, en vertical) de un divisor, un icono por ventana (clic = restaurar)
     Rectangle {
-        visible: Wm.minimizedItems.length > 0
+        visible: root.minimized.length > 0
         Layout.leftMargin: root.vertical ? 0 : 6
         Layout.rightMargin: root.vertical ? 0 : 4
         Layout.topMargin: root.vertical ? 6 : 0
@@ -300,7 +306,7 @@ GridLayout {
     }
     Repeater {
         id: minRep
-        model: Wm.minimizedItems
+        model: root.minimized
 
         DockButton {
             id: mbtn

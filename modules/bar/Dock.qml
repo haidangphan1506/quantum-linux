@@ -342,7 +342,7 @@ Variants {
             readonly property bool dropSlotShown: cardDrop.containsDrag
             // elementos visibles de la fila (Inicio, Buscar, divisor, las apps, divisor, stacks, hueco al soltar,
             // descargas y papelera): GridLayout necesita el conteo
-            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + 1 + 2
+            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + (finder.visible ? 1 : 0) + 1 + 2
                                                          + stackRep.count + (dropSlotShown ? 1 : 0) + (downloadsShown ? 1 : 0))
 
             // soltar archivos o carpetas encima de la barra: se fijan junto a la papelera
@@ -367,9 +367,10 @@ Variants {
                     : (card.height - height) / 2
                 Behavior on x { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-                rowSpacing: 6
+                rowSpacing: 2
                 columnSpacing: 2
 
+                Taskbar { id: finder; dock: dock; lead: true; visible: Wm.finderId !== "" }
                 DockButton {
                     visible: Settings.dock.showStart
                     tip: "Launchpad"

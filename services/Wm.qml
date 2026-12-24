@@ -54,6 +54,9 @@ Singleton {
     // demás abiertas. Cada grupo: { id, name, icon, entry, pinned, wins }.
     // Se cachea y solo se recalcula cuando cambia el estado real (evita parpadeo).
     property var groups: []
+    // El gestor de archivos fijado hace de «Finder»: va el primero del dock, delante de Launchpad
+    readonly property var fileManagers: ["quantum-files", "org.gnome.Nautilus", "thunar", "org.xfce.thunar", "Thunar"]
+    readonly property string finderId: fileManagers.find(id => groups.some(g => g.pinned && g.id === id)) ?? ""
     // true mientras se arrastra un icono del dock: recalcular recrearía los botones a mitad del arrastre;
     // los cambios quedan pendientes y se aplican al soltar
     property bool holdGroups: false
