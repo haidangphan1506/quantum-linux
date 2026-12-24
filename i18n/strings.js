@@ -1491,7 +1491,8 @@ var en = {
     "Ordenar iconos": "Clean Up",
     "Recolocar widgets": "Reset widget positions",
     "Cambiar el fondo de pantalla…": "Change Wallpaper…",
-    "Opciones del escritorio…": "Desktop Options…"
+    "Opciones del escritorio…": "Desktop Options…",
+    "Ajustes de sonido…": "Sound Settings…"
 };
 
 var vi = {
@@ -2983,5 +2984,6 @@ var vi = {
     "Ordenar iconos": "Sắp xếp biểu tượng",
     "Recolocar widgets": "Đặt lại vị trí widget",
     "Cambiar el fondo de pantalla…": "Đổi hình nền…",
-    "Opciones del escritorio…": "Tuỳ chọn desktop…"
+    "Opciones del escritorio…": "Tuỳ chọn desktop…",
+    "Ajustes de sonido…": "Cài đặt âm thanh…"
 };

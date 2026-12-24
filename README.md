@@ -55,6 +55,7 @@ Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem 
 | Tự khoá, tắt màn hình, tự ngủ, khoá trước khi ngủ | Cài đặt → Màn hình khoá (mặc định: khoá sau 15 phút, tắt màn hình sau 20 phút, không tự ngủ) |
 | Spotlight: tính toán, đổi đơn vị (`10 km to mi`), tìm file, tìm web | `Super+Space` |
 | Trung tâm thông báo | bấm đồng hồ hoặc `Super+N` |
+| Chọn loa / tai nghe nhanh | `Super+A` → bấm dòng "Âm lượng" |
 | Bảng emoji · nhận chữ trong ảnh · thu phóng | `Super+Ctrl+Space` · `Super+Shift+T` · `Super+Alt+=` / `-` |
 | File trên desktop, widget, góc nóng | Cài đặt → Màn hình nền & Dock |
 | Desktop: kéo thả (vào thư mục), khoanh chọn nhiều file, kéo widget, menu chuột phải (thư mục mới, dán, đổi hình nền) | trực tiếp trên desktop |
