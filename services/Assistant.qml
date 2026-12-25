@@ -30,7 +30,7 @@ Singleton {
     property bool _replying: false          // dòng cuối đang được viết tiếp
 
     readonly property string label: state === "listening" ? I18n.t("Te escucho…")
-        : state === "thinking" ? I18n.t("Pensando…") : state === "speaking" ? I18n.t("Hablando") : I18n.t("Asistente de Quantum")
+        : state === "thinking" ? I18n.t("Pensando…") : state === "speaking" ? I18n.t("Hablando") : Settings.assistant.botName || I18n.t("Asistente de Quantum")
 
     // ------------------------------------------------------------- điều khiển
     // Một phím cho mọi việc: nghỉ -> nghe; đang nghe -> gửi luôn; đang nghĩ hoặc nói -> ngắt
@@ -187,7 +187,7 @@ Singleton {
 
     function _config(): var {
         const s = Settings.assistant;
-        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge, actions: s.actions };
+        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge, follow: s.follow, actions: s.actions, botName: s.botName, userName: s.userName };
     }
 
     function send(o: var): void {

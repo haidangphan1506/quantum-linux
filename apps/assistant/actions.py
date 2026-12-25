@@ -35,7 +35,12 @@ TOOLS = [
     tool("volume", "Âm lượng loa. Chỉ đưa một tham số.", percent=PERCENT, change=CHANGE,
          mute={"type": "boolean", "description": "true: tắt tiếng, false: bật lại"}),
     tool("brightness", "Độ sáng màn hình. Chỉ đưa một tham số.", percent=PERCENT, change=CHANGE),
-    tool("media", "Điều khiển nhạc hoặc video đang mở.", ["action"], action=enum("play", "pause", "next", "previous")),
+    tool("media", "Điều khiển nhạc hoặc video đang mở. stop: tắt hẳn.", ["action"],
+         action=enum("play", "pause", "stop", "next", "previous")),
+    tool("play_music", "Tìm trên YouTube và phát tiếng của bài đầu tiên, thay cho bài đang phát do công cụ này mở. "
+         "Dùng khi người dùng nhờ mở một bài, ca sĩ hay thể loại, hoặc nhờ phát nhạc mà không có gì đang mở "
+         "(khi đó tự chọn từ khoá, vd. nhạc Việt nhẹ nhàng).", ["query"],
+         query={"type": "string", "maxLength": 100, "description": "Từ khoá tìm, vd. Nơi này có anh Sơn Tùng"}),
     tool("open_app", "Mở một ứng dụng đã cài. Không thấy thì trả về danh sách ứng dụng để chọn lại.", ["name"],
          name={"type": "string", "maxLength": 60, "description": "Tên ứng dụng, vd. Firefox"}),
     tool("open_panel", "Mở một phần của desktop.", ["panel"],

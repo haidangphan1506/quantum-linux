@@ -100,6 +100,11 @@ ColumnLayout {
             Toggle { checked: page.opt.wake; onToggled: c => Assistant.setWake(c) }
         }
         OptionRow {
+            title: I18n.t("Conversación continua")
+            help: I18n.t("Tras responder a tu voz, sigue escuchando unos segundos. Di «thôi» para terminar.")
+            Toggle { checked: page.opt.follow; onToggled: c => Assistant.setOption("follow", c) }
+        }
+        OptionRow {
             title: I18n.t("Interrumpir hablando")
             help: I18n.t("Habla mientras responde y se calla. Desactívalo si la tele lo corta.")
             dim: !page.opt.voice

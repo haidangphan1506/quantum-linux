@@ -60,6 +60,8 @@ PKGS=(
   pipewire pipewire-pulse pipewire-alsa wireplumber libpulse swh-plugins   # swh: limiter cho sink Boost/Mono
   networkmanager nm-connection-editor bluez bluez-utils blueman
   upower power-profiles-daemon brightnessctl
+  # trợ lý phát nhạc theo tên bài (mpv-mpris: để tạm dừng, chuyển bài)
+  mpv mpv-mpris yt-dlp
   # công cụ shell gọi trực tiếp
   kitty cliphist wl-clipboard grim slurp playerctl libnotify jq curl git python
   nodejs   # backend của Quantum Learn (chạy shell mô phỏng của khoá học)

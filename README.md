@@ -88,14 +88,24 @@ scripts/assistant-setup.sh
   đầu mỗi câu trả lời chưa chen được (bộ khử vọng đang học tiếng loa); lúc đó dùng `Super+D`. TV hoặc người khác nói gần micro cũng
   có thể làm trợ lý im; tắt được trong Personalize → Trợ lý.
 - Khử vọng là `pipewire -c apps/assistant/echo.conf`, chỉ chạy trong lúc trợ lý nói, không đụng cấu hình PipeWire của máy.
-- Trợ lý vừa hỏi lại thì nghe luôn, khỏi gọi tên lần nữa.
+- **Tên và lời chào:** trợ lý tên Alex và gọi bạn là Hải. Bấm phím hay nút micro lúc bắt đầu cuộc nói chuyện thì Alex chào
+  trước rồi mới nghe. Đổi tên ở khoá `botName`, `userName` trong mục `assistant` của file cài đặt. Gọi được bằng "Trợ lý ơi", "Này Alex" hoặc "Alex ơi". Hai câu có tên Alex kém
+  chắc hơn vì bộ nghe chỉ biết tiếng Việt. Xem máy chép giọng bạn thành gì:
+  `~/.local/share/quantum/assistant/venv/bin/python apps/assistant/wake-check.py`.
+- **Hội thoại liên tục:** trả lời xong một câu bạn nói (bấm phím, gọi tên hay chen ngang) thì nghe tiếp, khoảng 7 giây không ai
+  nói thì nghỉ. Nói "thôi" để dừng. Câu gõ chữ không mở micro. Tắt trong Personalize → Trợ lý; khi đã tắt, trợ lý chỉ tự nghe
+  tiếp lúc nó hỏi lại trong chế độ rảnh tay.
 - Gọi tên ngay khoảnh khắc trợ lý vừa nói xong có thể bị hụt, vì micro đang đổi chế độ: đợi một nhịp rồi gọi lại.
 
 **Điều khiển máy**
 
 | Làm ngay | Phải bấm xác nhận trong khung | Không bao giờ |
 |---|---|---|
-| âm lượng, độ sáng, nhạc, mở ứng dụng đã cài, mở bảng và trang cài đặt, chế độ tối, ánh sáng đêm, không làm phiền, bật wifi/bluetooth, xem giờ, pin, thời tiết | khoá màn hình, tắt wifi, tắt bluetooth, chế độ trò chơi | đọc hay xoá file, chạy lệnh, tắt máy |
+| âm lượng, độ sáng, nhạc (kể cả mở bài theo tên), mở ứng dụng đã cài, mở bảng và trang cài đặt, chế độ tối, ánh sáng đêm, không làm phiền, bật wifi/bluetooth, xem giờ, pin, thời tiết | khoá màn hình, tắt wifi, tắt bluetooth, chế độ trò chơi | đọc hay xoá file, chạy lệnh, tắt máy |
+
+Nói "mở bài …" thì trợ lý tìm trên YouTube và phát tiếng của kết quả đầu tiên bằng `mpv` + `yt-dlp` (install.sh cài sẵn; cài
+tay: `sudo pacman -S mpv mpv-mpris yt-dlp`). Nói "tạm dừng", "phát tiếp", "tắt nhạc" để điều khiển. Sau khi mở nhạc trợ lý không
+tự nghe tiếp. Không phát được thì thường do `yt-dlp` cũ: cập nhật gói.
 
 Claude chỉ thấy danh sách trong `apps/assistant/actions.py`; `services/AssistantActions.qml` kiểm tra lại từng lời gọi rồi mới làm.
 Khi bạn hỏi tình trạng máy, kết quả (tên mạng wifi, thiết bị bluetooth, tên bài đang phát…) được gửi tới Claude để trả lời; hỏi thời tiết

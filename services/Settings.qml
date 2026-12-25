@@ -366,12 +366,15 @@ Singleton {
             }
             // Trợ lý giọng nói (services/Assistant.qml)
             property JsonObject assistant: JsonObject {
+                property string botName: "Alex"          // tên trợ lý
+                property string userName: "Hải"          // trợ lý gọi người dùng bằng tên này
                 property string model: "sonnet"          // sonnet | haiku (nhanh hơn)
                 property bool voice: true                // đọc câu trả lời thành tiếng
                 property real speed: 1.0                 // tốc độ đọc (0.5..2)
                 property bool wake: false                // chờ gọi «Trợ lý ơi» (micro mở suốt)
                 property bool actions: true              // cho điều khiển máy qua danh sách trong actions.py
                 property bool barge: true                // nói chen ngang lúc trợ lý đang nói
+                property bool follow: true               // trả lời xong thì nghe tiếp câu sau
             }
             property JsonObject clock: JsonObject {
                 property bool format24h: true
