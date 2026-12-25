@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // Trạng thái quay màn hình (scripts/screen-record.sh, gpu-screen-recorder): hiện chấm đỏ + thời gian
-// trên thanh menu. Mỗi giây kiểm tra tiến trình; thời điểm bắt đầu lấy từ mtime của file trạng thái.
+// trên thanh menu. Kiểm tra tiến trình mỗi 3 s (mỗi giây khi đang quay); thời điểm bắt đầu lấy từ mtime của file trạng thái.
 Singleton {
     id: root
 
@@ -24,7 +24,7 @@ Singleton {
     function stop(): void { Quickshell.execDetached([root.script]); }
 
     Timer {
-        interval: 1000; running: true; repeat: true; triggeredOnStart: true
+        interval: root.active ? 1000 : 3000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             if (!probe.running) probe.running = true;
             if (root.active)
