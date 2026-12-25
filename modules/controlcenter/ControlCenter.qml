@@ -25,6 +25,7 @@ PanelWindow {
         anim.duration = open ? 360 : 190;
         anim.easing.type = open ? Easing.OutQuint : Easing.InOutCubic;
         anim.restart();
+        if (!open) sound.expanded = false;
     }
     NumberAnimation { id: anim; target: win; property: "progress" }
     screen: Wm.screen
@@ -257,14 +258,7 @@ PanelWindow {
                 }
 
                 // Sonido
-                CcSliderModule {
-                    title: I18n.t("Volumen")
-                    leftIcon: Audio.muted ? "volume_off" : "volume_down"
-                    rightIcon: "volume_up"
-                    value: Audio.muted ? 0 : Audio.volume
-                    onMoved: v => Audio.setVolume(v)
-                    onLeftClicked: Audio.toggleMute()
-                }
+                CcSoundModule { id: sound }
 
                 // Fila de accesos: modo oscuro, energía, ajustes, apagar
                 RowLayout {

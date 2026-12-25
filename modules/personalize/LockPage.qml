@@ -43,6 +43,32 @@ ColumnLayout {
     }
     function add(k: string, side: string): void { setSide(side, Array.from(Settings.lock[side]).concat([k])); }
 
+    function mins(v: int): string {
+        return v === 0 ? I18n.t("Nunca") : v >= 3600 ? (v / 3600) + " h" : (v / 60) + " min";
+    }
+    readonly property var idleOptions: [60, 300, 600, 900, 1200, 1800, 3600, 0].map(v => ({ v: v, t: mins(v) }))
+
+    Group {
+        title: I18n.t("Cuando no usas el equipo")
+        OptionRow {
+            title: I18n.t("Bloquear la pantalla después de")
+            Choice { options: page.idleOptions; value: Settings.power.lockAfter; onPicked: v => Settings.set("power", "lockAfter", v) }
+        }
+        OptionRow {
+            title: I18n.t("Apagar la pantalla después de")
+            Choice { options: page.idleOptions; value: Settings.power.screenOffAfter; onPicked: v => Settings.set("power", "screenOffAfter", v) }
+        }
+        OptionRow {
+            title: I18n.t("Suspender después de")
+            Choice { options: page.idleOptions; value: Settings.power.sleepAfter; onPicked: v => Settings.set("power", "sleepAfter", v) }
+        }
+        OptionRow {
+            title: I18n.t("Bloquear antes de suspender")
+            help: I18n.t("Al despertar el equipo pide la contraseña.")
+            Toggle { checked: Settings.power.lockOnSleep; onToggled: c => Settings.set("power", "lockOnSleep", c) }
+        }
+    }
+
     Group {
         OptionRow {
             title: I18n.t("Iniciar el salvapantallas cuando esté inactivo")

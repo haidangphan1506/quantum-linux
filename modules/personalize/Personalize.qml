@@ -42,6 +42,10 @@ Scope {
                 { id: "sounds", g: 2, t: I18n.t("Sound"), h: I18n.t("Efectos de sonido, salida y entrada."), i: "volume_up", k: "#FF2D55", c: soundsPage },
                 { id: "general", g: 3, t: I18n.t("General"), ht: I18n.t("Appearance"), h: I18n.t("Apariencia, color de acento y barras de desplazamiento."), i: "settings", k: "#8E8E93", c: generalPage },
                 { id: "system", g: 3, t: I18n.t("System"), h: I18n.t("Acerca de, actualizaciones, almacenamiento, idioma, fecha y hora."), i: "computer", k: "#8E8E93", c: systemPage },
+                { id: "screentime", g: 2, t: I18n.t("Tiempo de uso"), h: I18n.t("Cuánto usas el equipo y cada app."), i: "hourglass_top", k: "#5856D6", c: screenTimePage },
+                { id: "accessibility", g: 3, t: I18n.t("Accesibilidad"), h: I18n.t("Texto, puntero, movimiento, zoom y lector de pantalla."), i: "accessibility_new", k: "#007AFF", c: accessibilityPage },
+                { id: "privacy", g: 3, t: I18n.t("Privacidad y seguridad"), h: I18n.t("Cifrado, micrófono e historiales."), i: "back_hand", k: "#007AFF", c: privacyPage },
+                { id: "disk", g: 3, t: I18n.t("Detalles del disco"), h: I18n.t("Discos, particiones y espacio libre de cada volumen."), i: "hard_drive", k: "#5856D6", c: diskPage },
                 { id: "appearance", g: 3, t: I18n.t("Appearance"), h: I18n.t("Modo claro u oscuro, color de acento, vidrio, íconos y texto."), i: "contrast", k: "#3A3A3C", c: appearancePage },
                 { id: "desktop", g: 4, t: I18n.t("Desktop & Dock"), h: I18n.t("Dock, barra de tareas, navegador predeterminado y ventanas."), i: "dock_to_bottom", k: "#3A3A3C", c: desktopPage },
                 { id: "display", g: 4, t: I18n.t("Displays"), h: I18n.t("Tamaño del texto, brillo, Night Shift y color."), i: "light_mode", k: "#007AFF", c: displayPage },
@@ -57,6 +61,9 @@ Scope {
                 { id: "about", g: 9, p: "system", t: I18n.t("Acerca de"), h: I18n.t("Equipo, procesador, memoria, pantallas y almacenamiento."), i: "info", k: "#8E8E93", c: aboutPage },
                 { id: "update", g: 9, p: "system", t: I18n.t("Actualización de software"), h: I18n.t("Buscar e instalar actualizaciones."), i: "system_update_alt", k: "#8E8E93", c: updatePage },
                 { id: "storage", g: 9, p: "system", t: I18n.t("Almacenamiento"), h: I18n.t("Qué ocupa el disco y cómo liberar espacio."), i: "hard_drive", k: "#8E8E93", c: storagePage },
+                { id: "users", g: 9, p: "system", t: I18n.t("Usuarios y grupos"), h: I18n.t("Cuentas, contraseña y foto."), i: "group", k: "#8E8E93", c: usersPage },
+                { id: "sharing", g: 9, p: "system", t: I18n.t("Compartir"), h: I18n.t("Nombre del equipo, SSH y otros dispositivos."), i: "share", k: "#8E8E93", c: sharingPage },
+                { id: "backup", g: 9, p: "system", t: I18n.t("Copia de seguridad"), h: I18n.t("Copias fechadas de tu carpeta personal."), i: "history", k: "#34C759", c: backupPage },
                 { id: "login", g: 9, p: "system", t: I18n.t("Elementos de inicio"), h: I18n.t("Apps que se abren al iniciar sesión."), i: "list", k: "#8E8E93", c: loginPage },
                 { id: "language", g: 9, p: "system", t: I18n.t("Idioma y región"), h: I18n.t("El idioma de Quantum y los formatos de fecha y hora."), i: "language", k: "#007AFF", c: languagePage },
                 { id: "datetime", g: 9, p: "system", t: I18n.t("Fecha y hora"), h: I18n.t("Hora automática, zona horaria y formato de 24 horas."), i: "schedule", k: "#007AFF", c: dateTimePage },
@@ -98,6 +105,13 @@ Scope {
             Component { id: aboutPage; AboutPage {} }
             Component { id: updatePage; SoftwareUpdatePage {} }
             Component { id: storagePage; StoragePage {} }
+            Component { id: diskPage; DiskPage {} }
+            Component { id: screenTimePage; ScreenTimePage {} }
+            Component { id: accessibilityPage; AccessibilityPage {} }
+            Component { id: privacyPage; PrivacyPage {} }
+            Component { id: usersPage; UsersPage {} }
+            Component { id: sharingPage; SharingPage {} }
+            Component { id: backupPage; BackupPage {} }
             Component { id: loginPage; LoginItemsPage {} }
             Component { id: languagePage; LanguagePage {} }
             Component { id: dateTimePage; DateTimePage {} }

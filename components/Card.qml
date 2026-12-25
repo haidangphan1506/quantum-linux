@@ -8,7 +8,7 @@ Rectangle {
     property bool glass: true
     radius: Theme.radiusLarge
     color: Theme.glassPanel
-    border.width: 1
+    border.width: Theme.liquid && glass ? 0 : 1   // con Liquid Glass el canto lo pone Glass
     border.color: Theme.glassBorder
     Glass { active: card.glass }
 }

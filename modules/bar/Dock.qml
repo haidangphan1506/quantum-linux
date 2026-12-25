@@ -233,6 +233,7 @@ Variants {
 
         Card {
             id: card
+            glass: dock.liquid && dock.floating
             width: dock.vertical ? dock.barH : (dock.full ? parent.width - 2 * dock.gap : row.implicitWidth + 12)
             height: dock.vertical ? (dock.full ? parent.height - 2 * dock.gap : row.implicitHeight + 16) : dock.barH
             x: dock.vertical ? (dock.pos === "left" ? dock.gap : parent.width - width - dock.gap)
@@ -241,24 +242,10 @@ Variants {
                              : (dock.pos === "top" ? dock.gap : parent.height - height - dock.gap)
             // bo góc kiểu macOS: hình chữ nhật bo ~34% chiều cao (không phải viên thuốc)
             radius: dock.floating ? Math.round(dock.barH * 0.34) : 0
-            // Vidrio como el dock de macOS: tinte NEUTRO (blanco, no el color del tema), muy
-            // translucido; el blur de Hyprland (layer quantum-dock) hace el resto.
-            color: Theme.dark ? Qt.rgba(0.82, 0.82, 0.86, 0.08) : Qt.rgba(1, 1, 1, 0.16)
-            border.width: dock.floating ? 1 : 0
-            // borde de luz: un reflejo blanco fino alrededor del vidrio
+            // el material (canto de luz y brillo) lo pone Card/Glass; aquí solo el tinte
+            color: Theme.dockTint
+            border.width: dock.floating && !dock.liquid ? 1 : 0
             border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.65)
-            // reflejo interior: luz suave arriba que se desvanece abajo (como el vidrio de macOS)
-            Rectangle {
-                visible: dock.floating
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: parent.radius - 1
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.06 : 0.12) }
-                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.02) }
-                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.04 : 0.08) }
-                }
-            }
             // Ẩn/hiện al pasar el mouse: un valor 0..1 controla deslizar + opacidad + escala.
             // Hiện: bulle un poco (OutBack cuando flota). Ocultar: más rápido, acelerando (InCubic).
             property real reveal: dock.shown && dock.revealed ? 1 : 0
@@ -289,38 +276,6 @@ Variants {
                 }
             }
 
-            // Vidrio líquido (macOS): borde de luz doble, brillo especular que cae desde el borde de luz
-            // y una sombra suave en el lado opuesto. La translucidez y el desenfoque los pone Hyprland (blur-quantum-dock).
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                border.width: 1.5
-                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.32 : 0.75)
-            }
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                anchors.margins: 2
-                radius: Math.max(0, parent.radius - 2)
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.07 : 0.3)
-            }
-            Rectangle {
-                visible: dock.liquid && dock.floating
-                anchors.fill: parent
-                anchors.margins: 2
-                radius: Math.max(0, parent.radius - 2)
-                gradient: Gradient {
-                    orientation: dock.vertical ? Gradient.Horizontal : Gradient.Vertical
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.2 : 0.5) }
-                    GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.03) }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, Theme.dark ? 0.16 : 0.04) }
-                }
-            }
-
             // línea del lado de adentro cuando está pegada
             Rectangle {
                 visible: !dock.floating
@@ -336,12 +291,11 @@ Variants {
             // Apps en fila (horizontal) o en columna (vertical)
             readonly property bool startShown: Settings.dock.showStart
             readonly property bool searchShown: Settings.dock.showSearch
-            readonly property bool dividerShown: (Settings.dock.showStart || Settings.dock.showSearch)
             readonly property bool downloadsShown: Settings.dock.showDownloads
             readonly property bool dropSlotShown: cardDrop.containsDrag
             // elementos visibles de la fila (Inicio, Buscar, divisor, las apps, divisor, stacks, hueco al soltar,
             // descargas y papelera): GridLayout necesita el conteo
-            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + (dividerShown ? 1 : 0) + 1 + 2
+            readonly property int itemCount: Math.max(1, (startShown ? 1 : 0) + (searchShown ? 1 : 0) + (finder.visible ? 1 : 0) + 1 + 2
                                                          + stackRep.count + (dropSlotShown ? 1 : 0) + (downloadsShown ? 1 : 0))
 
             // soltar archivos o carpetas encima de la barra: se fijan junto a la papelera
@@ -366,9 +320,10 @@ Variants {
                     : (card.height - height) / 2
                 Behavior on x { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-                rowSpacing: 6
-                columnSpacing: 6
+                rowSpacing: 2
+                columnSpacing: 2
 
+                Taskbar { id: finder; dock: dock; lead: true; visible: Wm.finderId !== "" }
                 DockButton {
                     visible: Settings.dock.showStart
                     tip: "Launchpad"
@@ -378,7 +333,7 @@ Variants {
                     // icono de Launchpad de macOS: cuadro gris con la cuadrícula de colores
                     Image {
                         anchors.centerIn: parent
-                        width: Math.round(38 * Theme.dockScale); height: width
+                        width: Math.round(44 * Theme.dockScale); height: width
                         source: Quickshell.shellDir + "/assets/quantum-launchpad.svg"
                         sourceSize: Qt.size(128, 128)
                         smooth: true
@@ -388,17 +343,7 @@ Variants {
                     visible: Settings.dock.showSearch
                     tip: I18n.t("Buscar")
                     onClicked: Shell.toggleSpotlight()
-                    AppIcon { anchors.centerIn: parent; name: "system-search"; fallback: ""; glyph: "search"; size: Math.round(38 * Theme.dockScale) }
-                }
-                Rectangle {
-                    visible: (Settings.dock.showStart || Settings.dock.showSearch)
-                    Layout.leftMargin: dock.vertical ? 0 : 4
-                    Layout.rightMargin: dock.vertical ? 0 : 4
-                    Layout.topMargin: dock.vertical ? 4 : 0
-                    Layout.bottomMargin: dock.vertical ? 4 : 0
-                    implicitWidth: dock.vertical ? 28 : 1
-                    implicitHeight: dock.vertical ? 1 : 28
-                    color: Theme.alpha(Theme.fg, 0.14)
+                    AppIcon { anchors.centerIn: parent; name: "system-search"; fallback: ""; glyph: "search"; size: Math.round(44 * Theme.dockScale) }
                 }
                 Taskbar { id: taskbar; dock: dock }
                 // divisor y papelera al final, como en macOS (mismo estilo que el divisor de la barra de tareas)

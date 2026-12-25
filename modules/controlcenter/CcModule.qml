@@ -7,6 +7,6 @@ Rectangle {
     radius: 24
     color: Theme.glassPanel
     Glass {}
-    border.width: 1
+    border.width: Theme.liquid ? 0 : 1
     border.color: Theme.glassBorder
 }

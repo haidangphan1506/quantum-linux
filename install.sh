@@ -10,6 +10,7 @@
 #   ./install.sh --no-extras  bỏ qua gói dev (docker, lazygit, bun, opencode...)
 #   ./install.sh --no-dotfiles không chép config fish/Thunar/pavucontrol/kitty
 #   ./install.sh --no-voice   không cài bộ giọng nói của trợ lý (tải khoảng 130 MB)
+#   ./install.sh --greeter    thêm màn hình đăng nhập (greetd + tuigreet); mặc định không đụng
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -19,7 +20,7 @@ BIN="$HOME/.local/bin"
 USER="${USER:-$(id -un)}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
-YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1 VOICE=1
+YES=0 AUR=1 DRY=0 HYPR=1 EXTRAS=1 DOTS=1 VOICE=1 GREETER=0
 for a in "$@"; do
   case "$a" in
     -y|--yes) YES=1 ;;
@@ -29,7 +30,8 @@ for a in "$@"; do
     --no-extras) EXTRAS=0 ;;
     --no-dotfiles) DOTS=0 ;;
     --no-voice) VOICE=0 ;;
-    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --greeter) GREETER=1 ;;
+    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Tuỳ chọn không hợp lệ: $a" >&2; exit 2 ;;
   esac
 done
@@ -68,6 +70,8 @@ PKGS=(
   xorg-xwayland openssh pciutils mesa gvfs gvfs-mtp tumbler thunar-volman thunar-archive-plugin file-roller
   ttf-jetbrains-mono-nerd ripgrep base-devel less man-db bluez-obex
   nautilus firefox inter-font ttf-jetbrains-mono noto-fonts noto-fonts-emoji
+  # tìm file trong Spotlight, bảng emoji, nhận chữ trong ảnh, sao lưu, đọc màn hình, chia sẻ với điện thoại
+  fd gnome-characters tesseract tesseract-data-eng tesseract-data-vie rsync orca kdeconnect
 )
 # bỏ qua tên gói không còn trong repo (Arch hay đổi tên/gộp gói) thay vì để pacman huỷ cả lượt cài
 OK_PKGS=() BAD_PKGS=()
@@ -81,7 +85,7 @@ run "${PAC[@]}" "${OK_PKGS[@]}"
 # ---------- gói AUR ----------
 # Dùng paru. Material Symbols Rounded: font icon bắt buộc (Theme.iconFont).
 # hyprlauncher (Super+R) và hyprshutdown (Super+M) nếu chưa có trong repo chính.
-AUR_PKGS=(ttf-material-symbols-variable-git mactahoe-icon-theme)   # mactahoe: icon theme kiểu macOS (shell.qml ghim sẵn)
+AUR_PKGS=(ttf-material-symbols-variable-git mactahoe-icon-theme localsend-bin)   # mactahoe: icon theme kiểu macOS (shell.qml ghim sẵn)
 aur_helper() { command -v paru >/dev/null && echo paru; }
 if ((AUR)); then
   H="$(aur_helper || true)"
@@ -135,6 +139,10 @@ run mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor
 for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn quantum-vps; do
   run install -Dm644 "$REPO/assets/$d.desktop" "$HOME/.local/share/applications/$d.desktop"
   run install -Dm644 "$REPO/assets/$d.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$d.svg"
+done
+# icon «Cài đặt» giống macOS: lấy bánh răng của MacTahoe nếu theme đã cài (không có thì giữ icon riêng)
+for f in /usr/share/icons/MacTahoe*/apps/scalable/preferences-system.svg; do
+  if [[ -f "$f" ]]; then run install -Dm644 "$f" "$HOME/.local/share/icons/hicolor/scalable/apps/quantum-personalize.svg"; break; fi
 done
 # Quantum Store dùng icon App Store của MacTahoe (Icon=Appstore); không có theme đó thì dùng icon riêng trong hicolor
 run install -Dm644 "$REPO/assets/quantum-store.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/Appstore.svg"
@@ -284,6 +292,26 @@ if ((VOICE)); then
 fi
 command -v claude >/dev/null || [[ -x "$BIN/claude" ]] \
   || w "Chưa có lệnh claude: trợ lý (Super+D) cần Claude Code đã đăng nhập để trả lời."
+
+# ---------- màn hình đăng nhập (chỉ khi có --greeter) ----------
+if ((GREETER)); then
+  dm="$(readlink /etc/systemd/system/display-manager.service 2>/dev/null || true)"
+  if [[ -n "$dm" && "$dm" != *greetd* ]]; then
+    w "Đang có trình đăng nhập khác ($(basename "$dm")): không thay đổi. Tắt nó trước nếu muốn dùng greetd."
+  else
+    c "Cài màn hình đăng nhập greetd + tuigreet"
+    run "${PAC[@]}" greetd greetd-tuigreet
+    conf="$(mktemp)"
+    printf '%s\n' '[terminal]' 'vt = 1' '' '[default_session]' \
+      'command = "tuigreet --time --remember --asterisks --cmd Hyprland"' 'user = "greeter"' > "$conf"
+    if [[ -f /etc/greetd/config.toml ]] && ! cmp -s "$conf" /etc/greetd/config.toml; then
+      run sudo cp /etc/greetd/config.toml "/etc/greetd/config.toml.bak-$STAMP"
+    fi
+    run sudo install -Dm644 "$conf" /etc/greetd/config.toml
+    rm -f "$conf"
+    run sudo systemctl enable greetd.service || w "Không bật được greetd.service"
+  fi
+fi
 
 # ---------- kiểm tra cuối ----------
 if ! ((DRY)); then

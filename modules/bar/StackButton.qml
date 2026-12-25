@@ -90,7 +90,7 @@ DockButton {
     Item {
         id: iconBox
         anchors.centerIn: parent
-        width: Math.round(38 * Theme.dockScale)
+        width: Math.round(44 * Theme.dockScale)
         height: width
         opacity: (btn.missing ? 0.4 : 1) * (btn.removing ? 0.45 : 1)
         Behavior on opacity { NumberAnimation { duration: Theme.animFast } }

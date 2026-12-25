@@ -42,7 +42,16 @@ end
 
 -- Each entry: { key = "<bind string>", action = <hl.dsp dispatcher>, opts = <optional hl.bind opts> }
 -- Consumed by hyprlands/keybinds.lua, which just loops over this list and calls hl.bind.
+-- Zoom de accesibilidad: amplía alrededor del puntero (cursor:zoom_factor, 1 = normal)
+local zoom = 1
+local function zoom_by(step)
+    zoom = math.max(1, math.min(5, zoom + step))
+    hl.config({ cursor = { zoom_factor = zoom } })
+end
+
 vars.keybinds = {
+    { key = mainMod .. " + ALT + equal", action = function() zoom_by(0.5) end, opts = { repeating = true } },
+    { key = mainMod .. " + ALT + minus", action = function() zoom_by(-0.5) end, opts = { repeating = true } },
     -- Mo terminal (kitty + fish)
     { key = mainMod .. " + RETURN",         action = hl.dsp.exec_cmd(vars.terminal) },
     { key = "CTRL + ALT + T",               action = hl.dsp.exec_cmd(vars.terminal) },
@@ -87,8 +96,9 @@ vars.keybinds = {
     -- (shell hien tai khong dang ky global shortcut do, caelth khong co tren may).
     { key = mainMod .. " + SUPER_L", action = quantum("launchpad toggle"), opts = { release = true } }, -- Tap SUPER: Launchpad
     { key = mainMod .. " + A",         action = quantum("shell controlCenter") },  -- Trung tam dieu khien
-    { key = mainMod .. " + N",         action = quantum("shell controlCenter") },  -- Thong bao
+    { key = mainMod .. " + N",         action = quantum("shell notifications") },  -- Thong bao
     { key = mainMod .. " + SHIFT + X", action = quantum("shell session") },        -- Menu tat may (SUPER+X da dung de dong app)
+    { key = mainMod .. " + CTRL + SPACE", action = hl.dsp.exec_cmd("gnome-characters") }, -- bang emoji (nhu Ctrl+Cmd+Space)
     { key = mainMod .. " + D",         action = quantum("assistant toggle") },     -- Tro ly giong noi: nghe / gui / ngat loi
     { key = mainMod .. " + L",         action = quantum("lock lock") },            -- Khoa man hinh
     { key = mainMod .. " + W",         action = quantum("shell wallpapers") },     -- Chon hinh nen
@@ -121,6 +131,9 @@ vars.keybinds = {
 
     -- Screenshot vung chon (SUPER+S). Scratchpad "magic" cu da bo phim nay.
     { key = mainMod .. " + S", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-region.sh") },
+
+    -- Nhan chu trong anh (Live Text): chon vung -> chu duoc chep vao clipboard
+    { key = mainMod .. " + SHIFT + T", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/ocr-region.sh") },
 
     -- Quay man hinh (gpu-screen-recorder): bam de bat dau, bam lai de dung va luu ~/Videos/Recordings
     { key = mainMod .. " + SHIFT + R", action = hl.dsp.exec_cmd("~/.config/hypr/scripts/screen-record.sh") },            -- toan man hinh

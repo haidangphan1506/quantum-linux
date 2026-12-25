@@ -27,6 +27,11 @@ Singleton {
     property alias apps: adapter.apps
     property alias screensaver: adapter.screensaver
     property alias power: adapter.power
+    property alias assistant: adapter.assistant
+    property alias desktop: adapter.desktop
+    property alias corners: adapter.corners
+    property alias backup: adapter.backup
+    property alias privacy: adapter.privacy
 
     // Valores de fábrica de todo lo visual (= estilo «Quantum»). Los estilos se
     // aplican encima de esto, así un estilo siempre se ve igual.
@@ -34,7 +39,7 @@ Singleton {
         appearance: { mode: "light", dynamicColors: false, accent: "#6A5CFF", panelOpacity: 0.86, blur: true, textScale: 1.0,
                       glass: { bar: true, dock: true, panels: true, windows: false }, windowOpacity: 0.9 },
         layout: { chromeHidden: false, topBar: { floating: false, showApp: true, showSysMon: true, showNetSpeed: true, showClaude: true } },
-        dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: true, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
+        dock: { floating: true, align: "center", size: "medium", autohide: false, showSearch: false, showStart: true, showTray: true, showUpdates: true, showDownloads: true },
         clock: { format24h: true, showDate: true, showSeconds: false },
         lock: { left: ["weather", "fetch", "media"], right: ["stats", "notifs"], showNotifContent: false, city: "" },
         windows: { tiling: false, corners: "soft", animations: "normal", openAnimation: "zoom", minimizeAnimation: "zoom", buttonsLeft: false,
@@ -117,7 +122,7 @@ Singleton {
         if (adapter[section] === undefined)
             return;
         adapter[section][key] = value;
-        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant"].includes(section))   // no son parte de los estilos
+        if (key !== "wallpaper" && key !== "iconTheme" && !["display", "mouse", "touchpad", "sounds", "apps", "notifications", "screensaver", "keyboard", "power", "assistant", "desktop", "corners", "backup", "privacy"].includes(section))   // no son parte de los estilos
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -144,7 +149,7 @@ Singleton {
         for (const sec of Object.keys(obj))
             if (adapter[sec] !== undefined && typeof obj[sec] === "object")
                 _merge(adapter[sec], obj[sec]);
-        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant"].includes(k)))
+        if (!obj.ui && Object.keys(obj).some(k => !["display", "mouse", "touchpad", "sounds", "notifications", "screensaver", "keyboard", "apps", "power", "assistant", "desktop", "corners", "backup", "privacy"].includes(k)))
             adapter.ui.style = "custom";
         changed = true;
         root.save();
@@ -228,12 +233,8 @@ Singleton {
             // ventana (org.quickshell), que no tiene .desktop y nunca aparecía en la barra.
             if (pins.includes("org.quickshell") && !pins.includes("quantum-personalize"))
                 pins = pins.map(p => p === "org.quickshell" ? "quantum-personalize" : p);
-            // Archivos (quantum-files) reemplaza a Nautilus en la barra, una sola vez
-            if (!adapter.ui.filesPinned && pins.includes("org.gnome.Nautilus") && !pins.includes("quantum-files"))
-                pins = pins.map(p => p === "org.gnome.Nautilus" ? "quantum-files" : p);
             if (pins.join(",") !== (adapter.dock.pinned ?? []).join(","))
                 root.setPinned(pins);
-            if (!adapter.ui.filesPinned) root.setUi("filesPinned", true);
         }
 
         JsonAdapter {
@@ -295,6 +296,8 @@ Singleton {
                 property real gamma: 1.0                 // 0.5..2
                 property real saturation: 1.0            // 0..2 (filtro de Wayfire si no es 1)
                 property var scales: ({})                // escala elegida por pantalla { "eDP-1": 1.25 } (HyprApply)
+                property var modes: ({})                 // resolución y frecuencia { "DP-1": "2560x1440@165.00" }
+                property var places: ({})                // { "HDMI-A-1": "left" | "right" | "up" | "down" | "mirror:eDP-1" }
             }
             // Mouse y touchpad (van a la sección [input] de wayfire.ini)
             property JsonObject mouse: JsonObject {
@@ -330,7 +333,7 @@ Singleton {
             }
             property JsonObject dock: JsonObject {
                 // apps fijadas en la barra de tareas (ids de .desktop)
-                property var pinned: ["quantum-files", "firefox", "kitty", "quantum-center", "quantum-personalize"]
+                property var pinned: ["org.gnome.Nautilus", "firefox", "kitty", "quantum-personalize"]
                 property string position: "bottom"       // bottom | top | left | right
                 property string style: "liquid"         // liquid | classic: aspecto del dock (liquid = vidrio líquido estilo macOS)
                 property string minimizeEffect: "genie"  // genie | scale: cómo se minimiza y restaura una ventana (minimize.lua + GenieFx)
@@ -338,7 +341,7 @@ Singleton {
                 property string align: "center"          // center | left
                 property string size: "medium"           // small | medium | large
                 property bool autohide: false
-                property bool showSearch: true
+                property bool showSearch: false
                 property bool showStart: true
                 property bool showTray: true
                 property bool showUpdates: true
@@ -391,6 +394,11 @@ Singleton {
             // Batería: «Modo de bajo consumo» como en macOS (lo aplica HyprApply con power-profiles-daemon)
             property JsonObject power: JsonObject {
                 property string lowPower: "never"        // never | always | battery | adapter
+                // inactividad, en segundos (0 = nunca); lo vigila tools/idle
+                property int lockAfter: 900
+                property int screenOffAfter: 1200
+                property int sleepAfter: 0
+                property bool lockOnSleep: true          // bloquear antes de suspender (scripts/sleep-lock.sh)
             }
             // Sonidos del sistema
             property JsonObject sounds: JsonObject {
@@ -400,8 +408,31 @@ Singleton {
                 property real volume: 0.6
                 property bool volumeFeedback: true       // sonar al cambiar el volumen
             }
+            // Escritorio: iconos de la carpeta Escritorio y widgets
+            property JsonObject desktop: JsonObject {
+                property bool icons: true
+                property var widgets: []                 // calendar | weather | media | stats
+                property var widgetPos: ({})             // { id: [x, y] } de los widgets movidos
+                property var positions: ({})             // { nombre: [columna desde la derecha, fila] }
+            }
+            // Esquinas activas: "" | overview | launchpad | notifications | lock | screensaver | screenoff
+            property JsonObject corners: JsonObject {
+                property string topLeft: ""
+                property string topRight: ""
+                property string bottomLeft: ""
+                property string bottomRight: ""
+            }
+            // Copias de seguridad (scripts/backup.sh)
+            property JsonObject backup: JsonObject {
+                property string dest: ""
+                property bool auto: false                // una vez al día
+            }
+            property JsonObject privacy: JsonObject {
+                property bool screenTime: false          // registrar tiempo de uso (services/ScreenTime)
+            }
             property JsonObject ui: JsonObject {
                 property bool filesPinned: false         // ya se cambió Nautilus por Archivos en la barra
+                property bool filesRestored: false       // ya se repuso el gestor de archivos perdido
                 property bool advanced: false
                 property string style: "quantum"
                 property string page: "general"

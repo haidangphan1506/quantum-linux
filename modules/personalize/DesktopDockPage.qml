@@ -184,4 +184,67 @@ ColumnLayout {
         OptionRow { title: I18n.t("Cambiar de escritorio"); help: I18n.t("Deslizar a los lados con cuatro dedos"); icon: "swap_horiz"; iconColor: "#8E8E93" }
         OptionRow { title: I18n.t("Cambiar de ventana"); help: I18n.t("Deslizar a los lados con tres dedos"); icon: "tab"; iconColor: "#8E8E93" }
     }
+
+    // ------------------------------------------------------------- Escritorio
+    readonly property var cornerOptions: [
+        { v: "", t: "—" },
+        { v: "overview", t: "Mission Control" },
+        { v: "launchpad", t: "Launchpad" },
+        { v: "notifications", t: I18n.t("Notificaciones") },
+        { v: "lock", t: I18n.t("Bloquear pantalla") },
+        { v: "screensaver", t: I18n.t("Salvapantallas") },
+        { v: "screenoff", t: I18n.t("Apagar la pantalla") },
+    ]
+    function toggleWidget(id: string, on: bool): void {
+        const list = Array.from(Settings.desktop.widgets ?? []).filter(x => x !== id);
+        if (on) list.push(id);
+        Settings.set("desktop", "widgets", list);
+    }
+
+    Group {
+        title: I18n.t("Archivos y widgets")
+        OptionRow {
+            title: I18n.t("Mostrar archivos en el escritorio")
+            Toggle { checked: Settings.desktop.icons; onToggled: c => Settings.set("desktop", "icons", c) }
+        }
+        Repeater {
+            model: [
+                { id: "calendar", t: I18n.t("Widget: Calendario") },
+                { id: "weather", t: I18n.t("Widget: Clima") },
+                { id: "media", t: I18n.t("Widget: Música") },
+                { id: "stats", t: I18n.t("Widget: Uso del sistema") },
+            ]
+            OptionRow {
+                id: wr
+                required property var modelData
+                title: modelData.t
+                Toggle {
+                    checked: (Settings.desktop.widgets ?? []).includes(wr.modelData.id)
+                    onToggled: c => page.toggleWidget(wr.modelData.id, c)
+                }
+            }
+        }
+    }
+
+    Group {
+        title: I18n.t("Esquinas activas")
+        Repeater {
+            model: [
+                { k: "topLeft", t: I18n.t("Arriba a la izquierda") },
+                { k: "topRight", t: I18n.t("Arriba a la derecha") },
+                { k: "bottomLeft", t: I18n.t("Abajo a la izquierda") },
+                { k: "bottomRight", t: I18n.t("Abajo a la derecha") },
+            ]
+            OptionRow {
+                id: cr
+                required property var modelData
+                title: modelData.t
+                Choice {
+                    options: page.cornerOptions
+                    value: Settings.corners[cr.modelData.k]
+                    onPicked: v => Settings.set("corners", cr.modelData.k, v)
+                }
+            }
+        }
+    }
 }
