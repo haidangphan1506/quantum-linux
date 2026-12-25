@@ -298,12 +298,14 @@ Singleton {
     // Estado de la GPU: busy%|MHz actual|MHz máx|VRAM usada|VRAM total|potencia µW|nivel
     Process {
         id: gpuProc
-        command: ["sh", "-c", "for d in /sys/class/drm/card*/device; do [ -f $d/gpu_busy_percent ] || continue; "
-            + "m=$(grep -o '[0-9]*Mhz' $d/pp_dpm_sclk 2>/dev/null | tr -d 'Mhz'); "
-            + "cur=$(grep '\\*' $d/pp_dpm_sclk 2>/dev/null | grep -o '[0-9]*Mhz' | tr -d 'Mhz'); "
-            + "max=$(echo \"$m\" | sort -n | tail -1); "
-            + "pw=$(cat $d/hwmon/hwmon*/power1_average 2>/dev/null | head -1); "
-            + "echo \"$(cat $d/gpu_busy_percent)|$cur|$max|$(cat $d/mem_info_vram_used 2>/dev/null)|$(cat $d/mem_info_vram_total 2>/dev/null)|$pw|$(cat $d/power_dpm_force_performance_level 2>/dev/null)\"; exit; done"]
+        // chỉ dùng lệnh dựng sẵn của sh: không sinh thêm grep/cat/sort mỗi 1,5 s
+        command: ["sh", "-c", "r() { v=; [ -r \"$1\" ] && read -r v < \"$1\" 2>/dev/null; }; "
+            + "for d in /sys/class/drm/card*/device; do [ -f $d/gpu_busy_percent ] || continue; "
+            + "cur=; max=0; [ -r $d/pp_dpm_sclk ] && while read -r _ f s; do f=${f%Mhz}; [ -n \"$f\" ] || continue; "
+            + "[ \"$s\" = '*' ] && cur=$f; [ \"$f\" -gt \"$max\" ] && max=$f; done < $d/pp_dpm_sclk; "
+            + "pw=; for h in $d/hwmon/hwmon*/power1_average; do r $h; pw=$v; break; done; "
+            + "r $d/gpu_busy_percent; busy=$v; r $d/mem_info_vram_used; used=$v; r $d/mem_info_vram_total; total=$v; "
+            + "r $d/power_dpm_force_performance_level; echo \"$busy|$cur|$max|$used|$total|$pw|$v\"; exit; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split("|");
