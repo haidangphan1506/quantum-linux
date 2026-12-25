@@ -547,8 +547,9 @@ def classify(text):
 class Bridge:
     """Chuyển lời gọi công cụ từ actions.py sang shell và đợi kết quả."""
 
-    def __init__(self, allowed):
+    def __init__(self, allowed, on_music):
         self.allowed = allowed      # có đang trong một lượt không
+        self.on_music = on_music    # nhạc vừa bắt đầu phát
         self.lock = threading.Lock()
         self.waiting = {}
         self.count = 0
@@ -585,7 +586,10 @@ class Bridge:
             self.waiting[rid] = box
         emit("action", id=rid, name=name, args=args)
         try:
-            return box.get(timeout=ACTION_WAIT)
+            text = box.get(timeout=ACTION_WAIT)
+            if name == "play_music" and text.startswith("Đang") or name == "media" and args.get("action") == "play":
+                self.on_music()
+            return text
         except queue.Empty:
             emit("action-cancel", id=rid)
             return "Không làm được: hết giờ chờ."
@@ -786,7 +790,7 @@ class Assistant:
         self.engines = Engines()
         self.mouth = Mouth(self.engines, self._speaking, self._spoken, self._mouth_error)
         self.brain = Brain(self._text, self._done, self._error)
-        self.bridge = Bridge(lambda: self.brain.turn is not None)
+        self.bridge = Bridge(lambda: self.brain.turn is not None, self._music)
         threading.Thread(target=self._watch, daemon=True).start()
 
     def _set(self, state):
@@ -1046,6 +1050,11 @@ class Assistant:
             emit("delta", text=text)
             self.asked = text.rstrip().endswith("?") if text.strip() else self.asked
             self._speak(turn, self.split.feed(text))
+
+    def _music(self):
+        """Loa đang hát thì trả lời xong là nghỉ: mở micro nữa sẽ nghe lời bài hát và gửi cho Claude."""
+        with self.lock:
+            self.spoke = self.hands = False
 
     def _done(self, turn):
         with self.lock:

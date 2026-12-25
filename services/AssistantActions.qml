@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import qs.services
@@ -24,6 +25,7 @@ Singleton {
         case "volume": return volume(args);
         case "brightness": return brightness(args);
         case "media": return media(args.action);
+        case "play_music": return playMusic(String(args.query ?? ""));
         case "open_app": return openApp(String(args.name ?? ""));
         case "open_panel": return openPanel(args.panel);
         case "open_settings":
@@ -91,7 +93,68 @@ Singleton {
         return "Độ sáng giờ là " + percent(Math.max(0.05, v)) + ".";
     }
 
+    // Nhạc do trợ lý mở: một tiến trình mpv chỉ phát tiếng, shell tự giữ để tắt hay đổi bài.
+    // Tạm dừng, tiếp tục đi qua MPRIS như mọi trình phát khác (gói mpv-mpris).
+    Process {
+        id: music
+        property string title: ""
+        property int code: 0            // mã thoát, 0 là chưa lỗi
+        property var next: null         // lệnh chờ chạy khi bài cũ tắt xong
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.startsWith("QPLAY:") && !music.next)
+                    music.title = line.slice(6, 106);
+            }
+        }
+        onExited: exitCode => {
+            if (next) {
+                command = next;
+                next = null;
+                running = true;
+            } else {
+                code = exitCode;
+            }
+        }
+    }
+
+    // Từ khoá đến từ Claude: đi vào mpv như một tham số riêng ("$1"), shell không diễn giải nó.
+    function playMusic(query: string): var {
+        const q = query.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 100);
+        if (!q)
+            return "Thiếu tên bài.";
+        const cmd = ["sh", "-c",
+            "command -v mpv >/dev/null && command -v yt-dlp >/dev/null || exit 127; " +
+            "exec mpv --no-video --quiet --ytdl-format=bestaudio/best --term-playing-msg='QPLAY:${media-title}' -- \"$1\"",
+            "sh", "ytdl://ytsearch1:" + q];
+        music.title = "";
+        music.code = 0;
+        if (music.running) {
+            music.next = cmd;
+            music.running = false;
+        } else {
+            music.command = cmd;
+            music.running = true;
+        }
+        let waits = 0;
+        return {
+            poll: () => {
+                if (music.title)
+                    return "Đang phát: " + music.title;
+                if (music.code === 127)
+                    return "Máy chưa cài mpv hoặc yt-dlp.";
+                if (music.code !== 0)
+                    return "Không phát được: kiểm tra mạng hoặc cập nhật yt-dlp.";
+                return ++waits >= 25 ? "Đang tải bài, vài giây nữa sẽ phát." : "";
+            }
+        };
+    }
+
     function media(action: string): string {
+        if (action === "stop" && music.running) {
+            music.next = null;
+            music.running = false;
+            return "Đã tắt nhạc.";
+        }
         const p = player;
         if (!p)
             return "Không có nhạc hay video nào đang mở.";
@@ -99,6 +162,7 @@ Singleton {
         else if (action === "pause" && p.canPause) p.pause();
         else if (action === "next" && p.canGoNext) p.next();
         else if (action === "previous" && p.canGoPrevious) p.previous();
+        else if (action === "stop" && p.canControl) p.stop();
         else return "Trình phát này không làm được việc đó.";
         return "Đã làm.";
     }

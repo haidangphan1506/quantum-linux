@@ -81,7 +81,11 @@ scripts/assistant-setup.sh
 
 | Làm ngay | Phải bấm xác nhận trong khung | Không bao giờ |
 |---|---|---|
-| âm lượng, độ sáng, nhạc, mở ứng dụng đã cài, mở bảng và trang cài đặt, chế độ tối, ánh sáng đêm, không làm phiền, bật wifi/bluetooth, xem giờ, pin, thời tiết | khoá màn hình, tắt wifi, tắt bluetooth, chế độ trò chơi | đọc hay xoá file, chạy lệnh, tắt máy |
+| âm lượng, độ sáng, nhạc (kể cả mở bài theo tên), mở ứng dụng đã cài, mở bảng và trang cài đặt, chế độ tối, ánh sáng đêm, không làm phiền, bật wifi/bluetooth, xem giờ, pin, thời tiết | khoá màn hình, tắt wifi, tắt bluetooth, chế độ trò chơi | đọc hay xoá file, chạy lệnh, tắt máy |
+
+Nói "mở bài …" thì trợ lý tìm trên YouTube và phát tiếng của kết quả đầu tiên bằng `mpv` + `yt-dlp` (install.sh cài sẵn; cài
+tay: `sudo pacman -S mpv mpv-mpris yt-dlp`). Nói "tạm dừng", "phát tiếp", "tắt nhạc" để điều khiển. Sau khi mở nhạc trợ lý không
+tự nghe tiếp. Không phát được thì thường do `yt-dlp` cũ: cập nhật gói.
 
 Claude chỉ thấy danh sách trong `apps/assistant/actions.py`; `services/AssistantActions.qml` kiểm tra lại từng lời gọi rồi mới làm.
 Khi bạn hỏi tình trạng máy, kết quả (tên mạng wifi, thiết bị bluetooth, tên bài đang phát…) được gửi tới Claude để trả lời; hỏi thời tiết
