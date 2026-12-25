@@ -69,7 +69,9 @@ scripts/assistant-setup.sh
   có thể làm trợ lý im; tắt được trong Personalize → Trợ lý.
 - Khử vọng là `pipewire -c apps/assistant/echo.conf`, chỉ chạy trong lúc trợ lý nói, không đụng cấu hình PipeWire của máy.
 - **Tên và lời chào:** trợ lý tên Alex và gọi bạn là Hải. Bấm phím hay nút micro lúc bắt đầu cuộc nói chuyện thì Alex chào
-  trước rồi mới nghe. Đổi tên ở khoá `botName`, `userName` trong mục `assistant` của file cài đặt. Câu gọi vẫn là "Trợ lý ơi".
+  trước rồi mới nghe. Đổi tên ở khoá `botName`, `userName` trong mục `assistant` của file cài đặt. Gọi được bằng "Trợ lý ơi", "Này Alex" hoặc "Alex ơi". Hai câu có tên Alex kém
+  chắc hơn vì bộ nghe chỉ biết tiếng Việt. Xem máy chép giọng bạn thành gì:
+  `~/.local/share/quantum/assistant/venv/bin/python apps/assistant/wake-check.py`.
 - **Hội thoại liên tục:** trả lời xong một câu bạn nói (bấm phím, gọi tên hay chen ngang) thì nghe tiếp, khoảng 7 giây không ai
   nói thì nghỉ. Nói "thôi" để dừng. Câu gõ chữ không mở micro. Tắt trong Personalize → Trợ lý; khi đã tắt, trợ lý chỉ tự nghe
   tiếp lúc nó hỏi lại trong chế độ rảnh tay.

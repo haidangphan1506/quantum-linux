@@ -4,7 +4,10 @@ import unicodedata
 
 # «ơi» là bắt buộc khi gọi thẳng, để «trợ lý giám đốc…» trên TV không đánh thức. Có thể nằm giữa đoạn,
 # vì tiếng TV hay dính liền phía trước. Các dạng «ý», «lí», «nay» là lỗi nghe đã gặp.
-CALL = re.compile(r"\btrợ (?:lý|lí|ý) (?:ơi|ới|ời)\b[\s,.!?]*|^(?:này|nay) trợ (?:lý|lí|ý)\b[\s,.!?]*", re.I)
+# Bộ nghe chỉ biết tiếng Việt nên chép «Alex» theo nhiều cách. Thêm cách mới: chạy wake-check.py để xem máy nghe ra gì.
+ALEX = r"(?:alex|alec|alick|a ?(?:lếch|léc|lết|lích|leck))"
+NAME = rf"(?:trợ (?:lý|lí|ý)|{ALEX})"
+CALL = re.compile(rf"\b{NAME} (?:ơi|ới|ời)\b[\s,.!?]*|^(?:này|nay) {NAME}\b[\s,.!?]*", re.I)
 STOP = re.compile(r"(?:thôi|dừng|dừng lại|ngừng|ngừng lại|im|im đi|im lặng|được rồi|thôi được rồi|không cần nữa)"
                   r"(?: (?:đi|nhé|nha|bạn|được rồi|cảm ơn))*", re.I)
 
