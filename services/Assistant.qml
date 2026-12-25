@@ -187,7 +187,7 @@ Singleton {
 
     function _config(): var {
         const s = Settings.assistant;
-        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge, actions: s.actions };
+        return { cmd: "config", model: s.model, voice: s.voice, speed: s.speed, wake: waking, barge: s.barge, follow: s.follow, actions: s.actions };
     }
 
     function send(o: var): void {

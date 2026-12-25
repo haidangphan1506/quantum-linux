@@ -9,7 +9,7 @@ Nhận (stdin):
   {"cmd":"stop"}                     ngừng mọi thứ: nghe, nghĩ, nói
   {"cmd":"text","text":"..."}        hỏi bằng chữ
   {"cmd":"reset"}                    quên cuộc nói chuyện
-  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true,"actions":true}
+  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true,"follow":true,"actions":true}
   {"cmd":"result","id":1,"text":"..."}     kết quả của event action
   {"cmd":"say","text":"..."}         đọc thêm một câu trong lượt đang chạy
 Gửi (stdout), khoá "event":
@@ -20,6 +20,7 @@ Gửi (stdout), khoá "event":
 Rảnh tay:
   wake   lúc nghỉ, micro mở và chờ câu «Trợ lý ơi». Mọi lời khác bị bỏ ngay trên máy: không ghi, không gửi.
   barge  lúc trợ lý đang nói, nghe qua micro đã khử vọng (echo.conf) để người dùng chen ngang được.
+  follow trả lời xong một câu được nói bằng giọng thì nghe tiếp; không ai nói thì nghỉ.
 
 Âm thanh chỉ ở trong bộ nhớ, không ghi ra đĩa và không gửi đi; chỉ phần chữ được gửi tới Claude.
 Claude không đọc được file và không chạy được lệnh. Bật "actions" thì có thêm danh sách cố định trong actions.py.
@@ -757,6 +758,8 @@ class Assistant:
         self.barge = True           # cho chen ngang bằng giọng
         self.hands = False          # lượt này bắt đầu bằng giọng gọi hoặc chen ngang, không phải bằng phím
         self.asked = False          # câu trả lời kết thúc bằng câu hỏi
+        self.follow = True          # trả lời xong thì nghe tiếp
+        self.spoke = False          # lượt này người dùng nói bằng giọng, không phải gõ
         self.ear = None
         self.echo = EchoCancel()
         self.split = Splitter()
@@ -810,7 +813,7 @@ class Assistant:
         """Bỏ mọi việc đang làm và bắt đầu lượt mới."""
         self.turn += 1
         self._close_ear()
-        self.asked = False
+        self.asked = self.spoke = False
         self.mouth.stop(self.turn)
         self.brain.interrupt()
         self.bridge.cancel()
@@ -843,7 +846,7 @@ class Assistant:
             return
         with self.lock:
             turn = self._new_turn()
-            self.hands = hands
+            self.hands = self.spoke = hands     # hands ở đây là câu nói liền sau tên gọi
             self._set("thinking")
         threading.Thread(target=self._ask, args=(turn, text), daemon=True).start()
 
@@ -860,6 +863,7 @@ class Assistant:
         self.mouth.speed = min(2.0, max(0.5, float(d.get("speed", self.mouth.speed))))
         self.voice = bool(d.get("voice", self.voice))
         self.barge = bool(d.get("barge", self.barge))
+        self.follow = bool(d.get("follow", self.follow))
         with self.lock:
             wake = bool(d.get("wake", self.wake))
             if wake != self.wake:
@@ -928,12 +932,15 @@ class Assistant:
             if not self.echo.wait(ear.cancel):
                 return
             now = []
+            cut_in = False          # chen giữa lúc đang đọc, không phải đáp sau khi đọc xong
 
             def barged():
+                nonlocal cut_in
                 with self.lock:
                     if ear is not self.ear or turn != self.turn or self.state != "speaking":
                         ear.close()
                         return
+                    cut_in = not ear.go.is_set()
                     self.ear = None         # giữ micro này mở qua lượt mới
                     now.append(self._new_turn())
                     self.ear = ear
@@ -947,7 +954,7 @@ class Assistant:
         if now:
             # câu quá ngắn («dừng lại đi») hay bị nghe méo vì loa còn đang nói: đừng đem hỏi Claude, cứ im
             # và nghe tiếp. Muốn dừng thì không nói gì thêm, muốn hỏi thì nhắc lại lúc đã yên.
-            if len(text.split()) <= 3 and not is_stop(text) and after_wake(text) is None:
+            if cut_in and len(text.split()) <= 3 and not is_stop(text) and after_wake(text) is None:
                 with self.lock:
                     if now[0] == self.turn:
                         self.listen(hands=True)
@@ -970,6 +977,7 @@ class Assistant:
             if turn != self.turn:
                 return
             self.ear = None
+            self.spoke = True
             rest = after_wake(text)     # «Trợ lý ơi» nói cả lúc micro đã mở thì bỏ phần gọi
             text = text if rest is None else rest
             if not text or is_stop(text):
@@ -1005,7 +1013,7 @@ class Assistant:
             if self._can_speak():
                 self.mouth.end(turn)
             else:
-                self._idle()
+                self._next()
 
     def _can_speak(self):
         # chưa cài bộ giọng nói thì vẫn trò chuyện bằng chữ, không coi là lỗi
@@ -1028,15 +1036,18 @@ class Assistant:
 
     def _spoken(self, turn):
         with self.lock:
-            if turn != self.turn:
-                return
-            if self.hands and self.asked:   # đang rảnh tay mà trợ lý vừa hỏi lại: nghe luôn, khỏi gọi tên lần nữa
-                if self.ear and self.ear.live:
-                    self.ear.go.set()       # micro khử vọng đang mở sẵn: dùng tiếp, không hụt chữ đầu
-                else:
-                    self.listen(hands=True)
-            else:
-                self._idle()
+            if turn == self.turn:
+                self._next()
+
+    def _next(self):
+        """Trả lời xong: nghe tiếp hay nghỉ."""
+        # hội thoại liên tục, hoặc đang rảnh tay mà trợ lý vừa hỏi lại (khỏi gọi tên lần nữa)
+        if not (self.follow and self.spoke or self.hands and self.asked):
+            self._idle()
+        elif self.ear and self.ear.live:
+            self.ear.go.set()       # micro khử vọng đang mở sẵn: dùng tiếp, không hụt chữ đầu
+        else:
+            self.listen(hands=True)
 
     def _mouth_error(self, turn, e):
         """Không phát được tiếng: giữ câu trả lời đang hiện, chỉ báo lỗi loa."""
@@ -1054,7 +1065,7 @@ class Assistant:
             if turn != self.turn:
                 return
             self._close_ear()
-            self.asked = False
+            self.asked = self.spoke = False     # báo lỗi xong thì nghỉ, không nghe tiếp
             emit("error", code=e.code, detail=e.detail)
             if e.code in SAY and self._can_speak():
                 self.mouth.say(turn, SAY[e.code])

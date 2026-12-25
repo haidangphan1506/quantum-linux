@@ -68,7 +68,9 @@ scripts/assistant-setup.sh
   đầu mỗi câu trả lời chưa chen được (bộ khử vọng đang học tiếng loa); lúc đó dùng `Super+D`. TV hoặc người khác nói gần micro cũng
   có thể làm trợ lý im; tắt được trong Personalize → Trợ lý.
 - Khử vọng là `pipewire -c apps/assistant/echo.conf`, chỉ chạy trong lúc trợ lý nói, không đụng cấu hình PipeWire của máy.
-- Trợ lý vừa hỏi lại thì nghe luôn, khỏi gọi tên lần nữa.
+- **Hội thoại liên tục:** trả lời xong một câu bạn nói (bấm phím, gọi tên hay chen ngang) thì nghe tiếp, khoảng 7 giây không ai
+  nói thì nghỉ. Nói "thôi" để dừng. Câu gõ chữ không mở micro. Tắt trong Personalize → Trợ lý; khi đã tắt, trợ lý chỉ tự nghe
+  tiếp lúc nó hỏi lại trong chế độ rảnh tay.
 - Gọi tên ngay khoảnh khắc trợ lý vừa nói xong có thể bị hụt, vì micro đang đổi chế độ: đợi một nhịp rồi gọi lại.
 
 **Điều khiển máy**
