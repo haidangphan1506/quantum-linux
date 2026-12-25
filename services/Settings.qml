@@ -363,6 +363,8 @@ Singleton {
             }
             // Trợ lý giọng nói (services/Assistant.qml)
             property JsonObject assistant: JsonObject {
+                property string botName: "Alex"          // tên trợ lý
+                property string userName: "Hải"          // trợ lý gọi người dùng bằng tên này
                 property string model: "sonnet"          // sonnet | haiku (nhanh hơn)
                 property bool voice: true                // đọc câu trả lời thành tiếng
                 property real speed: 1.0                 // tốc độ đọc (0.5..2)

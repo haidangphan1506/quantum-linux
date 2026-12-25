@@ -4,12 +4,13 @@
 services/Assistant.qml mở tiến trình này (qua quantum-assistant) và nói chuyện bằng JSON từng dòng.
 
 Nhận (stdin):
-  {"cmd":"listen"}                   mở micro, nghe một câu
+  {"cmd":"listen"}                   mở micro, nghe một câu (đầu cuộc nói chuyện thì chào trước)
   {"cmd":"finish"}                   nói xong rồi: gửi luôn phần đã nghe (chưa nói gì thì thôi)
   {"cmd":"stop"}                     ngừng mọi thứ: nghe, nghĩ, nói
   {"cmd":"text","text":"..."}        hỏi bằng chữ
   {"cmd":"reset"}                    quên cuộc nói chuyện
-  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true,"follow":true,"actions":true}
+  {"cmd":"config","model":"sonnet","voice":true,"speed":1.0,"wake":false,"barge":true,"follow":true,"actions":true,
+   "botName":"Alex","userName":"Hải"}
   {"cmd":"result","id":1,"text":"..."}     kết quả của event action
   {"cmd":"say","text":"..."}         đọc thêm một câu trong lượt đang chạy
 Gửi (stdout), khoá "event":
@@ -65,7 +66,7 @@ ECHO_MIC = "quantum_assistant_mic"
 RETRIES = 4             # claude tự thử lại 10 lần (hơn 1 phút); báo mất mạng sớm hơn
 
 PROMPT = (
-    "Bạn là trợ lý giọng nói tiếng Việt trên máy tính Linux của người dùng, xưng \"mình\", gọi người dùng là \"bạn\". "
+    "Bạn là trợ lý giọng nói tiếng Việt trên máy tính Linux của người dùng, xưng \"mình\". "
     "Câu trả lời được đọc thành tiếng: nói tự nhiên, 1 đến 3 câu ngắn, chỉ dài hơn khi được yêu cầu. "
     "Không dùng Markdown, danh sách, biểu tượng cảm xúc hay ký hiệu lệnh. Nếu buộc phải đưa lệnh hoặc mã, "
     "đặt nó trong một khối ``` riêng (hiện trên màn hình, không đọc). "
@@ -83,6 +84,21 @@ ACTIONS = (
     "Ngoài các công cụ này bạn không xem được file hay màn hình, không chạy lệnh, không xoá gì và không tắt máy được: "
     "được nhờ thì nói thẳng là không làm được."
 )
+
+
+def persona(bot, user):
+    """Tên trợ lý và tên người dùng: nằm trong system prompt nên cuộc nói chuyện mới vẫn nhớ."""
+    who = f"Tên bạn là {bot}. " if bot else ""
+    if not user:
+        return who + "Gọi người dùng là \"bạn\". "
+    return who + f"Người dùng tên là {user}: gọi là {user} hoặc \"bạn\", đừng câu nào cũng nhắc tên. "
+
+
+def greeting(bot, user):
+    ask = f"mình là {bot}. Mình" if bot else "mình"
+    return f"Chào {user or 'bạn'}, {ask} giúp gì được cho bạn?"
+
+
 SAY = {
     "offline": "Mình mất mạng rồi, bạn kiểm tra kết nối nhé.",
     "limit": "Claude đã hết lượt dùng, bạn chờ một lúc nữa nhé.",
@@ -600,6 +616,7 @@ class Brain:
     def __init__(self, on_text, on_done, on_error):
         self.on_text, self.on_done, self.on_error = on_text, on_done, on_error
         self.model = "sonnet"
+        self.names = ("", "")       # (tên trợ lý, tên người dùng)
         self.actions = None         # đường dẫn socket của Bridge, None là không cho điều khiển máy
         self.more = False           # tin nhắn vừa xong dừng để gọi công cụ, còn phần sau
         self.proc = None
@@ -619,7 +636,7 @@ class Brain:
             [exe, "-p", *self._limits(), "--restricted", "--strict-mcp-config", "--tools", "",
              "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--include-partial-messages", "--effort", "low", "--model", self.model,
-             "--system-prompt", PROMPT + (ACTIONS if self.actions else NO_ACTIONS)],
+             "--system-prompt", PROMPT + persona(*self.names) + (ACTIONS if self.actions else NO_ACTIONS)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             cwd=WORKDIR, env={**os.environ, "PATH": path})
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
@@ -760,6 +777,8 @@ class Assistant:
         self.asked = False          # câu trả lời kết thúc bằng câu hỏi
         self.follow = True          # trả lời xong thì nghe tiếp
         self.spoke = False          # lượt này người dùng nói bằng giọng, không phải gõ
+        self.greeted = False        # đã chào trong cuộc nói chuyện này
+        self.hello = None           # lượt đang đọc câu chào
         self.ear = None
         self.echo = EchoCancel()
         self.split = Splitter()
@@ -807,6 +826,7 @@ class Assistant:
                     self.quit()
                 elif self.brain.proc:       # còn phải chờ gọi tên: chỉ quên cuộc nói chuyện cũ
                     self.brain.close()
+                    self.greeted = False
                     emit("forgot")
 
     def _new_turn(self):
@@ -830,6 +850,30 @@ class Assistant:
         threading.Thread(target=self.brain.warm, daemon=True).start()
         threading.Thread(target=self._listen, args=(turn, ear), daemon=True).start()
 
+    def start(self):
+        """Người dùng bấm phím hay nút micro: đầu cuộc nói chuyện thì chào rồi mới nghe."""
+        with self.lock:
+            # chưa cài bộ giọng nói thì listen() báo lỗi kèm nút cài
+            if not self.greeted and not self.engines.error:
+                self._hello(self._new_turn())
+                return
+        self.listen()
+
+    def _hello(self, turn):
+        """Đọc câu mở đầu rồi nghe (gọi trong self.lock)."""
+        bot, user = self.brain.names
+        line = (f"{bot or 'Mình'} nghe đây." if self.greeted else greeting(bot, user))
+        self.greeted = True
+        self.hello = turn
+        self.hands = self.asked = True      # đọc xong thì _next() mở micro
+        emit("delta", text=line)
+        emit("done")
+        if self._can_speak():
+            self.mouth.say(turn, line)
+            self.mouth.end(turn)
+        else:
+            self.listen(hands=True)
+
     def finish(self):
         with self.lock:
             if self.ear and self.state == "listening":
@@ -846,6 +890,7 @@ class Assistant:
             return
         with self.lock:
             turn = self._new_turn()
+            self.greeted = True
             self.hands = self.spoke = hands     # hands ở đây là câu nói liền sau tên gọi
             self._set("thinking")
         threading.Thread(target=self._ask, args=(turn, text), daemon=True).start()
@@ -853,12 +898,15 @@ class Assistant:
     def reset(self):
         self.stop()
         self.brain.close()
+        self.greeted = False
 
     def config(self, d):
         model = str(d.get("model") or self.brain.model)
         actions = self.bridge.path if d.get("actions", bool(self.brain.actions)) else None
-        if (model, actions) != (self.brain.model, self.brain.actions):
-            self.brain.model, self.brain.actions = model, actions
+        names = tuple(" ".join(str(d.get(key, old)).split())[:40]
+                      for key, old in zip(("botName", "userName"), self.brain.names))
+        if (model, actions, names) != (self.brain.model, self.brain.actions, self.brain.names):
+            self.brain.model, self.brain.actions, self.brain.names = model, actions, names
             self.reset()
         self.mouth.speed = min(2.0, max(0.5, float(d.get("speed", self.mouth.speed))))
         self.voice = bool(d.get("voice", self.voice))
@@ -917,15 +965,10 @@ class Assistant:
                 emit("heard", text=rest)
                 self.text(rest, hands=True)
                 return
-            # chỉ gọi tên: đáp một tiếng rồi nghe
+            # chỉ gọi tên: chào (hoặc đáp một tiếng) rồi nghe
             turn = self._new_turn()
-            self.hands = self.asked = True
             emit("called")
-            if self._can_speak():
-                self.mouth.say(turn, "Mình nghe đây.")
-                self.mouth.end(turn)
-            else:
-                self.listen(hands=True)
+            self._hello(turn)
 
     def _wait_barge(self, turn, ear):
         try:
@@ -977,7 +1020,7 @@ class Assistant:
             if turn != self.turn:
                 return
             self.ear = None
-            self.spoke = True
+            self.spoke = self.greeted = True
             rest = after_wake(text)     # «Trợ lý ơi» nói cả lúc micro đã mở thì bỏ phần gọi
             text = text if rest is None else rest
             if not text or is_stop(text):
@@ -1053,6 +1096,8 @@ class Assistant:
         """Không phát được tiếng: giữ câu trả lời đang hiện, chỉ báo lỗi loa."""
         with self.lock:
             if turn != self.turn or e.code == "no-voice":
+                if turn == self.turn == self.hello:     # bấm để nói mà chưa cài giọng: phải cho biết
+                    emit("error", code=e.code, detail=e.detail)
                 if turn == self.turn:
                     self._idle()
                 return
@@ -1092,7 +1137,9 @@ def main():
             app.bridge.result(d.get("id"), str(d.get("text", "")))
         elif cmd == "say":
             app.say(str(d.get("text", "")))
-        elif cmd in ("listen", "finish", "stop", "reset"):
+        elif cmd == "listen":
+            app.start()
+        elif cmd in ("finish", "stop", "reset"):
             getattr(app, cmd)()
     app.quit()      # shell đóng stdin
 
