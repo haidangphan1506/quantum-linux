@@ -800,7 +800,7 @@ def f2b_dbfile(base="/etc/fail2ban"):
 def f2b_bans_sql():
     """Mỗi (jail, ip): số lần bị ban (MAX bancount), lúc ban gần nhất (timeofban) và thời lượng của lần đó (bantime, giây).
     Cột bantime không gom nhóm nhưng SQLite lấy đúng dòng có MAX(timeofban) khi dùng chung với MAX()."""
-    return ("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bans GROUP BY jail, ip")
+    return ("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bips GROUP BY jail, ip")
 
 
 def f2b_ban_norm(v):
@@ -811,7 +811,7 @@ def f2b_ban_norm(v):
 
 
 def f2b_bancounts():
-    """({jail: {ip: {n, at, dur}}}, lỗi). Lấy bancount lớn nhất của mỗi (jail, ip) trong bảng bans của CSDL fail2ban.
+    """({jail: {ip: {n, at, dur}}}, lỗi). Lấy bancount lớn nhất của mỗi (jail, ip) trong bảng bips (bảng bans bị xoá sau dbpurgeage).
     Đọc trực tiếp (sqlite mode=ro); lỗi quyền (CSDL thường root 0600) thì nhờ helper: fail2ban-db bancounts qua sudo -n.
     Không lấy được → {} kèm lỗi ngắn."""
     import sqlite3

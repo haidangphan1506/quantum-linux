@@ -236,14 +236,14 @@ def _f2b_dbfile(base="/etc/fail2ban"):
 
 
 def _f2b_bancounts():
-    """Chỉ đọc (sqlite mode=ro): {jail: {ip: {n: bancount lớn nhất, at: lúc ban gần nhất, dur: thời lượng ban (giây)}}} từ bảng bans."""
+    """Chỉ đọc (sqlite mode=ro): {jail: {ip: {n: bancount lớn nhất, at: lúc ban gần nhất, dur: thời lượng ban (giây)}}} từ bảng bips (bảng bans bị xoá sau dbpurgeage)."""
     path = _f2b_dbfile()
     if not os.path.isfile(path):
         raise Refuse("không tìm thấy CSDL fail2ban: %s" % path)
     con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=2)
     try:
         out = {}
-        for jail, ip, n, at, dur in con.execute("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bans GROUP BY jail, ip"):
+        for jail, ip, n, at, dur in con.execute("SELECT jail, ip, MAX(bancount), MAX(timeofban), bantime FROM bips GROUP BY jail, ip"):
             out.setdefault(str(jail), {})[str(ip)] = {"n": int(n or 0), "at": int(at or 0), "dur": int(dur or 0)}
         return out
     finally:
