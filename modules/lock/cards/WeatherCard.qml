@@ -4,6 +4,8 @@ import qs.components
 
 // Clima: estado, temperatura, sensación y máxima/mínima.
 LockCard {
+    id: card
+    animated: Weather.ready
     implicitHeight: 220
     Component.onCompleted: Weather.refresh()
     // al bloquear y luego cada 30 minutos (Weather no consulta más seguido que eso)
@@ -19,17 +21,9 @@ LockCard {
             spacing: 14
             Txt { text: Math.round(Weather.temp) + "°C"; font.pixelSize: 64; font.weight: Font.Black; color: Theme.primary }
             Icon {
-                id: wIcon
                 anchors.verticalCenter: parent.verticalCenter
                 text: Weather.icon; size: 56; color: Theme.primary
-                property real bob: 0
-                SequentialAnimation on bob {
-                    loops: Animation.Infinite
-                    running: Theme.animations !== "none"
-                    NumberAnimation { to: -6; duration: 1600; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 0; duration: 1600; easing.type: Easing.InOutSine }
-                }
-                transform: Translate { y: wIcon.bob }
+                transform: Translate { y: -3 * (1 - Math.cos(card.time * 2 * Math.PI / 3.2)) }
             }
         }
         Txt { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("Sensación de ") + Math.round(Weather.feels) + "°C"; font.pixelSize: 17; color: Theme.fg }

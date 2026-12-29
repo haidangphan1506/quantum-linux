@@ -55,12 +55,12 @@ Item {
     readonly property var cards: ({
         weather: weatherC, fetch: fetchC, media: mediaC, stats: statsC, notifs: notifsC, calendar: calendarC
     })
-    Component { id: weatherC; WeatherCard {} }
+    Component { id: weatherC; WeatherCard { ownClock: false; time: root.time } }
     Component { id: fetchC; FetchCard {} }
-    Component { id: mediaC; MediaCard {} }
-    Component { id: statsC; StatsCard {} }
+    Component { id: mediaC; MediaCard { ownClock: false; time: root.time } }
+    Component { id: statsC; StatsCard { ownClock: false; time: root.time } }
     Component { id: notifsC; NotifsCard {} }
-    Component { id: calendarC; CalendarCard {} }
+    Component { id: calendarC; CalendarCard { ownClock: false; time: root.time } }
 
     // ---------------------------------------------------------- fondo vivo
     Item {
@@ -83,7 +83,8 @@ Item {
         LiveWallpaper {
             anchors.fill: parent
             visible: Settings.appearance.wallpaper === "quantum:live"
-            running: visible && !root.still
+            running: false           // un solo reloj para toda la pantalla
+            time: root.time
             scale: 1.12 - 0.07 * root.ease(root.appear)
         }
         Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.38 * root.stage(0, 700)) }
@@ -124,42 +125,30 @@ Item {
         scale: (0.9 + 0.1 * root.back(root.stage(0, 650))) * (1 + 0.06 * root.out)
         opacity: root.stage(0, 400) * (1 - root.out)
 
-        // borde con el degradado de Quantum girando lento
-        Item {
+        // borde con el degradado de Quantum girando lento: el hueco entre dos rectángulos redondeados.
+        // Sin layer + máscara: un layer que cambia en cada cuadro hace que Qt pinte la ventana dos veces.
+        Shape {
+            id: ring
             anchors.fill: parent
             opacity: 0.6
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: ringMask
-                maskThresholdMin: 0.5
-                maskSpreadAtMin: 1.0
-            }
-            Rectangle {
-                anchors.centerIn: parent
-                width: Math.hypot(parent.width, parent.height); height: width
-                rotation: root.time * 18
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
+            preferredRendererType: Shape.CurveRenderer
+            readonly property real a: root.time * Math.PI / 10      // 18° por segundo
+            readonly property real dx: Math.hypot(width, height) / 2 * Math.cos(a)
+            readonly property real dy: Math.hypot(width, height) / 2 * Math.sin(a)
+            ShapePath {
+                strokeWidth: -1
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: ring.width / 2 - ring.dx; y1: ring.height / 2 - ring.dy
+                    x2: ring.width / 2 + ring.dx; y2: ring.height / 2 + ring.dy
                     GradientStop { position: 0.0; color: "transparent" }
                     GradientStop { position: 0.35; color: Theme.brandCyan }
                     GradientStop { position: 0.5; color: Theme.brandIndigo }
                     GradientStop { position: 0.65; color: Theme.brandViolet }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
-            }
-        }
-        Item {
-            id: ringMask
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            Rectangle {
-                anchors.fill: parent
-                radius: panel.radius
-                color: "transparent"
-                border.width: 2
-                border.color: "white"
+                PathRectangle { x: 0; y: 0; width: ring.width; height: ring.height; radius: panel.radius }
+                PathRectangle { x: 2; y: 2; width: Math.max(0, ring.width - 4); height: Math.max(0, ring.height - 4); radius: panel.radius - 2 }
             }
         }
 
