@@ -357,6 +357,7 @@ Item {
         // xoay dần cho chân bám vào viền mới (qua góc màn hình)
         const turn = ((edgeAngle() - angle + 540) % 360) - 180;
         angle += Math.sign(turn) * Math.min(Math.abs(turn), 360 * dt);
+        turning = Math.abs(turn) > 0.5;
 
         if (held || menuOpen)
             return;
@@ -425,12 +426,15 @@ Item {
             wander();
     }
 
+    property bool turning: false    // đang xoay thân qua góc màn hình
     Timer {
-        interval: 33
+        // đứng yên chỉ còn nhịp thở và chớp mắt: 12 hình/giây là đủ, ngủ thì 8; đang cử động mới vẽ 30
+        readonly property bool still: !root.held && !root.turning && !root.snackOut && root.hop === 0 && root.hopSpeed === 0
+        interval: still && root.mood === "sleep" ? 125 : still && root.mood === "idle" ? 83 : 33
         repeat: true
         running: root.running && root.visible
         onTriggered: {
-            root.step(0.033);
+            root.step(interval / 1000);
             art.requestPaint();
         }
     }

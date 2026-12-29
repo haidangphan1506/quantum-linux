@@ -26,14 +26,10 @@ Item {
     // reloj de animación continuo (fondo, órbitas, resplandor)
     property real time: 0
     readonly property bool lowPower: !!Quickshell.env("QUANTUM_SOFTWARE_GL")
-    FrameAnimation {
-        running: !root.still && !root.lowPower
-        onTriggered: root.time += frameTime
-    }
     Timer {
-        running: !root.still && root.lowPower
-        interval: 50; repeat: true
-        onTriggered: root.time += 0.05
+        running: !root.still
+        interval: root.lowPower ? 50 : 33; repeat: true
+        onTriggered: root.time += interval / 1000
     }
 
     // entrada (0 → 1) y salida al desbloquear (0 → 1)
