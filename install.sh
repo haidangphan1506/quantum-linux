@@ -195,12 +195,12 @@ install_extras() {
     else w "Không cài được (không có trong repo, AUR bị tắt/không có helper): ${aur[*]}"; fi
   fi
 
-  # bun: repo -> AUR (bun-bin) -> script chính thức
+  # bun: repo -> AUR (bun-bin)
   if ! cmd_or_pkg bun bun && ! command -v "$HOME/.bun/bin/bun" >/dev/null; then
     c "Cài bun"
     if in_repo bun; then run "${PAC[@]}" bun
     elif ((AUR)) && [[ -n "$(aur_helper || true)" ]]; then local A3=("$(aur_helper)" -S --needed); ((YES)) && A3+=(--noconfirm); run "${A3[@]}" bun-bin
-    else run bash -c 'curl -fsSL https://bun.sh/install | bash' || w "Cài bun thất bại"; fi
+    else w "Bỏ qua bun: không có trong repo và AUR bị tắt/không có helper (không tự chạy script tải từ mạng). Tự cài: https://bun.sh"; fi
   fi
   # opencode-ai (npm package) qua bun
   local B; B="$(command -v bun || echo "$HOME/.bun/bin/bun")"

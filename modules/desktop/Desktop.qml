@@ -63,7 +63,7 @@ PanelWindow {
     }
     function open(name: string): void {
         const p = path(name);
-        Quickshell.execDetached(name.endsWith(".desktop") ? ["gio", "launch", p] : ["xdg-open", p]);
+        Quickshell.execDetached(name.endsWith(".desktop") ? ["bash", script, "launch", p, I18n.t("No se abrió: es un lanzador sin permiso de ejecución. Si confías en él, márcalo como ejecutable.")] : ["xdg-open", p]);
     }
     function preview(): void {
         const p = selected.length === 1 ? path(selected[0]) : "";

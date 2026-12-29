@@ -151,6 +151,7 @@ Scope {
                             border.color: Qt.rgba(0, 0, 0, 0.18)
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: light.modelData.glyph
                                 color: Qt.rgba(0, 0, 0, 0.55)

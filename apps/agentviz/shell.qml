@@ -104,6 +104,7 @@ ShellRoot {
 
     // ------------------------------------------------------------------ thành phần
     component T: Text {
+        textFormat: Text.PlainText
         color: app.fg
         font.family: app.mono
         font.pixelSize: 12

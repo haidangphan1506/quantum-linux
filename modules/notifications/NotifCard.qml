@@ -106,13 +106,16 @@ Rectangle {
             Txt {
                 Layout.fillWidth: true
                 visible: text !== ""
-                text: root.notif.body
+                // solo marcado básico: una imagen cargaría URLs remotas o archivos locales. Lo que no está en
+                // la lista se escapa al final (y no solo se borra) para que «<im<img>g» no vuelva a formar una etiqueta
+                text: root.notif.body.replace(/<img\b[^>]*>/gi, "").replace(/<(?!\/?(?:b|i|u|a|br)\b)/gi, "&lt;")
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: root.popup ? 3 : 5
                 color: Theme.fgMuted
                 font.pixelSize: Theme.textSmall + 1
-                onLinkActivated: url => Qt.openUrlExternally(url)
+                // solo web y correo: un aviso no debe poder abrir file:// ni esquemas de otras apps
+                onLinkActivated: url => { if (/^(https?|mailto):/i.test(url)) Qt.openUrlExternally(url); }
             }
 
             Image {

@@ -572,6 +572,7 @@ Item {
         border.color: root.dark ? "#33ffffff" : "#22000000"
 
         Text {
+            textFormat: Text.PlainText
             id: label
             anchors.centerIn: parent
             text: root.say
@@ -632,6 +633,7 @@ Item {
                     color: over.hovered ? "#6a5cff" : "transparent"
 
                     Text {
+                        textFormat: Text.PlainText
                         x: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.text

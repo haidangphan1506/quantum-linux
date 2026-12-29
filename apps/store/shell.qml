@@ -1237,7 +1237,9 @@ ShellRoot {
     }
 
     // ================================================================== thành phần
+    // văn bản thuần: mô tả gói (AUR ai cũng đăng được) không được hiểu là HTML, vì <img src=http…> sẽ tự tải
     component Label: Text {
+        textFormat: Text.PlainText
         font.family: app.uiFont
         font.pixelSize: 13
         color: app.fg
@@ -1593,7 +1595,7 @@ ShellRoot {
                 anchors.fill: parent
                 enabled: ir.url
                 cursorShape: ir.url ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: Qt.openUrlExternally(ir.v)
+                onClicked: if (/^https?:\/\//i.test(ir.v)) Qt.openUrlExternally(ir.v)
             }
         }
     }
