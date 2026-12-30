@@ -47,7 +47,7 @@ PanelWindow {
     Timer {
         interval: 250
         repeat: true
-        running: win.who === "muop"
+        running: win.who === "muop" && mochi.running
         onTriggered: cursor.running = true
     }
     Process {
@@ -141,7 +141,8 @@ PanelWindow {
         voice: Assistant.level
         onChatRequested: Assistant.toggle()
         onCharacterChosen: id => win.setCharacter(id)
-        running: win.visible
+        // không ai nhìn thấy (app toàn màn hình, khoá máy, màn hình chờ) thì không vẽ
+        running: win.visible && !Shell.locked && !Shell.away && !(Wm.active?.fullscreen ?? false)
         onWidthChanged: win.place()
         onHeightChanged: win.place()
         roam: BuddyState.roam

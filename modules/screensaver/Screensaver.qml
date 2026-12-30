@@ -121,9 +121,11 @@ Scope {
                     property variant atlas: atlas
                     fragmentShader: Quickshell.shellDir + "/shaders/matrix.v2.frag.qsb"
                 }
-                FrameAnimation {
+                // 30 hình/giây là đủ cho mưa ký tự; FrameAnimation chạy theo tần số màn hình, tốn GPU
+                Timer {
                     running: win.visible
-                    onTriggered: rain.time += frameTime
+                    interval: 33; repeat: true
+                    onTriggered: rain.time += interval / 1000
                 }
 
                 // ẩn con trỏ; di chuột/nhấn để tắt (khi bật bằng tay)

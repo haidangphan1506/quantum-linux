@@ -165,6 +165,7 @@ ShellRoot {
 
     // ------------------------------------------------------------------ thành phần HUD
     component T: Text {
+        textFormat: Text.PlainText
         color: app.fg
         font.family: app.mono
         font.pixelSize: 12
@@ -250,12 +251,14 @@ ShellRoot {
                         x: -width / 2
                         spacing: 1
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: lab.modelData.label
                             color: app.qc(lab.modelData.col)
                             font { family: app.mono; pixelSize: lab.modelData.kind === "lead" ? 14 : 11; bold: true }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             visible: text !== ""
                             color: app.muted

@@ -6,6 +6,7 @@ import qs.components
 // Calendario del mes con el día de hoy resaltado.
 LockCard {
     id: card
+    animated: true
     implicitHeight: 300
     SystemClock { id: clk; precision: SystemClock.Hours }
     readonly property date today: clk.date
@@ -32,23 +33,15 @@ LockCard {
                 readonly property int day: index - card.first + 1
                 width: parent.cell; height: 32
                 Rectangle {
+                    // onda: 1,6 s creciendo y 0,4 s de pausa
+                    readonly property real e: visible ? 1 - Math.pow(1 - Math.min(1, card.time % 2 / 1.6), 3) : 0
                     anchors.centerIn: parent
                     width: 30; height: 30; radius: 15
                     visible: parent.day === card.today.getDate()
                     color: "transparent"
                     border.width: 2; border.color: Theme.primary
-                    SequentialAnimation on scale {
-                        loops: Animation.Infinite
-                        running: Theme.animations !== "none"
-                        NumberAnimation { from: 1; to: 1.6; duration: 1600; easing.type: Easing.OutCubic }
-                        PauseAnimation { duration: 400 }
-                    }
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite
-                        running: Theme.animations !== "none"
-                        NumberAnimation { from: 0.8; to: 0; duration: 1600; easing.type: Easing.OutCubic }
-                        PauseAnimation { duration: 400 }
-                    }
+                    scale: 1 + 0.6 * e
+                    opacity: 0.8 * (1 - e)
                 }
                 Rectangle {
                     anchors.centerIn: parent

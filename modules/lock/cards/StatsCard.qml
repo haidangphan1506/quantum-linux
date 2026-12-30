@@ -1,11 +1,12 @@
 import QtQuick
-import QtQuick.Effects
+import Quickshell
 import qs.services
 import qs.components
 
 // Uso del sistema: CPU (con temperatura), RAM y disco, como «gotas» que se llenan.
 LockCard {
     id: card
+    animated: true
     implicitHeight: 190
     Component.onCompleted: SysInfo.active = true
     Component.onDestruction: SysInfo.active = false
@@ -30,39 +31,17 @@ LockCard {
                     radius: width * 0.34
                     color: Qt.rgba(blob.modelData.c.r, blob.modelData.c.g, blob.modelData.c.b, 0.28)
                 }
-                // líquido con olas (un cuadrado redondeado gigante que gira), recortado a la forma
-                Item {
+                // líquido con olas (un cuadrado redondeado gigante que gira), recortado a la forma.
+                // Con un shader y no con layer + máscara: un layer que cambia en cada cuadro hace
+                // que Qt pinte la ventana entera dos veces.
+                ShaderEffect {
                     anchors.fill: parent
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: shapeMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
-                    }
-                    Rectangle {
-                        property real level: Math.max(0.06, blob.modelData.v)
-                        Behavior on level { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
-                        width: blob.width * 2.4; height: width
-                        radius: width * 0.42
-                        x: (blob.width - width) / 2
-                        y: blob.height * (1 - level) - 6
-                        color: blob.modelData.c
-                        opacity: 0.9
-                        RotationAnimation on rotation {
-                            loops: Animation.Infinite
-                            running: Theme.animations !== "none"
-                            from: 0; to: 360
-                            duration: 7000 + blob.index * 1300
-                        }
-                    }
-                }
-                Item {
-                    id: shapeMask
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-                    Rectangle { anchors.fill: parent; radius: width * 0.34; color: "white" }
+                    readonly property real side: width
+                    property real level: Math.max(0.06, blob.modelData.v)
+                    Behavior on level { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                    readonly property real angle: card.time * 2 * Math.PI / (7 + blob.index * 1.3)
+                    readonly property color tint: Qt.rgba(blob.modelData.c.r, blob.modelData.c.g, blob.modelData.c.b, 0.9)
+                    fragmentShader: Quickshell.shellDir + "/shaders/liquid.frag.qsb"
                 }
                 Column {
                     anchors.centerIn: parent

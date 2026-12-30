@@ -23,7 +23,8 @@ Scope {
     property int rev: 0                       // sube cuando cambia la miniatura de alguna ventana
     property var queue: []                    // capturas pendientes (una a la vez)
     property string prevAddr: ""
-    readonly property string dir: "/tmp/quantum-stage"
+    // carpeta privada del usuario: son capturas de sus ventanas (en /tmp las leería cualquiera)
+    readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.env("HOME") + "/.cache") + "/quantum-stage"
 
     readonly property var focusedWs: Hyprland.focusedMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace
     readonly property int wsId: focusedWs?.id ?? 1
@@ -72,7 +73,7 @@ Scope {
         const j = root.queue[0];
         root.queue = root.queue.slice(1);
         grim.job = j;
-        grim.command = ["sh", "-c", "mkdir -p " + root.dir + " && grim -l 0 -g '" + j.x + "," + j.y + " " + j.w + "x" + j.h + "' "
+        grim.command = ["sh", "-c", "mkdir -p -m 700 " + root.dir + " && grim -l 0 -g '" + j.x + "," + j.y + " " + j.w + "x" + j.h + "' "
             + root.dir + "/" + j.addr + ".png"];
         grim.running = true;
     }

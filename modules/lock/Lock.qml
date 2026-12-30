@@ -59,6 +59,10 @@ Scope {
             root.password = "";
             root.error = "";
             root.leaving = false;
+            // si aún corría la despedida del desbloqueo anterior, abriría también este bloqueo
+            leaveTimer.stop();
+            root.success = false;
+            root.previewOpen = false;
             lock.locked = true;
             Sounds.play("lock");
         }
@@ -122,7 +126,8 @@ Scope {
         target: "lock"
         function lock(): void { Shell.lock(); }
         function preview(): void { root.previewOpen = true; Sounds.play("lock"); }
-        function closePreview(): void { root.leave(); }
+        // solo la vista previa: leave() con el bloqueo real lo abriría sin contraseña
+        function closePreview(): void { if (root.previewOpen) root.leave(); }
         // solo en la vista previa (para videos y pruebas): escribe letras de a una
         function demoType(text: string): void {
             if (!root.previewOpen) return;

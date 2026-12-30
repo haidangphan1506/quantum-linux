@@ -9,9 +9,9 @@
 import http from "node:http";
 import { createHash } from "node:crypto";
 import net from "node:net";
-import { mkdirSync, rmSync, existsSync, unlinkSync } from "node:fs";
+import { mkdirSync, rmSync, existsSync, unlinkSync, lstatSync } from "node:fs";
 import { spawn } from "node:child_process";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 
 const UPSTREAM = process.env.QL_DOCKER_SOCK || "/run/kiri/docker.sock";
 export const LAB_LABEL = "quantum-learn.lab";
@@ -45,6 +45,14 @@ const notFound = (res, kind, id) => sendJson(res, 404, { message: `No such ${kin
 
 function readBody(req) {
   return new Promise((resolve) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => resolve(Buffer.concat(c))); });
+}
+/** Engine (Go) đọc khoá JSON không phân biệt hoa thường: đưa về đúng tên để "privileged" không lọt qua bộ lọc. */
+function canon(o, keys) {
+  for (const k of Object.keys(o)) {
+    const want = keys.find((x) => x !== k && x.toLowerCase() === k.toLowerCase());
+    if (want) { o[want] = o[k]; delete o[k]; }
+  }
+  return o;
 }
 function addLabelFilter(url, lab) {
   let f = {};
@@ -137,24 +145,58 @@ export class DockProxy {
   stageBind(src) {
     // Socket Docker (/var/run/docker.sock): mount chính socket của lab (đã được proxy lọc), không sao chép.
     if (/(^|\/)docker\.sock$/.test(src)) return Promise.resolve(this.sock);
-    const dst = join(this.stage, src);
+    // Bỏ ".." trước khi ghép: kết quả luôn nằm trong thư mục bản sao.
+    const rel = posix.normalize("/" + src).replace(/^\/+|\/+$/g, "");
+    const dst = join(this.stage, rel);
+    // Symlink trong bản sao (do lab hoặc container ghi vào) sẽ được hiểu theo máy thật: không đi qua nó.
+    if (this.throughLink(rel.split("/").slice(0, -1))) return Promise.reject(new Error(`bind mount ${src}: đường dẫn đi qua symlink, bị chặn trong lab.`));
     mkdirSync(join(dst, ".."), { recursive: true });
-    return new Promise((resolve) => {
-      const rel = src.replace(/^\/+/, "");
-      const out = spawn("docker", ["exec", this.labContainer, "tar", "-C", "/", "-cf", "-", rel], { stdio: ["ignore", "pipe", "ignore"] });
+    return new Promise((resolve, reject) => {
+      const out = spawn("docker", ["exec", this.labContainer, "tar", "-C", "/", "-cf", "-", "--", rel], { stdio: ["ignore", "pipe", "ignore"] });
       const tar = spawn("tar", ["-C", this.stage, "-xf", "-"], { stdio: ["pipe", "ignore", "ignore"] });
       out.stdout.pipe(tar.stdin);
-      tar.on("close", () => { if (!existsSync(dst)) mkdirSync(dst, { recursive: true }); resolve(dst); });
+      tar.on("close", () => {
+        if (this.throughLink(rel.split("/"))) return reject(new Error(`bind mount ${src} là symlink, bị chặn trong lab (hãy dùng đường dẫn thật).`));
+        if (!existsSync(dst)) mkdirSync(dst, { recursive: true });
+        resolve(dst);
+      });
     });
+  }
+  /** Có thành phần nào của đường dẫn (tính từ thư mục bản sao) là symlink không. */
+  throughLink(parts) {
+    let p = this.stage;
+    for (const s of parts) {
+      p = join(p, s);
+      let st;
+      try { st = lstatSync(p); } catch { return false; }      // chưa tồn tại: phần sau cũng chưa có
+      if (st.isSymbolicLink()) return true;
+    }
+    return false;
   }
 
   async rewriteCreate(body) {
-    const hc = body.HostConfig ||= {};
+    canon(body, ["HostConfig", "Labels", "NetworkingConfig", "Image", "ExposedPorts"]);
+    const hc = canon(body.HostConfig ||= {}, ["Privileged", "PidMode", "NetworkMode", "IpcMode", "UTSMode", "UsernsMode", "Devices", "DeviceRequests",
+      "DeviceCgroupRules", "CapAdd", "VolumesFrom", "VolumeDriver", "Mounts", "Binds", "PortBindings", "PublishAllPorts"]);
+    for (const x of hc.Mounts || []) { canon(x, ["Type", "Source", "VolumeOptions"]); if (x.VolumeOptions) canon(x.VolumeOptions, ["DriverConfig"]); }
     if (hc.Privileged) return "--privileged bị chặn trong lab (container chạy trên engine Kiri của máy thật).";
     for (const [k, v] of [["PidMode", "--pid=host"], ["NetworkMode", "--network=host"], ["IpcMode", "--ipc=host"], ["UTSMode", "--uts=host"], ["UsernsMode", "--userns=host"]]) {
       if (hc[k] === "host") return `${v} bị chặn trong lab.`;
     }
-    if ((hc.Devices || []).length) return "--device bị chặn trong lab.";
+    if ((hc.Devices || []).length || (hc.DeviceRequests || []).length || (hc.DeviceCgroupRules || []).length) return "--device bị chặn trong lab.";
+    // dùng chung namespace / volume với container khác: chỉ container của chính lab
+    for (const k of ["PidMode", "NetworkMode", "IpcMode"]) {
+      if (!String(hc[k] || "").startsWith("container:")) continue;
+      hc[k] = this.enc(hc[k]);
+      if (!(await this.ownContainer(hc[k].slice(10)))) return `${k} trỏ tới container không thuộc lab.`;
+    }
+    for (const [i, v] of (hc.VolumesFrom || []).entries()) {
+      const [c, ...mode] = v.split(":");
+      if (!(await this.ownContainer(this.enc(c)))) return "--volumes-from trỏ tới container không thuộc lab.";
+      hc.VolumesFrom[i] = [this.enc(c), ...mode].join(":");
+    }
+    // driver "local" với o=bind,device=/ chính là bind mount thư mục máy thật
+    if (hc.VolumeDriver || (hc.Mounts || []).some((m) => m.VolumeOptions?.DriverConfig && Object.keys(m.VolumeOptions.DriverConfig).length)) return "tuỳ chọn volume driver bị chặn trong lab.";
     if ((hc.CapAdd || []).some((c) => /^(CAP_)?(ALL|SYS_ADMIN|SYS_MODULE|SYS_RAWIO|SYS_PTRACE|NET_ADMIN|DAC_READ_SEARCH)$/i.test(c))) return "--cap-add nguy hiểm bị chặn trong lab.";
     body.Labels = this.labelsFor(body.Labels);
     // mạng / volume / hostname theo tên gốc
@@ -273,7 +315,7 @@ export class DockProxy {
       }
       if (seg[1] === "create" && m === "POST") {
         const body = JSON.parse((await readBody(req)).toString("utf8") || "{}");
-        const err = await this.rewriteCreate(body);
+        const err = await this.rewriteCreate(body).catch((e) => String(e?.message ?? e));
         if (err) return deny(res, err);
         const origName = (url.searchParams.get("name") || "").split(this.px).join("");
         const eps = (body.NetworkingConfig ||= {}).EndpointsConfig ||= {};
@@ -293,7 +335,12 @@ export class DockProxy {
           if (err) return sendJson(res, 500, { message: err });
           return this.pass(req, res, req.url, () => this.syncPorts().catch(() => {}));
         }
-        if (seg[2] === "commit") {}
+        if (seg[2] === "exec" && m === "POST") {
+          const body = JSON.parse((await readBody(req)).toString("utf8") || "{}");
+          if (Object.entries(body).some(([k, v]) => k.toLowerCase() === "privileged" && v)) return deny(res, "exec --privileged bị chặn trong lab.");
+          const r = await up("POST", req.url, body, { "Content-Type": "application/json" });
+          return sendJson(res, r.status, r.json ?? {});
+        }
         return this.pass(req, res);
       }
     }
@@ -378,7 +425,8 @@ export class DockProxy {
     if (seg[0] === "volumes") {
       if (seg.length === 1 && m === "GET") { addLabelFilter(url, this.lab); const r = await up("GET", ver + "/volumes?" + url.searchParams); return sendJson(res, r.status, r.json); }
       if (seg[1] === "create" && m === "POST") {
-        const body = JSON.parse((await readBody(req)).toString("utf8") || "{}");
+        const body = canon(JSON.parse((await readBody(req)).toString("utf8") || "{}"), ["Name", "Driver", "DriverOpts", "Labels", "ClusterVolumeSpec"]);
+        if ((body.Driver && body.Driver !== "local") || Object.keys(body.DriverOpts || {}).length) return deny(res, "volume create với --driver / --opt bị chặn trong lab.");
         body.Labels = this.labelsFor(body.Labels);
         if (body.Name) body.Name = this.enc(body.Name);
         const r = await up("POST", req.url, body, { "Content-Type": "application/json" });
@@ -437,13 +485,39 @@ export class DockProxy {
     const url = new URL(path, "http://d");
     const ver = /^\/v[\d.]+/.exec(url.pathname)?.[0] ?? "";
     const seg = url.pathname.slice(ver.length).split("/").filter(Boolean).map(decodeURIComponent);
+    // Đường này không qua handle(): chỉ nhận đúng các API cần nâng cấp kết nối, còn lại (vd POST /volumes/create kèm
+    // header Upgrade) sẽ lách được mọi bộ lọc.
+    const refuse = (msg) => { const b = JSON.stringify({ message: "Quantum Learn: " + msg }); sock.end(`HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: ${Buffer.byteLength(b)}\r\n\r\n${b}`); };
+    const okPath = parts[0] === "POST" && ((seg[0] === "exec" && seg[2] === "start" && seg.length === 3)
+      || (seg[0] === "containers" && seg[2] === "attach" && seg.length === 3) || (seg[0] === "session" && seg.length === 1));
+    if (!okPath) return refuse("API này không dùng được với Upgrade.");
+    const lens = hdrs.filter((h) => /^content-length\s*:/i.test(h));
+    const need = lens.length ? Number(lens[0].split(":")[1].trim()) : 0;
+    if (lens.length > 1 || !(need >= 0 && need <= 65536) || hdrs.some((h) => /^transfer-encoding\s*:/i.test(h) || /^\s/.test(h))) return refuse("yêu cầu không hợp lệ.");
     if (seg[0] === "containers" && !(await this.ownContainer(seg[1] || ""))) {
       sock.end("HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nContent-Length: 34\r\n\r\n{\"message\":\"No such container\"}\n");
       return;
     }
+    while (rest.length < need) {
+      const d = await new Promise((r) => { const done = (x) => { sock.off("data", done); sock.off("end", end); sock.off("close", end); sock.pause(); r(x); }; const end = () => done(null); sock.on("data", done); sock.on("end", end); sock.on("close", end); sock.resume(); });
+      if (!d) return sock.destroy();
+      rest = Buffer.concat([rest, d]);
+    }
     const u = net.connect({ path: UPSTREAM, allowHalfOpen: true }, () => {
-      u.write(Buffer.concat([Buffer.from(headText + "\r\n\r\n", "latin1"), rest]));
-      u.pipe(sock); sock.pipe(u); sock.resume();
+      u.write(Buffer.concat([Buffer.from(headText + "\r\n\r\n", "latin1"), rest.subarray(0, need)]));
+      // Chỉ nối thẳng khi engine đã trả 101. Nếu không, kết nối vẫn là HTTP và dữ liệu gửi tiếp sẽ thành request không qua lọc.
+      let head = Buffer.alloc(0);
+      const onHead = (d) => {
+        head = Buffer.concat([head, d]);
+        if (head.length < 12) return;
+        u.off("data", onHead);
+        sock.write(head);
+        if (/^HTTP\/1\.[01] 101/.test(head.toString("latin1", 0, 12))) {
+          if (rest.length > need) u.write(rest.subarray(need));
+          u.pipe(sock); sock.pipe(u);
+        } else { u.pipe(sock); u.end(); sock.resume(); }
+      };
+      u.on("data", onHead);
       if (seg[0] === "containers" && seg[2] === "attach") setTimeout(() => this.syncPorts().catch(() => {}), 1500);
     });
     u.on("error", () => sock.destroy());

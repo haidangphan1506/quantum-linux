@@ -42,7 +42,7 @@ Singleton {
         }
         return out.length ? out.join(", ") : "";
     }
-    Timer { interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.checkReboot() }
+    Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.checkReboot() }
     Timer {     // «Más tarde»: vuelve a preguntar a las 2 horas
         interval: 60000; running: root.rebootNeeded && !root.rebootAsk; repeat: true
         onTriggered: if (Date.now() >= root.snoozedUntil) root.rebootAsk = true
