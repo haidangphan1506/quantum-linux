@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import QtQuick.Effects
 import QtQuick.Shapes
 import qs.services
 
@@ -39,6 +38,36 @@ Item {
         }
     }
 
+    // Halo suave: un gradiente radial, sin pasada de desenfoque (blur) por cuadro.
+    // El blur con MultiEffect obligaba a la GPU a rehacer 5 capas fuera de pantalla en cada
+    // cuadro; con esto el coste es un único dibujo por halo.
+    component Glow: Shape {
+        id: glow
+        property color tint: "white"
+        property real strength: 1
+        property real diameter: 0
+        width: diameter; height: diameter
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            startX: glow.width; startY: glow.height / 2
+            PathAngleArc {
+                centerX: glow.width / 2; centerY: glow.height / 2
+                radiusX: glow.width / 2; radiusY: glow.height / 2
+                startAngle: 0; sweepAngle: 360
+            }
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillGradient: RadialGradient {
+                centerX: glow.width / 2; centerY: glow.height / 2
+                focalX: centerX; focalY: centerY
+                centerRadius: glow.width / 2; focalRadius: 0
+                GradientStop { position: 0; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, glow.strength) }
+                GradientStop { position: 0.4; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, glow.strength * 0.55) }
+                GradientStop { position: 1; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, 0) }
+            }
+        }
+    }
+
     // nebulosas que derivan
     Repeater {
         model: [
@@ -47,16 +76,14 @@ Item {
             { c: root.cCyan, x: 0.62, y: 0.22, r: 0.42, s: 0.06, o: 0.14 },
             { c: "#FF4F9A", x: 0.18, y: 0.8, r: 0.36, s: 0.05, o: 0.10 },
         ]
-        Rectangle {
+        Glow {
             required property var modelData
             required property int index
-            width: root.width * modelData.r; height: width; radius: width / 2
-            x: root.width * modelData.x - width / 2 + Math.sin(root.time * modelData.s + index * 1.7) * root.width * 0.05
-            y: root.height * modelData.y - height / 2 + Math.cos(root.time * modelData.s * 0.8 + index) * root.height * 0.05
-            color: modelData.c
-            opacity: modelData.o
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
+            diameter: root.width * modelData.r
+            x: root.width * modelData.x - diameter / 2 + Math.sin(root.time * modelData.s + index * 1.7) * root.width * 0.05
+            y: root.height * modelData.y - diameter / 2 + Math.cos(root.time * modelData.s * 0.8 + index) * root.height * 0.05
+            tint: modelData.c
+            strength: modelData.o
         }
     }
 
@@ -85,14 +112,12 @@ Item {
         rotation: Math.sin(root.time * 0.12) * 4
 
         // halo del núcleo
-        Rectangle {
+        Glow {
             anchors.centerIn: parent
-            width: 120 * atom.k; height: width; radius: width / 2
-            color: root.cIndigo
+            diameter: 240 * atom.k   // el blur anterior (120 px) se extendía ~ como este halo
+            tint: root.cIndigo
             opacity: 0.45 + 0.12 * Math.sin(root.time * 1.2)
             scale: 1 + 0.08 * Math.sin(root.time * 1.2)
-            layer.enabled: true
-            layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
         }
 
         // órbitas (como en el logo: vertical y ±30°) con su electrón y estela

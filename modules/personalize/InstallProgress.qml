@@ -12,6 +12,8 @@ Card {
     readonly property int maxRows: 6
 
     property bool alwaysShow: false     // popup luôn hiện (kể cả lúc vừa xong)
+    property bool canHide: false        // botón para esconder el popup (la instalación sigue)
+    signal hideRequested
     visible: alwaysShow || Updates.installing
     implicitHeight: col.implicitHeight + 36
     radius: Theme.radius
@@ -57,6 +59,17 @@ Card {
             Txt {
                 text: root.prog.done + " / " + root.prog.total + " " + I18n.t("paquetes")
                 font.pixelSize: Theme.textSmall; color: Theme.fgMuted
+            }
+            MouseArea {
+                id: hideBtn
+                visible: root.canHide
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: 26
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.hideRequested()
+                Rectangle { anchors.fill: parent; radius: 13; color: Theme.alpha(Theme.fg, hideBtn.containsMouse ? 0.2 : 0.08) }
+                Icon { anchors.centerIn: parent; text: "remove"; size: 18 }
             }
         }
         Rectangle { width: parent.width; height: 1; color: Theme.alpha(Theme.fg, 0.1) }

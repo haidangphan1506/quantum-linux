@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.services
 import qs.components
 
@@ -10,6 +9,8 @@ Rectangle {
     property real iconSize: 30
     signal clicked
     signal rightClicked
+    property bool more: false      // muestra el botón «›»
+    signal moreClicked
     implicitWidth: 76
     implicitHeight: 76
     radius: width / 2
@@ -34,4 +35,5 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: e => e.button === Qt.RightButton ? c.rightClicked() : c.clicked()
     }
+    CcMore { visible: c.more; anchors.rightMargin: 2; onClicked: c.moreClicked() }
 }

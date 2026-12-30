@@ -100,6 +100,8 @@ vars.keybinds = {
     { key = mainMod .. " + SHIFT + X", action = quantum("shell session") },        -- Menu tat may (SUPER+X da dung de dong app)
     { key = mainMod .. " + CTRL + SPACE", action = hl.dsp.exec_cmd("gnome-characters") }, -- bang emoji (nhu Ctrl+Cmd+Space)
     { key = mainMod .. " + D",         action = quantum("assistant toggle") },     -- Tro ly giong noi: nghe / gui / ngat loi
+    -- SUPER+SHIFT+D: tro ly doc bao cao hang ngay (services/Assistant.qml)
+    { key = mainMod .. " + SHIFT + D", action = quantum("assistant report") },
     { key = mainMod .. " + L",         action = quantum("lock lock") },            -- Khoa man hinh
     { key = mainMod .. " + W",         action = quantum("shell wallpapers") },     -- Chon hinh nen
     { key = mainMod .. " + I",         action = quantum("shell personalize") },    -- Personalizar

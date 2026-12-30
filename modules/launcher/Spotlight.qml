@@ -98,7 +98,7 @@ PanelWindow {
 
     // Botones redondos junto a la búsqueda (como Spotlight de macOS Tahoe)
     readonly property var navButtons: [
-        { icon: "apps", label: I18n.t("Aplicaciones"), run: () => Shell.launchpadRequest("open") },
+        { icon: "apps", label: I18n.t("Aplicaciones"), run: () => Shell.toggleApps() },
         { icon: "folder", label: I18n.t("Archivos"), run: () => Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) },
         { icon: "layers", label: I18n.t("Acciones"), run: () => Shell.overviewRequest("open") },
         { icon: "content_paste", label: I18n.t("Portapapeles"), run: () => Shell.toggleClipboard() },

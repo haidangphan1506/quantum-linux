@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.services
 import qs.components
 
@@ -41,7 +40,7 @@ ColumnLayout {
         IconButton {
             visible: !root.embedded
             icon: "chevron_right"
-            onClicked: { Shell.wifiPage = false; Shell.btPage = true; }
+            onClicked: Shell.openBluetooth()
         }
     }
 

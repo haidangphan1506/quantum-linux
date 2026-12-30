@@ -27,13 +27,30 @@ Singleton {
     function check(): void { if (!probe.running) probe.running = true; }
     Timer { interval: 10000; running: true; repeat: true; onTriggered: root.check() }
 
+    // Una sola llamada a systemctl por ámbito (list-unit-files + is-active) en vez de dos por unidad
     function script(): string {
-        return root.watched.map((w, i) => {
-            if (w.scope === "proc")
-                return "pgrep -f '" + w.match + "' >/dev/null && echo " + i + "'|'active || echo " + i + "'|'inactive";
+        const parts = [], groups = {};
+        root.watched.forEach((w, i) => {
+            if (w.scope === "proc") {
+                parts.push("pgrep -f '" + w.match + "' >/dev/null && echo " + i + "'|'active || echo " + i + "'|'inactive");
+                return;
+            }
             const sc = w.scope === "user" ? "systemctl --user" : "systemctl";
-            return "if [ -n \"$(" + sc + " list-unit-files " + w.unit + ".service --no-legend 2>/dev/null)\" ]; then echo " + i + "'|'$(" + sc + " is-active " + w.unit + " 2>/dev/null); else echo " + i + "'|'missing; fi";
-        }).join("; ");
+            if (!groups[sc]) groups[sc] = [];
+            groups[sc].push(i);
+        });
+        for (const sc in groups) {
+            const idx = groups[sc];
+            const units = idx.map(i => root.watched[i].unit);
+            const files = units.map(u => u + ".service").join(" ");
+            parts.push(`L=$(${sc} list-unit-files --no-legend ${files} 2>/dev/null); set -- $(${sc} is-active ${units.join(" ")} 2>/dev/null)`);
+            // is-active imprime un estado por unidad, en orden: se consume con shift aunque la unidad falte
+            for (const i of idx) {
+                const u = root.watched[i].unit;
+                parts.push(`case "$L" in *"${u}.service"*) echo ${i}'|'$1;; *) echo ${i}'|'missing;; esac; shift`);
+            }
+        }
+        return parts.join("; ");
     }
 
     Process {

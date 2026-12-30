@@ -52,7 +52,7 @@ Singleton {
         if (player)
             out.push((player.isPlaying ? "đang phát: " : "đang tạm dừng: ") + [player.trackTitle, player.trackArtist].filter(x => x).join(" - ").slice(0, 100));
         out.push(Notifs.count + " thông báo, " + Updates.count + " bản cập nhật");
-        return out.join("; ") + ".";
+        return out.join(". ") + ".";
     }
 
     function weather(): var {

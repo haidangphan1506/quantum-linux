@@ -7,12 +7,13 @@ Rectangle {
     id: root
 
     property bool checked: false
+    property color onColor: "#30D158"
     signal toggled(bool checked)
 
     implicitWidth: 38
     implicitHeight: 22
     radius: height / 2
-    color: checked ? "#30D158" : Theme.alpha(Theme.fg, 0.16)
+    color: checked ? onColor : Theme.alpha(Theme.fg, 0.16)
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
     Rectangle {

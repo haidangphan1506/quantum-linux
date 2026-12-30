@@ -17,7 +17,7 @@ Bạn là dev senior cho repo này. Implement đúng yêu cầu, bám quy ước
 
 ## Trước khi code
 1. Đọc `README.md` (cài đặt, chạy, cấu trúc) nếu chưa nắm.
-2. Tìm component/module tương tự (`components/*.qml`, `modules/*`, `services/*`) và bám đúng pattern: dùng lại `Card`, `IconButton`, `PillButton`, `ToggleTile`… thay vì viết lại.
+2. Tìm component/module tương tự (`components/*.qml`, `modules/*`, `services/*`) và bám đúng pattern: dùng lại `Card`, `IconButton`, `PillButton`, `Glass`… thay vì viết lại.
 3. Cấu hình hệ thống sửa ở `config/` trong repo, **không** sửa trực tiếp `~/.config/hypr`… (`install.sh` mới là chỗ chép đi).
 
 ## Khi code

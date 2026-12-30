@@ -414,7 +414,7 @@ Singleton {
             // Escritorio: iconos de la carpeta Escritorio y widgets
             property JsonObject desktop: JsonObject {
                 property bool icons: true
-                property var widgets: []                 // calendar | weather | media | stats
+                property var widgets: []                 // calendar | weather | battery | media | stats
                 property var widgetPos: ({})             // { id: [x, y] } de los widgets movidos
                 property var positions: ({})             // { nombre: [columna desde la derecha, fila] }
             }

@@ -9,7 +9,7 @@ import qs.services
 // Trợ lý giọng nói. Việc nặng (nghe, hỏi Claude, đọc) nằm ở apps/assistant/voiced.py; ở đây chỉ giữ
 // trạng thái cho giao diện và gửi lệnh. Tiến trình đó chỉ mở khi dùng lần đầu, tự thoát sau 10 phút nghỉ;
 // bật gọi tên thì nó chạy suốt để chờ câu «Trợ lý ơi».
-// IPC: qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | stop | wake | status
+// IPC: qs -c caelestia ipc call assistant toggle | ask "câu hỏi" | report | stop | wake | status
 Singleton {
     id: root
 
@@ -82,6 +82,28 @@ Singleton {
         error = "";
         _add(true, text.trim());
         send({ cmd: "text", text: text });
+    }
+
+    // Báo cáo hằng ngày: phím Super+Shift+D (IPC report).
+    readonly property string reportAsk: "Đọc cho mình báo cáo hằng ngày của máy"
+    readonly property string reportAgain: "Đọc lại báo cáo hằng ngày vừa rồi"
+
+    // Phím Super+Shift+D: đọc lại báo cáo đã có trong cuộc trò chuyện; chưa có thì lập báo cáo mới.
+    // Trợ lý quên cuộc trò chuyện sau 10 phút nghỉ, nên khi đọc lại thì gửi kèm nguyên văn báo cáo đang hiện.
+    function report(): void {
+        let at = -1;
+        for (let i = 0; i < log.count; i++)
+            if (log.get(i).mine && log.get(i).body === reportAsk)
+                at = i;
+        const answer = at >= 0 && at + 1 < log.count && !log.get(at + 1).mine ? log.get(at + 1).body.trim() : "";
+        if (!answer) {
+            ask(reportAsk);
+            return;
+        }
+        open = true;
+        error = "";
+        _add(true, reportAgain);
+        send({ cmd: "text", text: "Đọc nguyên văn đoạn báo cáo dưới đây cho mình, giữ đúng nội dung, không kiểm tra lại máy: " + answer });
     }
 
     // hỏi lại câu gần nhất sau khi lỗi
@@ -309,6 +331,7 @@ Singleton {
         function show(): void { root.show(); }
         function stop(): void { root.close(); }
         function ask(text: string): void { root.ask(text); }
+        function report(): void { root.report(); }
         function wake(): void { root.setWake(!Settings.assistant.wake); }
         function status(): string { return (root.error && !root.busy ? "error:" + root.error : root.state) + (root.micOpen ? " mic" : ""); }
     }

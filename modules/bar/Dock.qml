@@ -326,10 +326,10 @@ Variants {
                 Taskbar { id: finder; dock: dock; lead: true; visible: Wm.finderId !== "" }
                 DockButton {
                     visible: Settings.dock.showStart
-                    tip: "Launchpad"
-                    active: Shell.launchpadOpen
-                    // abre la cuadrícula de apps a pantalla completa (modules/launchpad); otro clic la cierra
-                    onClicked: Shell.launchpadRequest(Shell.launchpadOpen ? "close" : "open")
+                    tip: I18n.t("Aplicaciones")
+                    active: Shell.appsOpen || Shell.launchpadOpen
+                    // abre la ventana «Aplicaciones» (modules/launcher/AppsPopup); otro clic la cierra
+                    onClicked: Shell.launchpadOpen ? Shell.launchpadRequest("close") : Shell.toggleApps()
                     // icono de Launchpad de macOS: cuadro gris con la cuadrícula de colores
                     Image {
                         anchors.centerIn: parent

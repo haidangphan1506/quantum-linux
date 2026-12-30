@@ -11,6 +11,8 @@ Rectangle {
     property bool on: false
     signal iconClicked
     signal clicked
+    property bool more: false      // muestra el botón «›» sobre el icono
+    signal moreClicked
     implicitWidth: 164
     implicitHeight: 76
     radius: height / 2
@@ -27,9 +29,9 @@ Rectangle {
     }
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        spacing: 10
+        anchors.leftMargin: p.more ? 12 : 14
+        anchors.rightMargin: p.more ? 28 : 14
+        spacing: p.more ? 8 : 10
         Rectangle {
             implicitWidth: 44
             implicitHeight: 44
@@ -63,4 +65,5 @@ Rectangle {
             }
         }
     }
+    CcMore { visible: p.more; anchors.rightMargin: 6; onClicked: p.moreClicked() }
 }

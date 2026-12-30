@@ -10,7 +10,7 @@ import "../notifications"
 
 // Centro de control estilo macOS: módulos de vidrio sueltos (sin marco común) en una
 // rejilla de 4 columnas — Wi-Fi, Bluetooth, música, Concentración, pantalla, sonido y
-// accesos rápidos. Las páginas de Wi-Fi y Bluetooth siguen dentro de un panel de vidrio.
+// accesos rápidos. La página de Wi-Fi sigue dentro de un panel de vidrio (Bluetooth tiene su propio menú).
 PanelWindow {
     id: win
 
@@ -45,9 +45,8 @@ PanelWindow {
 
     readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
     readonly property bool wifiPage: Shell.wifiPage
-    readonly property bool btPage: Shell.btPage
-    readonly property bool subPage: wifiPage || btPage
-    readonly property real contentHeight: wifiPage ? wifiPageLayout.implicitHeight : btPage ? btPageLayout.implicitHeight : grid.implicitHeight
+    readonly property bool subPage: wifiPage
+    readonly property real contentHeight: wifiPage ? wifiPageLayout.implicitHeight : grid.implicitHeight
 
     // Medidas de la rejilla: celda cuadrada y separación
     readonly property int cell: 76
@@ -76,8 +75,6 @@ PanelWindow {
         Keys.onEscapePressed: {
             if (win.wifiPage)
                 Shell.wifiPage = false;
-            else if (win.btPage)
-                Shell.btPage = false;
             else
                 Shell.controlCenterOpen = false;
         }
@@ -91,7 +88,7 @@ PanelWindow {
         layer.enabled: win.progress > 0.001 && win.progress < 0.999   // anima como una sola capa: sin parpadeos entre módulos
         layer.smooth: true
 
-        // fondo de vidrio solo para las páginas de Wi-Fi / Bluetooth
+        // fondo de vidrio solo para las página de Wi-Fi
         Card {
             anchors.fill: parent
             visible: win.subPage
@@ -124,6 +121,8 @@ PanelWindow {
                             on: Net.wifiEnabled
                             onIconClicked: Net.toggleWifi()
                             onClicked: Shell.openWifi()
+                            more: true
+                            onMoreClicked: Shell.openWifi()
                         }
                         RowLayout {
                             spacing: win.gap
@@ -132,6 +131,8 @@ PanelWindow {
                                 on: Bt.enabled
                                 onClicked: Bt.toggle()
                                 onRightClicked: Shell.openBluetooth()
+                                more: true
+                                onMoreClicked: Shell.openBluetooth()
                             }
                             CcCircle {
                                 icon: "nightlight"
@@ -339,16 +340,6 @@ PanelWindow {
                 spacing: 14
 
                 WifiView {}
-            }
-
-            // Página de dispositivos Bluetooth
-            ColumnLayout {
-                id: btPageLayout
-                width: flick.width
-                visible: win.btPage
-                spacing: 14
-
-                BtView {}
             }
         }
     }

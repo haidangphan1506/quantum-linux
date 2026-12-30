@@ -12,6 +12,7 @@ Singleton {
 
     property bool clipboardOpen: false
     property bool spotlightOpen: false
+    property bool appsOpen: false         // ventana «Aplicaciones» (modules/launcher/AppsPopup.qml)
     property bool controlCenterOpen: false
     property bool sessionOpen: false
     property bool wallpapersOpen: false
@@ -19,6 +20,7 @@ Singleton {
     property bool activityOpen: false
     property bool aboutOpen: false
     property bool gameMode: false
+    property bool widgetEdit: false       // galería de widgets del escritorio (modules/desktop)
     property bool notifCenterOpen: false
     property bool away: false             // sin usar el equipo (lo actualiza Screensaver.qml)
     property bool stageManager: false   // lo actualiza StageManager.qml
@@ -41,7 +43,7 @@ Singleton {
     }
     // El centro de control mostrando la lista de redes Wi-Fi
     property bool wifiPage: false
-    property bool btPage: false
+    property bool btPage: false           // menú Bluetooth (modules/controlcenter/BluetoothPopup.qml)
     signal lockRequested
     property bool locked: false           // lo actualiza Lock.qml
 
@@ -56,6 +58,7 @@ Singleton {
     function closeAll(): void {
         clipboardOpen = false;
         spotlightOpen = false;
+        appsOpen = false;
         controlCenterOpen = false;
         notifCenterOpen = false;
         sessionOpen = false;
@@ -74,6 +77,12 @@ Singleton {
         const opening = !spotlightOpen;
         closeAll();
         spotlightOpen = opening;
+    }
+
+    function toggleApps(): void {
+        const opening = !appsOpen;
+        closeAll();
+        appsOpen = opening;
     }
 
     function toggleControlCenter(): void {
@@ -99,11 +108,11 @@ Singleton {
         controlCenterOpen = true;
     }
 
-    // Abre el centro de control en la página de dispositivos Bluetooth.
+    // Abre (o cierra) el menú de Bluetooth.
     function openBluetooth(): void {
+        const opening = !btPage;
         closeAll();
-        btPage = true;
-        controlCenterOpen = true;
+        btPage = opening;
     }
 
     function toggleWallpapers(): void {
@@ -197,6 +206,8 @@ Singleton {
         function swipe(dir: string): void { root.swipe(dir); }
         function swipeState(): string { return `overview=${root.overviewOpen} launchpad=${root.launchpadOpen}`; }
         function spotlight(): void { root.toggleSpotlight(); }
+        function apps(): void { root.toggleApps(); }
+        function widgets(): void { root.widgetEdit = !root.widgetEdit; }
         function preview(file: string): void { root.preview(file); }
         function clipboard(): void { root.toggleClipboard(); }
         function controlCenter(): void { root.toggleControlCenter(); }

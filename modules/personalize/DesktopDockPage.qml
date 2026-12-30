@@ -126,7 +126,7 @@ ColumnLayout {
                 onPicked: v => Settings.set("dock", "align", v)
             }
         }
-        OptionRow { title: I18n.t("Botón de Inicio (Launchpad)"); Toggle { checked: Settings.dock.showStart; onToggled: c => Settings.set("dock", "showStart", c) } }
+        OptionRow { title: I18n.t("Botón de Aplicaciones"); Toggle { checked: Settings.dock.showStart; onToggled: c => Settings.set("dock", "showStart", c) } }
         OptionRow { title: I18n.t("Botón de búsqueda"); Toggle { checked: Settings.dock.showSearch; onToggled: c => Settings.set("dock", "showSearch", c) } }
         OptionRow { title: I18n.t("Carpeta Descargas junto a la papelera"); Toggle { checked: Settings.dock.showDownloads; onToggled: c => Settings.set("dock", "showDownloads", c) } }
         OptionRow { title: I18n.t("Aviso de actualizaciones"); Toggle { checked: Settings.dock.showUpdates; onToggled: c => Settings.set("dock", "showUpdates", c) } }
@@ -211,6 +211,7 @@ ColumnLayout {
             model: [
                 { id: "calendar", t: I18n.t("Widget: Calendario") },
                 { id: "weather", t: I18n.t("Widget: Clima") },
+                { id: "battery", t: I18n.t("Widget: Batería") },
                 { id: "media", t: I18n.t("Widget: Música") },
                 { id: "stats", t: I18n.t("Widget: Uso del sistema") },
             ]

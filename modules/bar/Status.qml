@@ -151,6 +151,22 @@ Rectangle {
             }
             HoverTip { target: bellItem; hovered: bellArea.containsMouse && !Shell.controlCenterOpen; text: I18n.t("Notificaciones") + (Notifs.count > 0 ? " (" + Notifs.count + ")" : "") }
         }
+        // Bluetooth: clic abre su menú
+        Item {
+            id: btItem
+            visible: Bt.available
+            implicitWidth: 18
+            implicitHeight: 18
+            Icon { anchors.fill: parent; text: Bt.icon; size: 18 }
+            MouseArea {
+                id: btArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Shell.openBluetooth()
+            }
+            HoverTip { target: btItem; hovered: btArea.containsMouse && !Shell.btPage; text: "Bluetooth: " + Bt.label }
+        }
         // Red: clic izquierdo abre el centro de control, clic derecho las redes
         Item {
             id: netItem

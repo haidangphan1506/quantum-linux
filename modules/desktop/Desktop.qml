@@ -239,7 +239,7 @@ PanelWindow {
         onReleased: { band = false; rubber.width = 0; rubber.height = 0; }
     }
 
-    DesktopWidgets { anchors.fill: parent }
+    DesktopWidgets { id: widgets; anchors.fill: parent }
 
     Item {
         id: grid
@@ -387,7 +387,7 @@ PanelWindow {
         focus: true
         Keys.onPressed: e => {
             const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
-            if (!Settings.desktop.icons) return;
+            if (!Settings.desktop.icons && e.key !== Qt.Key_Escape) return;
             if (ctrl && e.key === Qt.Key_A) win.selected = win.names.slice();
             else if (ctrl && e.key === Qt.Key_C) win.copy(false);
             else if (ctrl && e.key === Qt.Key_X) win.copy(true);
@@ -397,10 +397,18 @@ PanelWindow {
             else if (e.key === Qt.Key_Delete) win.trash();
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_F2) win.startRename();
             else if (e.key === Qt.Key_Space) win.preview();
-            else if (e.key === Qt.Key_Escape) { win.selected = []; menu.visible = false; }
+            else if (e.key === Qt.Key_Escape) { win.selected = []; menu.visible = false; Shell.widgetEdit = false; }
             else return;
             e.accepted = true;
         }
+    }
+
+    WidgetGallery {
+        visible: Shell.widgetEdit
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        onToggled: (id, on) => widgets.setEnabled(id, on)
     }
 
     Rectangle {
@@ -423,6 +431,7 @@ PanelWindow {
             { t: I18n.t("Nueva carpeta"), when: Settings.desktop.icons, run: () => win.newFolder() },
             { t: I18n.t("Pegar"), when: Settings.desktop.icons, run: () => win.paste() },
             { t: I18n.t("Ordenar iconos"), when: Settings.desktop.icons, run: () => Settings.set("desktop", "positions", ({})) },
+            { t: I18n.t("Editar widgets") + "…", run: () => { Shell.widgetEdit = true; keys.forceActiveFocus(); } },
             { t: I18n.t("Recolocar widgets"), when: Object.keys(Settings.desktop.widgetPos ?? {}).length > 0, run: () => Settings.set("desktop", "widgetPos", ({})) },
             { t: I18n.t("Cambiar el fondo de pantalla…"), run: () => Shell.toggleWallpapers() },
             { t: I18n.t("Opciones del escritorio…"), run: () => Shell.personalizePage("desktop") },

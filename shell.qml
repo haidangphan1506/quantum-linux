@@ -78,7 +78,9 @@ ShellRoot {
             Preview {}
             ClipboardHistory {}
             Spotlight {}
+            AppsPopup {}
             ControlCenter {}
+            BluetoothPopup {}
             WallpaperPicker {}
             Personalize {}
             ActivityMonitor {}

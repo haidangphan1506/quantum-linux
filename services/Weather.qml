@@ -19,6 +19,7 @@ Singleton {
     property int code: 0
     property bool day: true
     property double updated: 0
+    property string place: ""          // ciudad del pronóstico
 
     readonly property string text: describe(code)
     readonly property string icon: iconFor(code, day)
@@ -75,6 +76,8 @@ Singleton {
             "  lat=$(printf '%s' \"$loc\" | grep -o '\"latitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
             "  lon=$(printf '%s' \"$loc\" | grep -o '\"longitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
             "fi; [ -n \"$lat\" ] && [ -n \"$lon\" ] || exit 1; " +
+            // primera línea de la salida: la ciudad (de la búsqueda o de la IP)
+            "name=$city; [ -n \"$name\" ] || name=$(printf '%s' \"$loc\" | grep -o '\"city\": *\"[^\"]*' | head -1 | sed 's/.*\"//'); printf '%s\\n' \"$name\"; " +
             // la luz nocturna «al atardecer» (quantum-display) usa esta ubicación
             "mkdir -p \"$2\" && printf '%s %s\\n' \"$lat\" \"$lon\" > \"$2/location\"; " +
             "curl -sf -m 10 \"https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
@@ -84,7 +87,9 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const j = JSON.parse(text);
+                    const cut = text.indexOf("\n");
+                    const j = JSON.parse(text.slice(cut + 1));
+                    root.place = text.slice(0, cut);
                     root.temp = j.current.temperature_2m;
                     root.feels = j.current.apparent_temperature;
                     root.code = j.current.weather_code;

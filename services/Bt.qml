@@ -151,7 +151,7 @@ Singleton {
             } else {
                 root.setStatus(I18n.t("No se pudo emparejar con ") + d.name, true);
                 Sounds.play("error-network");
-                if (!Shell.controlCenterOpen && !Shell.personalizeOpen) Sounds.toast(I18n.t("Bluetooth"), root.status, "bluetooth-disabled");
+                if (!Shell.btPage && !Shell.personalizeOpen) Sounds.toast(I18n.t("Bluetooth"), root.status, "bluetooth-disabled");
             }
         }
     }
