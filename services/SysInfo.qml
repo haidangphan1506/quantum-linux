@@ -54,8 +54,6 @@ Singleton {
     property var gpuHistory: []
 
     property bool _noGpu: false     // máy không có gpu_busy_percent (Intel, NVIDIA): khỏi gọi sh mỗi 1,5 s
-    property var _prev: null
-    property var _prevNet: null
 
     // Rutas de los sensores (hwmon cambia de número en cada arranque: se buscan por nombre)
     property string cpuSensor: ""
@@ -85,9 +83,6 @@ Singleton {
         running: root.running
         triggeredOnStart: true
         onTriggered: {
-            stat.reload();
-            mem.reload();
-            net.reload();
             if (root.cpuSensor) cpuT.reload(); else thermal.reload();
             if (root.gpuBusyFile) gpuB.reload();
         }
@@ -100,9 +95,6 @@ Singleton {
         running: root.active || root.detail
         triggeredOnStart: true
         onTriggered: {
-            up.reload();
-            loadavg.reload();
-            cpuinfo.reload();
             if (root.gpuSensor) gpuT.reload();
             if (root.ssdSensor) ssdT.reload();
             if (!root._noGpu && !gpuProc.running) gpuProc.running = true;
@@ -127,88 +119,36 @@ Singleton {
         onTriggered: if (!ps.running) ps.running = true
     }
 
-    FileView {
-        id: stat
-        path: "/proc/stat"
-        onLoaded: {
-            const lines = text().split("\n");
-            const f = lines[0].trim().split(/\s+/).slice(1).map(Number);
-            root.cores = lines.filter(l => /^cpu\d/.test(l)).length;
-            const idle = f[3] + (f[4] || 0);
-            const total = f.reduce((a, b) => a + b, 0);
-            if (root._prev) {
-                const dt = total - root._prev.total, di = idle - root._prev.idle;
-                if (dt > 0) {
-                    root.cpu = Math.max(0, Math.min(1, 1 - di / dt));
-                    root.cpuHistory = root.cpuHistory.concat([root.cpu]).slice(-30);
-                }
-            }
-            root._prev = { total, idle };
+    // CPU, RAM y red: los mide quantumd (rust/crates/quantum-system/src/sysinfo.rs) cada 1,5 s
+    DaemonTopic {
+        topic: "sysinfo"
+        active: root.running
+        fallback: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "sysinfo"]
+        onReceived: d => {
+            const gb = 1073741824;
+            // null en la primera lectura: hacen falta dos para saber el uso
+            if (d.cpu !== null) root.cpu = d.cpu;
+            if (d.net) { root.netDown = d.net.down; root.netUp = d.net.up; }
+            root.cores = d.cores;
+            root.cpuHistory = d.cpuHistory;
+            root.ram = d.ram;
+            root.ramUsedGb = d.ramUsed / gb;
+            root.ramTotalGb = d.ramTotal / gb;
+            root.ramHistory = d.ramHistory;
+            root.swapUsedGb = d.swapUsed / gb;
+            root.swapTotalGb = d.swapTotal / gb;
         }
     }
 
-    FileView {
-        id: mem
-        path: "/proc/meminfo"
-        onLoaded: {
-            const v = {};
-            for (const l of text().split("\n")) {
-                const m = l.match(/^(\w+):\s+(\d+)/);
-                if (m) v[m[1]] = Number(m[2]);
-            }
-            const total = v.MemTotal || 1, avail = v.MemAvailable || 0;
-            root.ram = 1 - avail / total;
-            root.ramTotalGb = total / 1048576;
-            root.ramUsedGb = (total - avail) / 1048576;
-            root.swapTotalGb = (v.SwapTotal || 0) / 1048576;
-            root.swapUsedGb = ((v.SwapTotal || 0) - (v.SwapFree || 0)) / 1048576;
-            root.ramHistory = root.ramHistory.concat([root.ram]).slice(-30);
-        }
-    }
-
-    // Red: suma de las interfaces reales (sin lo, ifb de netprio ni puentes/veth de contenedores), bytes/s desde la última lectura
-    FileView {
-        id: net
-        path: "/proc/net/dev"
-        onLoaded: {
-            let rx = 0, tx = 0;
-            for (const l of text().split("\n").slice(2)) {
-                const m = l.trim().match(/^([^:]+):\s*(.*)$/);
-                if (!m || m[1] === "lo" || /^(veth|docker|br-|virbr|ifb|kiri|kv)/.test(m[1])) continue;
-                const n = m[2].split(/\s+/).map(Number);
-                rx += n[0]; tx += n[8];
-            }
-            const now = Date.now();
-            if (root._prevNet) {
-                const dt = (now - root._prevNet.t) / 1000;
-                if (dt > 0) {
-                    root.netDown = Math.max(0, (rx - root._prevNet.rx) / dt);
-                    root.netUp = Math.max(0, (tx - root._prevNet.tx) / dt);
-                }
-            }
-            root._prevNet = { rx, tx, t: now };
-        }
-    }
-
-    FileView {
-        id: up
-        path: "/proc/uptime"
-        onLoaded: root.uptime = Number(text().split(" ")[0])
-    }
-
-    FileView {
-        id: loadavg
-        path: "/proc/loadavg"
-        onLoaded: root.load = text().split(" ").slice(0, 3).join("  ")
-    }
-
-    // Frecuencia media de los núcleos
-    FileView {
-        id: cpuinfo
-        path: "/proc/cpuinfo"
-        onLoaded: {
-            const mhz = text().split("\n").filter(l => l.startsWith("cpu MHz")).map(l => Number(l.split(":")[1]));
-            if (mhz.length) root.cpuMhz = mhz.reduce((a, b) => a + b, 0) / mhz.length;
+    // Lo que solo se ve con un panel abierto
+    DaemonTopic {
+        topic: "sysinfo-detail"
+        active: root.active || root.detail
+        fallback: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "sysinfo", "detail"]
+        onReceived: d => {
+            root.uptime = d.uptime;
+            root.load = d.load.join("  ");
+            if (d.cpuMhz !== null) root.cpuMhz = d.cpuMhz;
         }
     }
 

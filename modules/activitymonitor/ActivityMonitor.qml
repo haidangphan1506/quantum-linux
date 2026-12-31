@@ -314,10 +314,9 @@ Scope {
         id: collector
         running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
         stdinEnabled: true
-        // binario de rust/ si está compilado (quantum-helper activity); si no, el script en Python
-        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" activity; exec python3 -I \"$1\"",
-            Quickshell.shellDir + "/rust/target/release/quantum-helper",
-            Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
+        // sin el binario de rust/, el script en Python
+        command: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "activity",
+            "--fallback", "python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
         stdout: SplitParser {
             onRead: line => {
                 try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
