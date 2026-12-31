@@ -29,14 +29,12 @@ Scope {
         forced = false;
     }
 
-    // La inactividad la detecta un proceso aparte (tools/idle/shell.qml): IdleMonitor
-    // revienta Quickshell al destruirse (cada recarga / al salir). Aquí solo se arranca.
+    // La inactividad la detecta un proceso aparte (quantum-helper idle; respaldo en
+    // tools/idle/shell.qml porque IdleMonitor revienta Quickshell al destruirse). Aquí solo se arranca.
     property bool isIdle: false
     onIsIdleChanged: Shell.away = isIdle
-    Process {
-        running: true
-        command: ["qs", "-p", Quickshell.shellDir + "/tools/idle/shell.qml", "-n", "-d"]
-    }
+    // suelto (no como Process hijo): sobrevive a las recargas; el script evita duplicados
+    Component.onCompleted: Quickshell.execDetached([Quickshell.shellDir + "/scripts/idle-watch.sh"])
 
     IpcHandler {
         target: "screensaver"
@@ -121,9 +119,11 @@ Scope {
                     property variant atlas: atlas
                     fragmentShader: Quickshell.shellDir + "/shaders/matrix.v2.frag.qsb"
                 }
-                FrameAnimation {
+                // 30 hình/giây là đủ cho mưa ký tự; FrameAnimation chạy theo tần số màn hình, tốn GPU
+                Timer {
                     running: win.visible
-                    onTriggered: rain.time += frameTime
+                    interval: 33; repeat: true
+                    onTriggered: rain.time += interval / 1000
                 }
 
                 // ẩn con trỏ; di chuột/nhấn để tắt (khi bật bằng tay)

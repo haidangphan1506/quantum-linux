@@ -23,34 +23,36 @@ Singleton {
     property var state: ({})      // etiqueta -> active | inactive | failed | missing
     property var _down: ({})      // etiqueta -> true mientras está caído (para avisar al volver)
 
-    // Cada 10 s. Shell.qml lo llama al arrancar para empezar a vigilar.
+    // Cada 30 s. Shell.qml lo llama al arrancar para empezar a vigilar.
     function check(): void { if (!probe.running) probe.running = true; }
-    Timer { interval: 10000; running: true; repeat: true; onTriggered: root.check() }
+    Timer { interval: 30000; running: true; repeat: true; onTriggered: root.check() }
 
-    // Una sola llamada a systemctl por ámbito (list-unit-files + is-active) en vez de dos por unidad
+    // Una sola llamada a systemctl por ámbito (systemctl show) en vez de dos por unidad
     function script(): string {
-        const parts = [], groups = {};
-        root.watched.forEach((w, i) => {
-            if (w.scope === "proc") {
-                parts.push("pgrep -f '" + w.match + "' >/dev/null && echo " + i + "'|'active || echo " + i + "'|'inactive");
-                return;
+        // una sola llamada a systemctl por ámbito: «unidad|LoadState|ActiveState» por servicio
+        const show = scope => {
+            const units = root.watched.filter(w => w.scope === scope).map(w => w.unit + ".service");
+            return "systemctl " + (scope === "user" ? "--user " : "") + "show -p Id,LoadState,ActiveState " + units.join(" ") + " 2>/dev/null; echo";
+        };
+        const procs = root.watched.filter(w => w.scope === "proc")
+            .map(w => "pgrep -f '" + w.match + "' >/dev/null && echo 'proc|" + w.match + "|active' || echo 'proc|" + w.match + "|inactive'");
+        return [show("system"), show("user")].concat(procs).join("; ");
+    }
+
+    // salida de script() → { unidad o match: estado }
+    function parse(text: string): var {
+        const res = {};
+        for (const block of text.split("\n\n")) {
+            const v = {};
+            for (const line of block.split("\n")) {
+                const p = line.trim().split("|");
+                if (p[0] === "proc" && p.length === 3) { res[p[1]] = p[2]; continue; }
+                const eq = line.indexOf("=");
+                if (eq > 0) v[line.slice(0, eq)] = line.slice(eq + 1).trim();
             }
-            const sc = w.scope === "user" ? "systemctl --user" : "systemctl";
-            if (!groups[sc]) groups[sc] = [];
-            groups[sc].push(i);
-        });
-        for (const sc in groups) {
-            const idx = groups[sc];
-            const units = idx.map(i => root.watched[i].unit);
-            const files = units.map(u => u + ".service").join(" ");
-            parts.push(`L=$(${sc} list-unit-files --no-legend ${files} 2>/dev/null); set -- $(${sc} is-active ${units.join(" ")} 2>/dev/null)`);
-            // is-active imprime un estado por unidad, en orden: se consume con shift aunque la unidad falte
-            for (const i of idx) {
-                const u = root.watched[i].unit;
-                parts.push(`case "$L" in *"${u}.service"*) echo ${i}'|'$1;; *) echo ${i}'|'missing;; esac; shift`);
-            }
+            if (v.Id) res[v.Id.replace(/\.service$/, "")] = v.LoadState === "not-found" ? "missing" : v.ActiveState;
         }
-        return parts.join("; ");
+        return res;
     }
 
     Process {
@@ -59,11 +61,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const next = Object.assign({}, root.state);
-                for (const line of text.split("\n")) {
-                    const parts = line.trim().split("|");
-                    const w = root.watched[parseInt(parts[0])];
-                    const st = parts[1];
-                    if (!w || !st) continue;
+                const now = root.parse(text);
+                for (const w of root.watched) {
+                    const st = now[w.unit ?? w.match];
+                    if (!st) continue;
                     const prev = next[w.unit ?? w.match];
                     next[w.unit ?? w.match] = st;
                     if (st === "missing") continue;

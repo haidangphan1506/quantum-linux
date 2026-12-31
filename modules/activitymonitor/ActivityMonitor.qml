@@ -314,7 +314,10 @@ Scope {
         id: collector
         running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
         stdinEnabled: true
-        command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
+        // binario de rust/ si está compilado (quantum-helper activity); si no, el script en Python
+        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" activity; exec python3 -I \"$1\"",
+            Quickshell.shellDir + "/rust/target/release/quantum-helper",
+            Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
         stdout: SplitParser {
             onRead: line => {
                 try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
@@ -414,6 +417,7 @@ Scope {
                         color: stopArea.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent"
                         opacity: app.selKey !== "" ? 1 : 0.4
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: "cancel"
                             font.family: app.iconFont; font.pixelSize: 20
@@ -429,8 +433,8 @@ Scope {
 
                     ColumnLayout {
                         spacing: 0
-                        Text { text: "Activity Monitor"; color: app.fg; font.family: app.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        Text { text: app.grouped ? "Grouped by Application" : "All Processes"; color: app.muted; font.family: app.uiFont; font.pixelSize: 11 }
+                        Text { textFormat: Text.PlainText; text: "Activity Monitor"; color: app.fg; font.family: app.uiFont; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { textFormat: Text.PlainText; text: app.grouped ? "Grouped by Application" : "All Processes"; color: app.muted; font.family: app.uiFont; font.pixelSize: 11 }
                     }
 
                     Item { Layout.fillWidth: true }
@@ -452,6 +456,7 @@ Scope {
                                     width: 78; height: 24; radius: 5
                                     color: app.tab === modelData.id ? (app.dark ? "#636366" : "#ffffff") : "transparent"
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         text: modelData.title
                                         font.family: app.uiFont; font.pixelSize: 12
@@ -472,6 +477,7 @@ Scope {
                         color: app.grouped ? (app.dark ? "#636366" : "#ffffff")
                                            : (groupArea.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent")
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: "apps"
                             font.family: app.iconFont; font.pixelSize: 20
@@ -493,7 +499,7 @@ Scope {
                         border.color: search.activeFocus ? app.accent : app.line
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 6
-                            Text { text: "search"; font.family: app.iconFont; font.pixelSize: 16; color: app.muted }
+                            Text { textFormat: Text.PlainText; text: "search"; font.family: app.iconFont; font.pixelSize: 16; color: app.muted }
                             TextInput {
                                 id: search
                                 Layout.fillWidth: true
@@ -502,6 +508,7 @@ Scope {
                                 selectionColor: app.accent
                                 onTextChanged: app.query = text
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !search.text
                                     text: "Search"; color: app.muted
@@ -549,6 +556,7 @@ Scope {
                     anchors.leftMargin: 14; anchors.rightMargin: 14
                     spacing: 10
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: app.listStatus + (app.mapStatus !== "" ? "  ·  " + app.mapStatus : "")
                         elide: Text.ElideRight
@@ -558,6 +566,7 @@ Scope {
                         implicitWidth: 180; implicitHeight: 26; radius: 6
                         color: mapArea.containsMouse ? app.accent : (app.dark ? "#2c2c2e" : "#e5e5ea")
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: tabsMapProc.running ? "Mapping…" : "Map tabs to processes"
                             font.family: app.uiFont; font.pixelSize: 11
@@ -591,12 +600,14 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 12; anchors.rightMargin: 12
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             text: modelData.title
                             elide: Text.ElideRight
                             color: app.fg; font.family: app.uiFont; font.pixelSize: 12
                         }
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             text: modelData.url
                             elide: Text.ElideRight
@@ -659,6 +670,7 @@ Scope {
                                 anchors.rightMargin: 6
                                 spacing: 4
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.isGroup
                                     text: row.open ? "expand_more" : "chevron_right"
                                     font.family: app.iconFont; font.pixelSize: 16
@@ -670,6 +682,7 @@ Scope {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     verticalAlignment: Text.AlignVCenter
                                     text: row.name
@@ -679,6 +692,7 @@ Scope {
                                     color: row.sel ? "white" : app.fg
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.ptype !== ""
                                     text: row.ptype
                                     Layout.maximumWidth: 340
@@ -687,12 +701,14 @@ Scope {
                                     color: row.sel ? "white" : app.muted
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.shell
                                     text: "lock"
                                     font.family: app.iconFont; font.pixelSize: 14
                                     color: row.sel ? "white" : app.muted
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.isGroup
                                     text: row.gcount
                                     font.family: app.uiFont; font.pixelSize: 11
@@ -706,6 +722,7 @@ Scope {
                                 required property var modelData
                                 width: modelData.w; height: row.height
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 10
                                     verticalAlignment: Text.AlignVCenter
                                     horizontalAlignment: parent.modelData.f === "str" ? Text.AlignLeft : Text.AlignRight
@@ -747,9 +764,10 @@ Scope {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 Rectangle { visible: modelData[2] !== ""; implicitWidth: 8; implicitHeight: 8; radius: 4; color: modelData[2] || "transparent" }
-                                Text { text: modelData[0]; color: app.muted; font.family: app.uiFont; font.pixelSize: 12 }
+                                Text { textFormat: Text.PlainText; text: modelData[0]; color: app.muted; font.family: app.uiFont; font.pixelSize: 12 }
                                 Item { Layout.fillWidth: true }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: String(modelData[1]); color: app.fg
                                     font.family: app.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold
                                 }
@@ -766,6 +784,7 @@ Scope {
                         Layout.fillHeight: true
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: ({ cpu: "CPU LOAD", mem: "MEMORY PRESSURE", energy: "CPU LOAD", disk: "DISK ACTIVITY", net: "NETWORK DATA", brave: "" })[app.tab]
                             color: app.muted; font.family: app.uiFont; font.pixelSize: 10; font.weight: Font.DemiBold
                         }
@@ -827,6 +846,7 @@ Scope {
                     anchors.margins: 6
                     spacing: 2
                     Text {
+                        textFormat: Text.PlainText
                         visible: menuBox.t !== null
                         leftPadding: 10; topPadding: 4; bottomPadding: 4
                         text: menuBox.t ? menuBox.t.label + (menuBox.t.count > 1 ? "  ·  " + menuBox.t.count + " processes" : "") : ""
@@ -846,6 +866,7 @@ Scope {
                             color: ma.containsMouse && ok ? app.accent : "transparent"
                             opacity: ok ? 1 : 0.4
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left; anchors.leftMargin: 10
                                 text: parent.modelData.label
@@ -861,6 +882,7 @@ Scope {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: !!menuBox.t && menuBox.t.protected
                         leftPadding: 10; topPadding: 4
                         width: 228; wrapMode: Text.Wrap
@@ -888,12 +910,14 @@ Scope {
                     anchors.margins: 18
                     spacing: 10
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: app.pending ? app.pending.title : ""
                         wrapMode: Text.Wrap
                         color: app.fg; font.family: app.uiFont; font.pixelSize: 14; font.weight: Font.DemiBold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: text !== ""
                         text: app.pending ? app.pending.lines : ""
@@ -901,6 +925,7 @@ Scope {
                         color: app.muted; font.family: app.uiFont; font.pixelSize: 11
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: app.pending !== null && app.pending.force
                         text: "Force quitting can lose unsaved data."
@@ -916,6 +941,7 @@ Scope {
                             color: cma.containsMouse ? Qt.rgba(1, 1, 1, app.dark ? 0.12 : 0.6) : "transparent"
                             border.width: 1; border.color: app.line
                             Text {
+                                textFormat: Text.PlainText
                                 id: cl
                                 anchors.centerIn: parent
                                 text: "Cancel"
@@ -934,6 +960,7 @@ Scope {
                             implicitWidth: Math.max(96, tl.implicitWidth + 28); implicitHeight: 28; radius: 6
                             color: force ? app.cSys : app.accent
                             Text {
+                                textFormat: Text.PlainText
                                 id: tl
                                 anchors.centerIn: parent
                                 text: parent.force ? "Force Quit" : "Terminate"
@@ -962,6 +989,7 @@ Scope {
         property bool alignLeft: false
         readonly property bool active: app.sortKey === key
         Text {
+            textFormat: Text.PlainText
             anchors.fill: parent
             anchors.leftMargin: 10; anchors.rightMargin: 10
             verticalAlignment: Text.AlignVCenter

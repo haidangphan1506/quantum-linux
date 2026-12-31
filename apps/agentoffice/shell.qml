@@ -716,7 +716,7 @@ ShellRoot {
                 py: 1.3 + Math.sin(rb.tt * 1.5) * 0.05; w: 0.5; h: 0.25
                 src: Item {
                     width: 120; height: 60
-                    Text { anchors.centerIn: parent; text: "z Z z"; color: "#aab4ff"; font { family: "Inter"; pixelSize: 40; bold: true } }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "z Z z"; color: "#aab4ff"; font { family: "Inter"; pixelSize: 40; bold: true } }
                 }
             }
             // ăng-ten nhỏ: đèn trạng thái
@@ -874,7 +874,7 @@ ShellRoot {
                 src: Rectangle {
                     width: 100; height: 100; radius: 14
                     color: "#1a1d24"; border.width: 4; border.color: house.live ? app.cOk : app.cClaude
-                    Text { anchors.centerIn: parent; text: (house.ci + 1) + ""; color: app.fg; font { family: app.mono; pixelSize: 60; bold: true } }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: (house.ci + 1) + ""; color: app.fg; font { family: app.mono; pixelSize: 60; bold: true } }
                 }
             }
         }
@@ -938,6 +938,7 @@ ShellRoot {
                 border.width: 3
                 border.color: house.live ? app.cOk : app.cLead
                 Text {
+                    textFormat: Text.PlainText
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; topMargin: 8 }
                     text: (house.ci + 1) + " · " + (house.c?.name ?? "")
                     elide: Text.ElideRight
@@ -946,6 +947,7 @@ ShellRoot {
                     font { family: app.mono; pixelSize: 44; bold: true }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
                     text: !house.c ? "" : house.live ? `● đang chạy · ${house.c.nAgents} agent · ${app.cap(house.c.s?.model ?? "")}`
                                                       : `○ rảnh · ${house.c.nSess} phiên${house.c.s ? " · " + house.c.phase : ""}`
@@ -1008,6 +1010,7 @@ ShellRoot {
                     src: Item {
                         width: 480; height: 68
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             width: 470; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
                             text: (house.c?.name ?? "claude").toUpperCase() + " · HQ"
@@ -1167,10 +1170,11 @@ ShellRoot {
                         Column {
                             x: 18; y: 14; width: 384
                             spacing: 6
-                            Text { text: "ADVICE ✎"; color: "#6a5cc8"; font { family: "Comic Sans MS"; pixelSize: 26; bold: true } }
+                            Text { textFormat: Text.PlainText; text: "ADVICE ✎"; color: "#6a5cc8"; font { family: "Comic Sans MS"; pixelSize: 26; bold: true } }
                             Repeater {
                                 model: Array.isArray(wb.lines) ? wb.lines : []
                                 Text {
+                                    textFormat: Text.PlainText
                                     required property string modelData
                                     width: 384; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                                     text: "• " + modelData
@@ -1179,6 +1183,7 @@ ShellRoot {
                                 }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 visible: house.open && (house.c?.advisorRunning ?? false)
                                 text: "…".repeat(1 + Math.floor(app.t * 2) % 3)
                                 color: "#6a5cc8"; font.pixelSize: 26
@@ -1516,12 +1521,14 @@ ShellRoot {
                             id: col
                             anchors.centerIn: parent
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: lab.nd?.label ?? ""
                                 color: lab.nd?.col ?? app.fg
                                 font { family: app.mono; pixelSize: lab.nd?.kind === "role" ? 11 : 10; bold: true }
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 visible: text !== ""
                                 color: app.fg
@@ -1791,6 +1798,7 @@ ShellRoot {
 
     // ------------------------------------------------------------------ thành phần HUD
     component T: Text {
+        textFormat: Text.PlainText
         color: app.fg
         font.family: app.mono
         font.pixelSize: 12

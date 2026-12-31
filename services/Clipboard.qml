@@ -15,7 +15,7 @@ Singleton {
     }
 
     function copy(entry: var): void {
-        Quickshell.execDetached(["sh", "-c", `cliphist decode ${entry.id} | wl-copy`]);
+        Quickshell.execDetached(["sh", "-c", "cliphist decode \"$1\" | wl-copy", "sh", String(entry.id)]);
     }
 
     function clear(): void {

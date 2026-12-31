@@ -59,8 +59,8 @@ systemctl reload NetworkManager
 U=${SUDO_USER:-}
 NP="$(getent passwd "$U" 2>/dev/null | cut -d: -f6)/.local/share/netprio/install.sh"
 if [ -n "$U" ] && [ -x "$NP" ]; then
-  c "Cập nhật netprio"
-  "$NP" || true
+  # không tự chạy: đây là root, còn file đó user (và mọi tiến trình của user) sửa được
+  c "Có netprio: xem lại rồi tự cập nhật bằng: sudo $NP"
 fi
 
 c "Kết quả"

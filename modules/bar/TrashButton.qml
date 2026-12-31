@@ -9,7 +9,7 @@ DockButton {
     id: root
 
     tip: I18n.t("Papelera")
-    // ~/.local/share/Trash/files (o XDG_DATA_HOME); se revisa cada 5 s (solo un ls | head -1)
+    // ~/.local/share/Trash/files (o XDG_DATA_HOME); se revisa cada 5 s (un solo sh, sin ls ni head)
     property bool full: false
 
     onClicked: Quickshell.execDetached(["gio", "open", "trash:///"])
@@ -17,7 +17,7 @@ DockButton {
     Process {
         id: check
         running: true
-        command: ["sh", "-c", "ls -A \"${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files\" 2>/dev/null | head -1"]
+        command: ["sh", "-c", "cd \"${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files\" 2>/dev/null || exit 0; for f in * .[!.]* ..?*; do if [ -e \"$f\" ] || [ -L \"$f\" ]; then echo 1; break; fi; done"]
         stdout: StdioCollector {
             onStreamFinished: root.full = text.trim() !== ""
         }

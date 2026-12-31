@@ -4,6 +4,7 @@
 #   desktop-files.sh newfolder <carpeta> <nombre>      → imprime la ruta creada
 #   desktop-files.sh rename <ruta> <nombre nuevo>      → imprime la ruta nueva
 #   desktop-files.sh copy|move <carpeta> <ruta>...     → copia o mueve dentro de la carpeta
+#   desktop-files.sh launch <archivo.desktop> <aviso>  → lo abre solo si es de confianza
 set -euo pipefail
 
 free_name() { # free_name <carpeta> <nombre>
@@ -45,5 +46,15 @@ case $cmd in
       out="$(free_name "$dir" "$(basename -- "$src")")"
       if [[ $cmd == copy ]]; then cp -a -- "$src" "$out"; else mv -n -- "$src" "$out"; fi
     done ;;
+  launch)
+    # Un .desktop descargado ejecuta lo que quiera con un doble clic y puede hacerse pasar por un
+    # documento. Vale si tiene permiso de ejecución o es copia exacta de uno instalado en el sistema.
+    f="$1"; id="$(basename -- "$f")"; ok=0
+    [[ -x $f ]] && ok=1
+    for d in /usr/share/applications /usr/local/share/applications /var/lib/flatpak/exports/share/applications; do
+      [[ $ok == 1 ]] || { cmp -s -- "$f" "$d/$id" && ok=1; } || true
+    done
+    if [[ $ok == 1 ]]; then exec gio launch "$f"; fi
+    notify-send -a Quantum -i dialog-warning -- "$id" "$2" ;;
   *) echo "Orden desconocida: $cmd" >&2; exit 2 ;;
 esac

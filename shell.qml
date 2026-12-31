@@ -31,7 +31,7 @@ import "modules/effects"
 import "modules/preview"
 import "modules/stage"
 import "modules/buddy"
-import "modules/assistant"
+// import "modules/assistant"   // TẠM TẮT trợ lý
 import "modules/desktop"
 
 // Quantum Shell: el escritorio de Quantum Linux.
@@ -98,7 +98,7 @@ ShellRoot {
             HotCorners {}
             Desktop {}
             // Trợ lý giọng nói (Super+D)
-            AssistantPanel {}
+            // AssistantPanel {}   // TẠM TẮT trợ lý
         }
     }
 }

@@ -10,18 +10,17 @@ Item {
     id: root
 
     property bool running: true
+    property bool calm: false       // 15 cuadros por segundo en vez de 30
     property real time: 0
     property real logoScale: Math.min(width, height) / 1080
-    // sin tarjeta gráfica (máquinas virtuales): 20 cuadros por segundo en vez de 60
+    // sin tarjeta gráfica (máquinas virtuales): 20 cuadros por segundo en vez de 30
     readonly property bool lowPower: !!Quickshell.env("QUANTUM_SOFTWARE_GL")
-    FrameAnimation {
-        running: root.running && root.visible && !root.lowPower
-        onTriggered: root.time += frameTime
-    }
+    // Timer y no FrameAnimation: esta redibuja a la frecuencia del monitor (120/144 Hz) y cada
+    // cuadro obliga al compositor a recalcular el desenfoque de la barra y el Dock.
     Timer {
-        running: root.running && root.visible && root.lowPower
-        interval: 50; repeat: true
-        onTriggered: root.time += 0.05
+        running: root.running && root.visible
+        interval: root.calm ? 66 : root.lowPower ? 50 : 33; repeat: true
+        onTriggered: root.time += interval / 1000
     }
 
     readonly property color cCyan: "#4FD8FF"

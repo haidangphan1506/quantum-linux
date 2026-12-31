@@ -13,7 +13,7 @@ RowLayout {
     spacing: 4
 
     RecordIndicator {}
-    MicIndicator {}
+    // MicIndicator {}   // TẠM TẮT trợ lý
     Tray { window: root.window; visible: Settings.dock.showTray }
     // actualizaciones disponibles
     Rectangle {

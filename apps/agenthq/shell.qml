@@ -132,7 +132,9 @@ ShellRoot {
     Process {
         id: scanner
         running: true
-        command: ["python3", "-I", app.scanPath, "--watch"]
+        // binario de rust/ si está compilado; si no, scan.py
+        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" agenthq --watch; exec python3 -I \"$1\" --watch",
+            app.scanPath.replace(/apps\/agenthq\/scan\.py$/, "rust/target/release/quantum-helper"), app.scanPath]
         stdout: SplitParser { onRead: data => app.queue(data) }
         stderr: SplitParser { onRead: data => { app.scanErr = data; console.warn("scan.py:", data); } }
         onExited: (code, status) => restart.start()
@@ -589,9 +591,10 @@ ShellRoot {
                     x: 14; spacing: 10; anchors.verticalCenter: parent.verticalCenter
                     Rectangle {
                         width: tagT.implicitWidth + 18; height: 44; radius: 10; color: bb.accent
-                        Text { id: tagT; anchors.centerIn: parent; text: bb.tag; color: "#111318"; font { family: app.sans; pixelSize: 22; bold: true } }
+                        Text { textFormat: Text.PlainText; id: tagT; anchors.centerIn: parent; text: bb.tag; color: "#111318"; font { family: app.sans; pixelSize: 22; bold: true } }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: 480 - tagT.implicitWidth - 60; anchors.verticalCenter: parent.verticalCenter
                         text: bb.text; elide: Text.ElideRight; color: "#1b1d22"; font { family: app.sans; pixelSize: 25 }
                     }
@@ -676,7 +679,7 @@ ShellRoot {
                     Panel3D {
                         py: 1.9; w: 2.6 * gx.k * 0.55; h: 0.6 * gx.k * 0.55
                         eulerRotation.y: app.yawDeg
-                        src: Item { width: 260; height: 60; Text { anchors.centerIn: parent; text: tg.modelData[0]; color: tg.act ? "white" : "#94a3b8"; font { family: app.mono; pixelSize: 30; bold: tg.act } } }
+                        src: Item { width: 260; height: 60; Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: tg.modelData[0]; color: tg.act ? "white" : "#94a3b8"; font { family: app.mono; pixelSize: 30; bold: tg.act } } }
                     }
                 }
             }
@@ -695,7 +698,7 @@ ShellRoot {
                 eulerRotation.y: app.yawDeg
                 src: Item {
                     width: 700; height: 110
-                    Text { anchors.centerIn: parent; text: "ĐIỀU PHỐI · " + app.nWorking + "/" + app.liveList.length + " AGENT"; color: "#bae6fd"; font { family: app.sans; pixelSize: 44; bold: true; letterSpacing: 4 } }
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "ĐIỀU PHỐI · " + app.nWorking + "/" + app.liveList.length + " AGENT"; color: "#bae6fd"; font { family: app.sans; pixelSize: 44; bold: true; letterSpacing: 4 } }
                 }
             }
         }
@@ -781,8 +784,8 @@ ShellRoot {
                                 border.width: 3; border.color: rs.modelData[2]
                                 Row {
                                     anchors.centerIn: parent; spacing: 14
-                                    Text { text: rs.modelData[1].toUpperCase(); color: isl.pstate === "offline" && rs.st.run === 0 ? "#64748b" : rs.modelData[2]; font { family: app.sans; pixelSize: 44; bold: true } }
-                                    Text { text: rs.st.run + "/" + rs.st.all; color: "white"; font { family: app.mono; pixelSize: 44; bold: true } }
+                                    Text { textFormat: Text.PlainText; text: rs.modelData[1].toUpperCase(); color: isl.pstate === "offline" && rs.st.run === 0 ? "#64748b" : rs.modelData[2]; font { family: app.sans; pixelSize: 44; bold: true } }
+                                    Text { textFormat: Text.PlainText; text: rs.st.run + "/" + rs.st.all; color: "white"; font { family: app.mono; pixelSize: 44; bold: true } }
                                 }
                             }
                         }
@@ -837,7 +840,7 @@ ShellRoot {
                                 Row {
                                     x: 20; spacing: 12; anchors.verticalCenter: parent.verticalCenter
                                     Rectangle { width: 20; height: 20; radius: 10; color: app.ssCol[gb.st]; anchors.verticalCenter: parent.verticalCenter }
-                                    Text { width: 560; elide: Text.ElideRight; text: gb.modelData.title || "(phiên)"; color: "white"; font { family: app.sans; pixelSize: 40; bold: true } anchors.verticalCenter: parent.verticalCenter }
+                                    Text { textFormat: Text.PlainText; width: 560; elide: Text.ElideRight; text: gb.modelData.title || "(phiên)"; color: "white"; font { family: app.sans; pixelSize: 40; bold: true } anchors.verticalCenter: parent.verticalCenter }
                                 }
                             }
                         }
@@ -850,11 +853,11 @@ ShellRoot {
                     src: Rectangle {
                         width: 640; height: 135; radius: 24; color: Qt.rgba(0.02, 0.035, 0.07, 0.8)
                         border.width: 4; border.color: isl.focused || isl.hover ? "white" : isl.pstate === "waiting" ? app.ssCol.waiting : isl.tint
-                        Text { x: 24; y: 12; width: 590; elide: Text.ElideRight; text: (isl.index + 1) + "  " + (isl.p?.name ?? ""); color: "white"; font { family: app.sans; pixelSize: 46; bold: true } }
+                        Text { textFormat: Text.PlainText; x: 24; y: 12; width: 590; elide: Text.ElideRight; text: (isl.index + 1) + "  " + (isl.p?.name ?? ""); color: "white"; font { family: app.sans; pixelSize: 46; bold: true } }
                         Row {
                             x: 24; y: 82; spacing: 18
                             Rectangle { width: 22; height: 22; radius: 11; color: app.ssCol[isl.pstate]; anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: (app.ssName[isl.pstate] ?? "") + " · " + isl.live.length + "/" + (isl.p?.sessions?.length ?? 0) + " agent · " + app.fmtTok(isl.p?.tokens?.total); color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
+                            Text { textFormat: Text.PlainText; text: (app.ssName[isl.pstate] ?? "") + " · " + isl.live.length + "/" + (isl.p?.sessions?.length ?? 0) + " agent · " + app.fmtTok(isl.p?.tokens?.total); color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
                         }
                     }
                 }
@@ -1028,6 +1031,7 @@ ShellRoot {
                             Rectangle {
                                 width: 210; height: 40; radius: 6; color: app.stCol[colK.modelData]
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: app.stName[colK.modelData].toUpperCase() + "  " + (of.board.counts[colK.modelData] ?? 0)
                                     color: "#14161b"; font { family: app.sans; pixelSize: 21; bold: true }
@@ -1043,6 +1047,7 @@ ShellRoot {
                                     color: app.mixc(app.stCol[colK.modelData], "#ffffff", 0.62)
                                     rotation: (index % 2 ? 1.2 : -1)
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors { fill: parent; margins: 9 }
                                         text: parent.it ? parent.it.title : ""
                                         wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
@@ -1065,14 +1070,14 @@ ShellRoot {
                 width: 750; height: 410; color: "#0f1218"
                 Column {
                     x: 26; y: 18; spacing: 4; width: 700
-                    Text { text: "TOKEN · " + (of.p?.name ?? ""); color: "#8f96a3"; font { family: app.sans; pixelSize: 22; bold: true; letterSpacing: 2 } width: 700; elide: Text.ElideRight }
+                    Text { textFormat: Text.PlainText; text: "TOKEN · " + (of.p?.name ?? ""); color: "#8f96a3"; font { family: app.sans; pixelSize: 22; bold: true; letterSpacing: 2 } width: 700; elide: Text.ElideRight }
                     Row {
                         spacing: 18
-                        Text { text: app.fmtTok(of.p?.tokens?.total); color: "white"; font { family: app.sans; pixelSize: 86; bold: true } }
+                        Text { textFormat: Text.PlainText; text: app.fmtTok(of.p?.tokens?.total); color: "white"; font { family: app.sans; pixelSize: 86; bold: true } }
                         Column {
                             anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                            Text { text: app.fmtCost(of.p?.cost) ; color: "#e8c548"; font { family: app.sans; pixelSize: 34; bold: true } }
-                            Text { text: "out " + app.fmtTok(of.p?.tokens?.out) + " · cache " + app.fmtTok(of.p?.tokens?.cacheRead); color: "#8f96a3"; font { family: app.sans; pixelSize: 20 } }
+                            Text { textFormat: Text.PlainText; text: app.fmtCost(of.p?.cost) ; color: "#e8c548"; font { family: app.sans; pixelSize: 34; bold: true } }
+                            Text { textFormat: Text.PlainText; text: "out " + app.fmtTok(of.p?.tokens?.out) + " · cache " + app.fmtTok(of.p?.tokens?.cacheRead); color: "#8f96a3"; font { family: app.sans; pixelSize: 20 } }
                         }
                     }
                     Item { width: 1; height: 8 }
@@ -1093,7 +1098,7 @@ ShellRoot {
                             }
                         }
                     }
-                    Text { text: "14 ngày gần nhất · hôm nay " + app.fmtTok((of.p?.daily ?? []).slice(-1)[0]?.total); color: "#8f96a3"; font { family: app.sans; pixelSize: 20 } }
+                    Text { textFormat: Text.PlainText; text: "14 ngày gần nhất · hôm nay " + app.fmtTok((of.p?.daily ?? []).slice(-1)[0]?.total); color: "#8f96a3"; font { family: app.sans; pixelSize: 20 } }
                 }
             }
         }
@@ -1167,6 +1172,7 @@ ShellRoot {
                 width: 580; height: 100; radius: 10; color: "#16181d"
                 Rectangle { width: 14; height: parent.height; radius: 7; color: of.tint }
                 Text {
+                    textFormat: Text.PlainText
                     x: 30; width: 530; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
                     text: (of.index + 1) + "  " + (of.p?.name ?? ""); color: "white"; font { family: app.sans; pixelSize: 48; bold: true }
                 }
@@ -1182,6 +1188,7 @@ ShellRoot {
                         width: 30; height: 30; radius: 15; color: app.ssCol[of.pstate]; anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: (app.ssName[of.pstate] ?? "") + " · " + of.nLive + "/" + (of.p?.sessions?.length ?? 0) + " agent" + (of.runAgents.length ? " · " + of.runAgents.length + " sub" : "")
                         color: "white"; font { family: app.sans; pixelSize: 40 }
                     }
@@ -1277,6 +1284,7 @@ ShellRoot {
                             x: 16; spacing: 12; anchors.verticalCenter: parent.verticalCenter
                             Rectangle { width: 22; height: 22; radius: 11; color: app.ssCol[desk.st]; anchors.verticalCenter: parent.verticalCenter }
                             Text {
+                                textFormat: Text.PlainText
                                 width: 480; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
                                 text: (desk.s?.title ?? ""); color: "white"; font { family: app.sans; pixelSize: 30; bold: true }
                             }
@@ -1363,17 +1371,18 @@ ShellRoot {
                     Rectangle {
                         width: 26; height: 26; radius: 13; color: app.ssCol[of.pstate]; anchors.verticalCenter: nm.verticalCenter
                     }
-                    Text { id: nm; text: (of.index + 1) + "  " + (of.p?.name ?? ""); color: "white"; width: 560; elide: Text.ElideRight; font { family: app.sans; pixelSize: 44; bold: true } }
+                    Text { textFormat: Text.PlainText; id: nm; text: (of.index + 1) + "  " + (of.p?.name ?? ""); color: "white"; width: 560; elide: Text.ElideRight; font { family: app.sans; pixelSize: 44; bold: true } }
                 }
                 Row {
                     x: 26; y: 76; spacing: 18
-                    Text { text: app.fmtTok(of.p?.tokens?.total) + " tok"; color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
-                    Text { text: of.nLive + "/" + (of.p?.sessions?.length ?? 0) + " agent"; color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
-                    Text { visible: of.board.counts.running > 0; text: "▶ " + of.board.counts.running; color: app.stCol.running; font { family: app.sans; pixelSize: 30; bold: true } }
-                    Text { visible: of.board.counts.pending > 0; text: "◷ " + of.board.counts.pending; color: app.stCol.pending; font { family: app.sans; pixelSize: 30; bold: true } }
-                    Text { visible: of.board.counts.blocked > 0; text: "⛔ " + of.board.counts.blocked; color: app.stCol.blocked; font { family: app.sans; pixelSize: 30; bold: true } }
+                    Text { textFormat: Text.PlainText; text: app.fmtTok(of.p?.tokens?.total) + " tok"; color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
+                    Text { textFormat: Text.PlainText; text: of.nLive + "/" + (of.p?.sessions?.length ?? 0) + " agent"; color: "#c9ccd3"; font { family: app.sans; pixelSize: 30 } }
+                    Text { textFormat: Text.PlainText; visible: of.board.counts.running > 0; text: "▶ " + of.board.counts.running; color: app.stCol.running; font { family: app.sans; pixelSize: 30; bold: true } }
+                    Text { textFormat: Text.PlainText; visible: of.board.counts.pending > 0; text: "◷ " + of.board.counts.pending; color: app.stCol.pending; font { family: app.sans; pixelSize: 30; bold: true } }
+                    Text { textFormat: Text.PlainText; visible: of.board.counts.blocked > 0; text: "⛔ " + of.board.counts.blocked; color: app.stCol.blocked; font { family: app.sans; pixelSize: 30; bold: true } }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: lbl.doing
                     x: 26; y: 120; width: 590; elide: Text.ElideRight
                     text: "▸ " + app.verbOf(of.p?.doing?.tool) + ": " + (of.p?.doing?.text ?? "")
@@ -2249,6 +2258,7 @@ ShellRoot {
     }
 
     component T: Text {
+        textFormat: Text.PlainText
         color: app.fg
         font.family: app.mono
         font.pixelSize: 12

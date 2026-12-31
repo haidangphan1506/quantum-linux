@@ -152,7 +152,7 @@ Lựa chọn và vị trí lưu ở `~/.config/quantum/buddy.json`. IPC: `qs -c 
 | `apps/` | app Quickshell độc lập (`agentoffice`, `agentviz`, `agentviz3d`, `agenthq` — văn phòng 3D quản lý agent/task/token, chạy `claude-agenthq`) |
 | `config/` | cấu hình chép vào `~/.config`: `hypr/` (Lua + hàm `cael_*` trong `hyprlands/minimize.lua`), `fish/`, `Thunar/`, `pavucontrol.ini` |
 | `pam/` | cấu hình PAM cho màn hình khoá |
-| `scripts/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver |
+| `scripts/`, `rust/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver |
 
 Cấu hình người dùng lưu ở `~/.config/quantum/settings.json`, màu ở `~/.local/state/quantum/colors.json`.
 

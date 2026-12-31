@@ -49,7 +49,8 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.touchpads = JSON.parse(text).mice.map(x => x.name).filter(n => /touchpad|trackpad/i.test(n));
+                    // el nombre lo pone el dispositivo USB y acaba dentro de código Lua: solo caracteres inofensivos
+                    root.touchpads = JSON.parse(text).mice.map(x => x.name).filter(n => /touchpad|trackpad/i.test(n) && /^[\w.:+\/()-]+$/.test(n));
                 } catch (e) {}
                 root.applyInput();
             }

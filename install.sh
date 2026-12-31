@@ -66,6 +66,7 @@ PKGS=(
   kitty cliphist wl-clipboard grim slurp playerctl libnotify jq curl git python
   nodejs   # backend của Quantum Learn (chạy shell mô phỏng của khoá học)
   pacman-contrib fastfetch ffmpeg xdg-utils
+  rust   # build backend rust/ (quantum-helper)
   # ứng dụng + font
   fish eza starship zoxide direnv swappy thunar exo xdg-user-dirs
   # thiếu trước đây: XWayland (app X11), ssh-agent (fish dùng), driver GPU/vulkan, Thunar (mount/ảnh thu nhỏ/nén), font có icon cho eza
@@ -105,6 +106,14 @@ if ((AUR)); then
   run "${A[@]}" "${AUR_PKGS[@]}" || w "Cài AUR thất bại - icon trên shell sẽ hiện ô vuông cho tới khi có font 'Material Symbols Rounded'."
 else
   w "Bỏ qua AUR: tự cài font 'Material Symbols Rounded' (ttf-material-symbols-variable-git)."
+fi
+
+# ---------- backend Rust ----------
+c "Build quantum-helper (Rust)"
+if command -v cargo >/dev/null || ((DRY)); then
+  run cargo build --release --manifest-path "$REPO/rust/Cargo.toml" || w "Build Rust lỗi - shell tạm dùng script Python."
+else
+  w "Không có cargo - shell tạm dùng script Python."
 fi
 
 # ---------- dịch vụ systemd ----------
@@ -195,12 +204,12 @@ install_extras() {
     else w "Không cài được (không có trong repo, AUR bị tắt/không có helper): ${aur[*]}"; fi
   fi
 
-  # bun: repo -> AUR (bun-bin) -> script chính thức
+  # bun: repo -> AUR (bun-bin)
   if ! cmd_or_pkg bun bun && ! command -v "$HOME/.bun/bin/bun" >/dev/null; then
     c "Cài bun"
     if in_repo bun; then run "${PAC[@]}" bun
     elif ((AUR)) && [[ -n "$(aur_helper || true)" ]]; then local A3=("$(aur_helper)" -S --needed); ((YES)) && A3+=(--noconfirm); run "${A3[@]}" bun-bin
-    else run bash -c 'curl -fsSL https://bun.sh/install | bash' || w "Cài bun thất bại"; fi
+    else w "Bỏ qua bun: không có trong repo và AUR bị tắt/không có helper (không tự chạy script tải từ mạng). Tự cài: https://bun.sh"; fi
   fi
   # opencode-ai (npm package) qua bun
   local B; B="$(command -v bun || echo "$HOME/.bun/bin/bun")"

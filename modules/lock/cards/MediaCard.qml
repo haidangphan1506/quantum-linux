@@ -7,6 +7,7 @@ import qs.components
 // Música: lo que suena, con anterior / pausa / siguiente.
 LockCard {
     id: card
+    animated: player?.isPlaying ?? false
     implicitHeight: 230
     readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
     Image {
@@ -38,13 +39,7 @@ LockCard {
                     anchors.bottom: parent.bottom
                     width: 5; radius: 2.5
                     color: Theme.primary
-                    height: 6
-                    SequentialAnimation on height {
-                        loops: Animation.Infinite
-                        running: card.player?.isPlaying ?? false
-                        NumberAnimation { to: 8 + (index * 7 % 13); duration: 260 + index * 70; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 4; duration: 300 + index * 50; easing.type: Easing.InOutSine }
-                    }
+                    height: 4 + (4 + index * 7 % 13) * (1 - Math.cos(card.time * 2 * Math.PI / (0.56 + index * 0.12))) / 2
                 }
             }
         }

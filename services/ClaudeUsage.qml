@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // Uso de Claude Code para la barra: sesión actual (contexto, coste…), % usado de la
 // ventana de 5 h y de 7 días (statusLine → scripts/claude-statusline.py) y, de respaldo,
-// tokens de los registros locales (scripts/claude-usage.py). Solo consulta mientras se muestra.
+// tokens de los registros locales (rust/src/claude_usage.rs). Solo consulta mientras se muestra.
 Singleton {
     id: root
 
@@ -118,7 +118,10 @@ Singleton {
 
     Process {
         id: proc
-        command: ["python3", Quickshell.shellDir + "/scripts/claude-usage.py"]
+        // binario de rust/ si está compilado; si no, el script en Python
+        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" claude-usage; exec python3 \"$1\"",
+            Quickshell.shellDir + "/rust/target/release/quantum-helper",
+            Quickshell.shellDir + "/scripts/claude-usage.py"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {

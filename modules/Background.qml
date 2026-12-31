@@ -3,6 +3,7 @@ import QtQuick.Effects
 import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
@@ -24,6 +25,11 @@ Variants {
         property real radius: 0
         readonly property real maxRadius: Math.hypot(width, height) / 2 + 40
         property bool revealing: false
+        // Los fondos con movimiento solo corren cuando se ven y no cuestan de más: se pausan con
+        // el modo juego, la pantalla bloqueada, sin nadie delante (salvapantallas), con batería
+        // o con la ventana activa a pantalla completa o maximizada.
+        readonly property bool animate: !Shell.gameMode && !Shell.locked && !Shell.away && !UPower.onBattery
+                                        && !(Wm.active?.fullscreen ?? false) && !(Wm.active?.maximized ?? false)
 
         screen: modelData
         WlrLayershell.layer: WlrLayer.Background
@@ -124,33 +130,37 @@ Variants {
         // Fondo de video: en bucle, sin sonido; se pausa igual que el fondo vivo
         LazyLoader {
             active: win.video
-            Video {
+            // MediaPlayer sin AudioOutput (y no Video): así no decodifica el audio ni abre un flujo en PipeWire
+            VideoOutput {
                 id: vid
                 parent: win.contentItem
                 anchors.fill: parent
                 z: 1
-                source: "file://" + Settings.appearance.wallpaper
                 fillMode: VideoOutput.PreserveAspectCrop
-                loops: MediaPlayer.Infinite
-                muted: true
-                readonly property bool run: !Shell.gameMode && !(Wm.active?.fullscreen ?? false)
-                onRunChanged: run ? play() : pause()
-                Component.onCompleted: if (run) play()
+                readonly property bool run: win.animate
+                onRunChanged: run ? player.play() : player.pause()
+                Component.onCompleted: if (run) player.play()
+                MediaPlayer {
+                    id: player
+                    source: "file://" + Settings.appearance.wallpaper
+                    loops: MediaPlayer.Infinite
+                    videoOutput: vid
+                }
                 // aparece cuando ya hay imagen (antes se ve el póster)
-                opacity: playbackState !== MediaPlayer.StoppedState && hasVideo ? 1 : 0
+                opacity: player.playbackState !== MediaPlayer.StoppedState && player.hasVideo ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 400 } }
             }
         }
 
-        // Fondo vivo: se pausa con juegos, ventanas a pantalla completa o maximizadas,
-        // el modo juego o la pantalla bloqueada, para no gastar batería ni gráfica.
+        // Fondo vivo: se pausa igual que el video, y también sin animaciones
         LazyLoader {
             active: win.live
             LiveWallpaper {
                 parent: win.contentItem
                 anchors.fill: parent
-                running: !Shell.gameMode && !(Wm.active?.fullscreen ?? false) && !(Wm.active?.maximized ?? false)
-                         && Theme.animations !== "none"
+                running: win.animate && Theme.animations !== "none"
+                // con una ventana en uso (un video, el editor…) nadie mira el fondo: la mitad de cuadros
+                calm: !!Wm.active
             }
         }
     }

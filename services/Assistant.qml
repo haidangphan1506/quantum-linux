@@ -63,8 +63,8 @@ Singleton {
         error = "";
         setOption("wake", on);
     }
-    onWakingChanged: _sync()
-    Component.onCompleted: _sync()
+    // onWakingChanged: _sync()        // TẠM TẮT trợ lý
+    // Component.onCompleted: _sync()  // TẠM TẮT trợ lý
     function _sync(): void {
         if (proc.running || waking)
             send(_config());
