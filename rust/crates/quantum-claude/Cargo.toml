@@ -1,0 +1,14 @@
+[package]
+name = "quantum-claude"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+quantum-core.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "2", features = ["json"] }
+indexmap = { version = "2", features = ["serde"] }
+regex = "1"

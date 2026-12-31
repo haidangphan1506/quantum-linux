@@ -1,17 +1,36 @@
-[package]
-name = "quantum-helper"
+[workspace]
+members = ["crates/*"]
+# «cargo build» en rust/ compila todos los binarios
+default-members = [".", "crates/quantum-claude", "crates/quantum-core", "crates/quantum-system", "crates/quantumd", "crates/quantumctl"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
 license-file = "../LICENSE"
 
-[dependencies]
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+[workspace.dependencies]
+quantum-claude = { path = "crates/quantum-claude" }
+quantum-core = { path = "crates/quantum-core" }
+quantum-system = { path = "crates/quantum-system" }
+libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-ureq = { version = "2", features = ["json"] }
-indexmap = { version = "2", features = ["serde"] }
+
+[package]
+name = "quantum-helper"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+quantum-claude.workspace = true
+quantum-core.workspace = true
+quantum-system.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 regex = "1"
-libc = "0.2"
+libc.workspace = true
+zbus = "5"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 

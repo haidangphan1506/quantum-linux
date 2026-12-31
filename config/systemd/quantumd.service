@@ -1,0 +1,21 @@
+# Daemon dữ liệu của Quantum Shell (rust/PROTOCOL.md). Cài bằng scripts/rust-install.sh.
+# Hyprland tự nạp WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE vào systemd rồi bật
+# graphical-session.target; đăng xuất thì target dừng và daemon dừng theo.
+[Unit]
+Description=Quantum Shell data daemon
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.local/lib/quantum/quantumd
+Restart=on-failure
+# chết liên tục thì giãn dần từ 1 tới 30 giây
+RestartSec=1
+RestartSteps=5
+RestartMaxDelaySec=30
+
+[Install]
+WantedBy=graphical-session.target
