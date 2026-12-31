@@ -111,9 +111,8 @@ Singleton {
     DaemonTopic {
         topic: "claude-usage"
         active: root.active
-        // sin quantumd: quantum-helper y, si tampoco está, el script en Python en bucle
-        fallback: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "claude-usage", "--watch",
-            "--fallback", "sh", "-c", "while python3 \"$0\" && echo; do sleep 20; done", Quickshell.shellDir + "/scripts/claude-usage.py"]
+        // sin quantumd: quantum-helper (rust-run.sh lo anota en el journal si falta)
+        fallback: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "claude-usage", "--watch"]
         onReceived: d => {
             root.session = d.session;
             root.limits = d.limits;

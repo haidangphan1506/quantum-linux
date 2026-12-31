@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # statusLine de Claude Code: recibe por stdin el JSON de la sesión (contexto, límites
 # 5 h / 7 días del suscriptor, coste…) y lo guarda en ~/.local/state/quantum/claude/<sesión>.json
-# para que la barra de Quantum lo lea (services/ClaudeUsage.qml vía claude-usage.py).
+# para que la barra de Quantum lo lea (services/ClaudeUsage.qml vía quantum-helper claude-usage).
 # Imprime una línea corta, que Claude Code muestra debajo del chat. Nunca falla.
 import json
 import os

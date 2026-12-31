@@ -1,6 +1,7 @@
-//! Compara quantum-helper con los scripts de Python que sustituye, sobre los mismos datos
-//! inventados (tests/fixtures y un /proc falso). Ninguna prueba usa la red: la caché de límites
-//! es reciente y no hay credenciales.
+//! Pruebas de comportamiento de quantum-helper sobre datos inventados (tests/fixtures y un /proc
+//! falso). Las cifras esperadas salieron de los scripts de Python que sustituye, antes de borrarlos
+//! (P0-6), sobre los mismos datos. Ninguna prueba usa la red: la caché de límites es reciente y no
+//! hay credenciales.
 
 use serde_json::Value;
 use std::fs;
@@ -33,10 +34,6 @@ impl Drop for Dir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
-}
-
-fn repo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
 }
 
 fn now() -> i64 {
@@ -117,77 +114,38 @@ fn run(home: &Path, program: &str, args: &[&str]) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-/// Diferencias entre dos JSON; `slack(ruta)` da el margen relativo de un número (None = no comparar).
-fn diff(a: &Value, b: &Value, path: &str, slack: &dyn Fn(&str) -> Option<f64>, out: &mut Vec<String>) {
-    let Some(margin) = slack(path) else { return };
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
-                diff(
-                    a.get(k).unwrap_or(&Value::Null),
-                    b.get(k).unwrap_or(&Value::Null),
-                    &format!("{path}/{k}"),
-                    slack,
-                    out,
-                );
-            }
-        }
-        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
-            for (i, (p, q)) in x.iter().zip(y).enumerate() {
-                diff(p, q, &format!("{path}/{i}"), slack, out);
-            }
-        }
-        (Value::Number(x), Value::Number(y)) => {
-            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
-            if (x - y).abs() > margin * x.abs().max(y.abs()) {
-                out.push(format!("{path}: rust {x} ≠ python {y}"));
-            }
-        }
-        _ if a == b => {}
-        _ => out.push(format!("{path}: rust {a} ≠ python {b}")),
-    }
-}
-
-fn assert_same(rust: &Value, python: &Value, slack: &dyn Fn(&str) -> Option<f64>) {
-    let mut out = Vec::new();
-    diff(rust, python, "", slack, &mut out);
-    assert!(out.is_empty(), "{} diferencias:\n{}", out.len(), out.join("\n"));
-}
-
+/// Cifras de los datos de prueba (las mismas que dio Python antes de borrarlo, P0-6).
 #[test]
 fn claude_usage() {
     let home = claude_home("usage");
     let state = home.0.join(".local/state/quantum/claude");
-    let script = repo().join("scripts/claude-usage.py");
-    let python = run(&home.0, "python3", &[script.to_str().unwrap()]);
-    let slack = |p: &str| match p {
-        "/updated" | "/cache/left" => None, // cambian de un segundo a otro
-        "/block/burn_per_h" => Some(0.01),
-        _ => Some(1e-9),
-    };
-    // con la caché de Python, sin caché y con una rota
-    assert_same(&run(&home.0, HELPER, &["claude-usage"]), &python, &slack);
+    let first = run(&home.0, HELPER, &["claude-usage"]);
+    assert_eq!((&first["week"]["tokens"], &first["week"]["msgs"]), (&1586.into(), &12.into()));
+    assert_eq!(first["week"]["models"].as_array().unwrap().len(), 4);
+    assert_eq!(first["limits"]["seven_day"]["used"], 60);
+    assert_eq!(first["limits"]["five_hour"]["used"], 27);
+    // sin caché y con una rota: mismos totales, la caché solo acelera
     fs::remove_file(state.join("log-usage.cache")).unwrap();
-    assert_same(&run(&home.0, HELPER, &["claude-usage"]), &python, &slack);
+    assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 1586);
     fs::write(state.join("log-usage.cache"), "{\"a\":").unwrap();
-    assert_same(&run(&home.0, HELPER, &["claude-usage"]), &python, &slack);
-    // que los datos de prueba digan algo
-    assert!(python["block"]["tokens"].as_u64() > Some(0) && python["week"]["models"].as_array().unwrap().len() > 1);
-    assert_eq!(python["limits"]["seven_day"]["used"], 60);
+    assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 1586);
 }
 
 #[test]
 fn agenthq() {
     let home = claude_home("agenthq");
-    let script = repo().join("apps/agenthq/scan.py");
-    let python = run(&home.0, "python3", &[script.to_str().unwrap()]);
     let rust = run(&home.0, HELPER, &["agenthq"]);
-    assert_same(&rust, &python, &|p| (p != "/generated").then_some(1e-9));
-    let shop = &python["projects"][0];
+    let shop = &rust["projects"][0];
     assert_eq!((&shop["state"], &shop["name"]), (&"waiting".into(), &"shop".into()));
-    for status in ["blocked", "running", "done", "failed"] {
-        assert!(shop["counts"][status].as_u64() > Some(0), "ningún caso «{status}» en los datos de prueba");
-    }
+    let counts = &shop["counts"];
+    assert_eq!(
+        (&counts["pending"], &counts["running"], &counts["blocked"], &counts["done"], &counts["failed"]),
+        (&1.into(), &2.into(), &3.into(), &6.into(), &1.into())
+    );
+    assert_eq!(
+        (&rust["projects"][1]["state"], &rust["projects"][1]["counts"]["stopped"]),
+        (&"offline".into(), &1.into())
+    );
 }
 
 /// Archivos rotos o ausentes: respuesta vacía, nunca un fallo.
@@ -210,22 +168,6 @@ fn claude_without_data_or_broken() {
     assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 0);
     run(&home.0, HELPER, &["agenthq"]);
 }
-
-// ---------------------------------------------------------------- activity
-
-/// Hace que collector.py lea /proc, /sys y los .desktop de QUANTUM_ROOT, como hace activity.rs.
-const SHIM: &str = r#"
-import builtins, os, runpy, sys
-root = os.environ["QUANTUM_ROOT"]
-real = ("/proc", "/sys/", "/usr/share/applications", "/usr/local/share", "/var/lib")
-fix = lambda p: root + p if isinstance(p, str) and p.startswith(real) else p
-wrap = lambda f: lambda p, *a, **k: f(fix(p), *a, **k)
-script = sys.argv[1]
-builtins.open = wrap(open)
-for name in ("listdir", "readlink", "stat"):
-    setattr(os, name, wrap(getattr(os, name)))
-runpy.run_path(script, run_name="__main__")
-"#;
 
 /// Contadores en dos momentos: `k` = 0 y 1.
 fn fake_proc(root: &Dir, k: u64) {
@@ -315,26 +257,11 @@ fn sample(mut child: Child) -> Value {
 fn activity_monitor() {
     let root = Dir::new("activity");
     fake_proc(&root, 0);
-    let script = repo().join("apps/activitymonitor/collector.py");
-    let python = activity(&root, "python3", &["-c", SHIM, script.to_str().unwrap()]);
     let rust = activity(&root, HELPER, &["activity"]);
-    std::thread::sleep(Duration::from_millis(1000)); // los dos ya leyeron los primeros contadores
+    std::thread::sleep(Duration::from_millis(1000)); // la primera lectura ya tomó los contadores iniciales
     fake_proc(&root, 1);
-    let rust = std::thread::spawn(move || sample(rust));
-    let python = sample(python);
-    let mut rust = rust.join().unwrap();
-    let mut python = python;
-    for v in [&mut rust, &mut python] {
-        v["procs"].as_array_mut().unwrap().sort_by_key(|p| p["pid"].as_i64());
-    }
-    // lo que va por segundo depende de cuándo midió cada uno
-    let slack = |p: &str| {
-        let key = p.rsplit('/').next().unwrap_or("");
-        let rate = ["rx", "tx", "rp", "tp", "read", "write", "rops", "wops", "rd", "wr"].contains(&key)
-            || (p.starts_with("/procs/") && key == "cpu");
-        Some(if rate { 0.35 } else { 1e-9 })
-    };
-    assert_same(&rust, &python, &slack);
+    let mut rust = sample(rust);
+    rust["procs"].as_array_mut().unwrap().sort_by_key(|p| p["pid"].as_i64());
     let by_pid = |pid: i64| rust["procs"].as_array().unwrap().iter().find(|p| p["pid"] == pid).unwrap();
     assert_eq!((&by_pid(103)["app"], &by_pid(103)["kind"]), (&"Brave".into(), &"Utility · network".into()));
     assert_eq!(by_pid(201)["app"], "Calculadora");

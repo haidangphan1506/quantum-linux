@@ -16,7 +16,7 @@ import qs.services
 //     TV trên tường = token đã dùng + chi phí + biểu đồ 14 ngày; tủ server ở góc cao theo log(token)
 //   Panel bên phải: toàn cảnh (tổng token, hàng việc cần chú ý, danh sách văn phòng) hoặc chi tiết một văn phòng
 //     (token theo loại / model / ngày, và các tab Yêu cầu · Task · Agent · Phiên, lọc theo trạng thái, click để xem chi tiết).
-// Dữ liệu: chủ đề «agenthq» của quantumd (đọc thẳng ~/.claude/projects/*/*.jsonl); không có daemon thì chạy quantum-helper hoặc scan.py.
+// Dữ liệu: chủ đề «agenthq» của quantumd (đọc thẳng ~/.claude/projects/*/*.jsonl); không có daemon thì chạy quantum-helper.
 // Điều khiển: kéo = xoay · cuộn = zoom · click văn phòng / phím 1..9 = vào · 0 / Esc = toàn cảnh · Space = tự xoay
 //             Tab = ẩn/hiện panel · G = chất lượng (Tiết kiệm / Cân bằng / Cao, có lưu lại) · Q = thoát
 // Hiệu năng: cảnh chỉ vẽ lại khi cần. Animation chỉ chạy khi cửa sổ đang focus và đang xem một văn phòng có agent đang làm;
@@ -87,9 +87,9 @@ ShellRoot {
     function toggleProject(k) { hidden = hidden.includes(k) ? hidden.filter(x => x !== k) : hidden.concat([k]); }
     function showAll(v) { hidden = v ? [] : allProjects.map(p => p.key); }
     readonly property int n: projects.length
-    readonly property string scanPath: decodeURIComponent(Qt.resolvedUrl("scan.py").toString().replace(/^file:\/\//, ""))
+    readonly property string appDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, ""))
     // icon nằm ở <repo>/assets, ngoài thư mục app: Quickshell chặn URL tương đối ra ngoài nên dùng file:// tuyệt đối
-    readonly property string iconUrl: "file://" + scanPath.replace(/apps\/agenthq\/scan\.py$/, "assets/claude-agenthq.svg")
+    readonly property string iconUrl: "file://" + appDir.replace(/apps\/agenthq\/$/, "assets/claude-agenthq.svg")
 
     // gộp cập nhật: quantumd có thể đẩy dữ liệu vài giây một lần khi Claude đang làm; chỉ áp dụng bản mới nhất,
     // tối đa mỗi 2 s khi cửa sổ đang focus, mỗi 8 s khi không (mỗi lần áp dụng = dựng lại panel + vẽ lại cảnh)
@@ -129,8 +129,7 @@ ShellRoot {
 
     DaemonTopic {
         topic: "agenthq"
-        fallback: [app.scanPath.replace(/apps\/agenthq\/scan\.py$/, "scripts/rust-run.sh"), "quantum-helper", "agenthq", "--watch",
-            "--fallback", "python3", "-I", app.scanPath, "--watch"]
+        fallback: [app.appDir.replace(/apps\/agenthq\/$/, "scripts/rust-run.sh"), "quantum-helper", "agenthq", "--watch"]
         onReceived: d => app.queue(d)
         onFallbackError: message => app.scanErr = message
     }

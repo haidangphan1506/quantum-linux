@@ -6,7 +6,7 @@ import qs.services
 
 // Activity Monitor: monitor de rendimiento al estilo macOS (CPU / Memoria / Energía / Disco / Red).
 // Módulo del shell (como Ajustes del Sistema): solo existe mientras está abierto.
-// Datos: apps/activitymonitor/collector.py (1 línea JSON por intervalo, lee /proc).
+// Datos: quantum-helper activity (1 línea JSON por intervalo, lee /proc).
 Scope {
     id: app
 
@@ -314,9 +314,8 @@ Scope {
         id: collector
         running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
         stdinEnabled: true
-        // sin el binario de rust/, el script en Python
-        command: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "activity",
-            "--fallback", "python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/collector.py"]
+        // sin el binario quantum-helper, rust-run.sh anota el fallo en el journal
+        command: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "activity"]
         stdout: SplitParser {
             onRead: line => {
                 try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
