@@ -28,32 +28,30 @@ net.core.netdev_max_backlog = 4096
 EOF
 sysctl -q --system
 
-c "Wifi: tắt power-save"
-cat > /etc/NetworkManager/conf.d/90-quantum-wifi.conf <<'EOF'
-[connection]
-# 2 = tắt. Power-save làm ping giật và tốc độ dao động trên rtw89
-wifi.powersave=2
-EOF
+c "Wifi: tắt power-save (iwd)"
+# Power-save làm ping giật và tốc độ dao động trên rtw89
+if grep -qs '^PowerSaveDisable' /etc/iwd/main.conf; then
+  echo "đã có PowerSaveDisable trong /etc/iwd/main.conf"
+elif grep -qs '^\[DriverQuirks\]' /etc/iwd/main.conf; then
+  sed -i '/^\[DriverQuirks\]/a PowerSaveDisable=*' /etc/iwd/main.conf
+else
+  mkdir -p /etc/iwd
+  printf '\n[DriverQuirks]\nPowerSaveDisable=*\n' >> /etc/iwd/main.conf
+fi
 
-c "Bỏ trình quản lý mạng trùng lặp (NetworkManager lo hết) — có hiệu lực sau reboot"
-# iwd + wpa_supplicant cùng chạy → giành nhau wlan0 ("is another supplicant running?").
-# systemd-networkd cũng chạy DHCP trên wlan0 → 2 IP, 2 default route.
-# KHÔNG dừng chúng ngay: iwd khi thoát sẽ hạ wlan0 → wifi rớt và NetworkManager
-# coi wlan0 là "unmanaged", không tự kết nối lại. Chỉ disable + mask (để D-Bus/socket
-# không bật lại), lần khởi động sau chỉ còn NetworkManager + wpa_supplicant.
-systemctl disable -q iwd.service 2>/dev/null || true
-systemctl mask -q iwd.service
-systemctl disable -q systemd-networkd.socket systemd-networkd.service \
-  systemd-networkd-wait-online.service 2>/dev/null || true
-systemctl mask -q systemd-networkd.socket systemd-networkd.service systemd-networkd-wait-online.service
+c "Bỏ trình quản lý mạng trùng lặp (iwd + systemd-networkd lo hết) — có hiệu lực sau reboot"
+# NetworkManager/wpa_supplicant chạy cùng iwd → giành nhau wlan0, 2 IP, 2 default route.
+# KHÔNG dừng ngay để không rớt mạng; chỉ tắt khi iwd và systemd-networkd đã bật.
+if systemctl is-enabled -q iwd.service && systemctl is-enabled -q systemd-networkd.service; then
+  systemctl disable -q NetworkManager.service wpa_supplicant.service 2>/dev/null || true
+else
+  echo "Bỏ qua: iwd hoặc systemd-networkd chưa bật (chạy install.sh trước)." >&2
+fi
 
 if [ "${1:-}" = "--aspm" ]; then
   c "rtw89: tắt ASPM L1 (áp dụng sau reboot)"
   echo "options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y" > /etc/modprobe.d/quantum-rtw89.conf
 fi
-
-# Đọc lại cấu hình (powersave) mà không ngắt kết nối hiện tại
-systemctl reload NetworkManager
 
 # netprio (nếu có): cài bản mới (đo tốc độ bằng 4 luồng song song)
 U=${SUDO_USER:-}
@@ -66,5 +64,4 @@ fi
 c "Kết quả"
 sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc
 echo
-echo "Khởi động lại máy để tắt hẳn iwd/systemd-networkd (bỏ IP + route trùng)."
-echo "Hoàn tác: sudo systemctl unmask iwd systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service"
+echo "Khởi động lại máy để áp dụng (power-save, bỏ NetworkManager/wpa_supplicant)."

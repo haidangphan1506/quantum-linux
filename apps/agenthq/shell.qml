@@ -5,6 +5,7 @@ import QtQuick3D.Helpers
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.services
 
 // Claude Agent HQ: tòa nhà văn phòng 3D (QtQuick3D, Qt6) để quản lý các agent của Claude Code.
 //   Mỗi DỰ ÁN (cwd) = một VĂN PHÒNG trên cùng một tầng. Trong văn phòng:
@@ -15,7 +16,7 @@ import Quickshell.Wayland
 //     TV trên tường = token đã dùng + chi phí + biểu đồ 14 ngày; tủ server ở góc cao theo log(token)
 //   Panel bên phải: toàn cảnh (tổng token, hàng việc cần chú ý, danh sách văn phòng) hoặc chi tiết một văn phòng
 //     (token theo loại / model / ngày, và các tab Yêu cầu · Task · Agent · Phiên, lọc theo trạng thái, click để xem chi tiết).
-// Dữ liệu: scan.py (cùng thư mục) đọc thẳng ~/.claude/projects/*/*.jsonl, chạy --watch và đẩy JSON qua stdout.
+// Dữ liệu: chủ đề «agenthq» của quantumd (đọc thẳng ~/.claude/projects/*/*.jsonl); không có daemon thì chạy quantum-helper.
 // Điều khiển: kéo = xoay · cuộn = zoom · click văn phòng / phím 1..9 = vào · 0 / Esc = toàn cảnh · Space = tự xoay
 //             Tab = ẩn/hiện panel · G = chất lượng (Tiết kiệm / Cân bằng / Cao, có lưu lại) · Q = thoát
 // Hiệu năng: cảnh chỉ vẽ lại khi cần. Animation chỉ chạy khi cửa sổ đang focus và đang xem một văn phòng có agent đang làm;
@@ -86,28 +87,25 @@ ShellRoot {
     function toggleProject(k) { hidden = hidden.includes(k) ? hidden.filter(x => x !== k) : hidden.concat([k]); }
     function showAll(v) { hidden = v ? [] : allProjects.map(p => p.key); }
     readonly property int n: projects.length
-    readonly property string scanPath: decodeURIComponent(Qt.resolvedUrl("scan.py").toString().replace(/^file:\/\//, ""))
+    readonly property string appDir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, ""))
     // icon nằm ở <repo>/assets, ngoài thư mục app: Quickshell chặn URL tương đối ra ngoài nên dùng file:// tuyệt đối
-    readonly property string iconUrl: "file://" + scanPath.replace(/apps\/agenthq\/scan\.py$/, "assets/claude-agenthq.svg")
+    readonly property string iconUrl: "file://" + appDir.replace(/apps\/agenthq\/$/, "assets/claude-agenthq.svg")
 
-    // gộp cập nhật: scan.py có thể đẩy dữ liệu vài giây một lần khi Claude đang làm; chỉ áp dụng bản mới nhất,
-    // tối đa mỗi 2 s khi cửa sổ đang focus, mỗi 8 s khi không (mỗi lần áp dụng = parse + dựng lại panel + vẽ lại cảnh)
-    property string pending: ""
-    function queue(line) {
-        if (!line || line[0] !== "{") return;
-        pending = line;
+    // gộp cập nhật: quantumd có thể đẩy dữ liệu vài giây một lần khi Claude đang làm; chỉ áp dụng bản mới nhất,
+    // tối đa mỗi 2 s khi cửa sổ đang focus, mỗi 8 s khi không (mỗi lần áp dụng = dựng lại panel + vẽ lại cảnh)
+    property var pending: null
+    function queue(d) {
+        pending = d;
         if (!loaded) { applyPending(); return; }
         if (!applyTimer.running) applyTimer.start();
     }
-    function applyPending() { const l = pending; pending = ""; if (l) ingest(l); }
+    function applyPending() { const d = pending; pending = null; if (d) ingest(d); }
     Timer { id: applyTimer; interval: app.winActive ? 2000 : 8000; onTriggered: app.applyPending() }
     // vừa focus lại cửa sổ: áp dụng ngay bản đang chờ
     onWinActiveChanged: if (winActive && pending) { applyTimer.stop(); applyPending(); }
     property var projJson: ({})              // key -> JSON lần trước (so sánh để giữ nguyên object không đổi)
-    function ingest(line) {
-        if (!line || line[0] !== "{") return;
+    function ingest(d) {
         try {
-            const d = JSON.parse(line);
             const old = {};
             for (const p of hq.projects ?? []) old[p.key] = p;
             const str = {};
@@ -125,21 +123,16 @@ ShellRoot {
             scanErr = "";
             if (!loaded) { loaded = true; snapOverview(); }
         } catch (e) {
-            console.warn("agenthq: JSON lỗi", e);
+            console.warn("agenthq: dữ liệu lỗi", e);
         }
     }
 
-    Process {
-        id: scanner
-        running: true
-        // binario de rust/ si está compilado; si no, scan.py
-        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" agenthq --watch; exec python3 -I \"$1\" --watch",
-            app.scanPath.replace(/apps\/agenthq\/scan\.py$/, "rust/target/release/quantum-helper"), app.scanPath]
-        stdout: SplitParser { onRead: data => app.queue(data) }
-        stderr: SplitParser { onRead: data => { app.scanErr = data; console.warn("scan.py:", data); } }
-        onExited: (code, status) => restart.start()
+    DaemonTopic {
+        topic: "agenthq"
+        fallback: [app.appDir.replace(/apps\/agenthq\/$/, "scripts/rust-run.sh"), "quantum-helper", "agenthq", "--watch"]
+        onReceived: d => app.queue(d)
+        onFallbackError: message => app.scanErr = message
     }
-    Timer { id: restart; interval: 3000; onTriggered: scanner.running = true }
 
     property real now: Date.now() / 1000
     property real t: 0
@@ -1588,7 +1581,7 @@ ShellRoot {
                         anchors.verticalCenter: parent.verticalCenter; spacing: 1
                         T { text: "Claude Agent HQ"; font { family: app.sans; pixelSize: 15; bold: true } }
                         T {
-                            text: !app.loaded ? (app.scanErr ? "lỗi scan.py: " + app.scanErr : "đang đọc transcript…") : "Quản lý agent Claude Code theo dự án"
+                            text: !app.loaded ? (app.scanErr ? "lỗi đọc dữ liệu: " + app.scanErr : "đang đọc transcript…") : "Quản lý agent Claude Code theo dự án"
                             color: app.muted; font { family: app.sans; pixelSize: 11 }
                         }
                     }

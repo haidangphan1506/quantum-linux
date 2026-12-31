@@ -1,0 +1,1 @@
+{"tried":{{=0}},"limits":{"five_hour":{"used":12.5,"resets":{{=3600}},"read":{{=-500}}},"seven_day":{"used":60,"resets":{{=90000}},"read":{{=-300}}}}}

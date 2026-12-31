@@ -5,6 +5,7 @@
 //!   kill <pid,...>      SIGKILL a esos procesos
 //! Los procesos del propio shell (el collector y sus ancestros hasta quickshell) nunca se terminan.
 
+use quantum_system::proc::{cpu_times, meminfo, read, sys};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -47,20 +48,20 @@ struct Proc {
     app: String,
 }
 
-fn read(path: &str) -> String {
-    fs::read_to_string(path).unwrap_or_default()
-}
-
 fn home(path: &str) -> String {
     match path.strip_prefix('~') {
-        Some(rest) => format!("{}{}", std::env::var("HOME").unwrap_or_default(), rest),
-        None => path.to_string(),
+        Some(rest) => format!("{}{}", quantum_core::paths::home().display(), rest),
+        None => sys(path),
     }
 }
 
 fn sysconf(name: libc::c_int, fallback: i64) -> i64 {
     let v = unsafe { libc::sysconf(name) };
-    if v > 0 { v } else { fallback }
+    if v > 0 {
+        v
+    } else {
+        fallback
+    }
 }
 
 /// Nombre de usuario de un uid (con caché); si no existe, el propio número.
@@ -84,15 +85,10 @@ fn exec_key(value: &str) -> Option<String> {
     let base = |t: &str| t.rsplit('/').next().unwrap_or("").to_lowercase();
     if let Some(first) = toks.first() {
         if base(first) == "flatpak" {
-            return toks
-                .iter()
-                .rfind(|t| t.matches('.').count() >= 2 && !t.starts_with('-'))
-                .map(|t| t.to_lowercase());
+            return toks.iter().rfind(|t| t.matches('.').count() >= 2 && !t.starts_with('-')).map(|t| t.to_lowercase());
         }
     }
-    toks.iter()
-        .find(|t| **t != "env" && !t.contains('=') && !t.starts_with('%'))
-        .map(|t| base(t))
+    toks.iter().find(|t| **t != "env" && !t.contains('=') && !t.starts_with('%')).map(|t| base(t))
 }
 
 /// Clave (binario, clase de ventana o id) -> nombre visible, según los .desktop instalados.
@@ -146,7 +142,7 @@ fn load_apps() -> HashMap<String, String> {
 
 /// Id de app lanzada como unidad systemd (app-<nombre>-<pid>.scope: GNOME, flatpak, KDE).
 fn unit_app(pid: i32) -> Option<String> {
-    for line in read(&format!("/proc/{pid}/cgroup")).lines() {
+    for line in read(&sys(&format!("/proc/{pid}/cgroup"))).lines() {
         if let Some(m) = UNIT_RE.captures(line) {
             let mut s = m[1].to_string();
             for pre in ["flatpak-", "gnome-", "KDE-"] {
@@ -174,7 +170,7 @@ fn own_app(p: &Proc, names: &HashMap<String, String>) -> Option<String> {
 
 /// Tipo de proceso de Chromium/Brave según su línea de comandos: pestaña, extensión, GPU, utilidad.
 fn proc_kind(pid: i32) -> String {
-    let Ok(raw) = fs::read(format!("/proc/{pid}/cmdline")) else { return String::new() };
+    let Ok(raw) = fs::read(sys(&format!("/proc/{pid}/cmdline"))) else { return String::new() };
     // Chromium reescribe el título: los argumentos llegan separados por espacios, no por NUL
     let text = String::from_utf8_lossy(&raw).replace('\0', " ");
     let args: Vec<&str> = text.split_whitespace().collect();
@@ -235,38 +231,10 @@ fn shell_set(procs: &BTreeMap<i32, Proc>) -> HashSet<i32> {
     HashSet::from([me])
 }
 
-/// (nombre, [user nice system idle iowait irq softirq steal]) de cada línea cpu* de /proc/stat.
-fn cpu_times() -> Vec<(String, [i64; 8])> {
-    read("/proc/stat")
-        .lines()
-        .filter(|l| l.starts_with("cpu"))
-        .filter_map(|line| {
-            let mut it = line.split_whitespace();
-            let name = it.next()?.to_string();
-            let mut v = [0i64; 8];
-            for slot in v.iter_mut() {
-                *slot = it.next()?.parse().ok()?;
-            }
-            Some((name, v))
-        })
-        .collect()
-}
-
-fn meminfo() -> HashMap<String, i64> {
-    read("/proc/meminfo")
-        .lines()
-        .filter_map(|line| {
-            let (k, v) = line.split_once(':')?;
-            let kb: i64 = v.split_whitespace().next()?.parse().ok()?;
-            Some((k.to_string(), kb * 1024))
-        })
-        .collect()
-}
-
 /// (rx bytes, tx bytes, rx paquetes, tx paquetes) sin la interfaz de bucle.
 fn net_bytes() -> [i64; 4] {
     let mut t = [0i64; 4];
-    for line in read("/proc/net/dev").lines().skip(2) {
+    for line in read(&sys("/proc/net/dev")).lines().skip(2) {
         let Some((name, rest)) = line.split_once(':') else { continue };
         if name.trim() == "lo" {
             continue;
@@ -286,7 +254,7 @@ fn net_bytes() -> [i64; 4] {
 /// (lectura bytes, escritura bytes, lecturas, escrituras) solo de discos enteros.
 fn disk_bytes() -> [i64; 4] {
     let mut t = [0i64; 4];
-    for line in read("/proc/diskstats").lines() {
+    for line in read(&sys("/proc/diskstats")).lines() {
         let f: Vec<&str> = line.split_whitespace().collect();
         if f.len() < 10 {
             continue;
@@ -300,8 +268,7 @@ fn disk_bytes() -> [i64; 4] {
         if name.ends_with(|c: char| c.is_ascii_digit()) && !nvme_like {
             continue;
         }
-        let tail = &name[name.len().saturating_sub(3)..];
-        if tail.contains('p') && nvme_like {
+        if nvme_like && name.chars().rev().take(3).any(|c| c == 'p') {
             continue;
         }
         let num = |i: usize| f[i].parse::<i64>().unwrap_or(0);
@@ -315,18 +282,17 @@ fn disk_bytes() -> [i64; 4] {
 
 fn scan_procs(cache: &mut HashMap<u32, String>) -> BTreeMap<i32, Proc> {
     let mut procs = BTreeMap::new();
-    let Ok(entries) = fs::read_dir("/proc") else { return procs };
+    let Ok(entries) = fs::read_dir(sys("/proc")) else { return procs };
     for entry in entries.flatten() {
         let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else { continue };
-        let base = format!("/proc/{pid}");
+        let base = sys(&format!("/proc/{pid}"));
         let stat = read(&format!("{base}/stat"));
         let Some(rp) = stat.rfind(')') else { continue };
         let Some(lp) = stat.find('(') else { continue };
-        if stat.is_empty() {
-            continue;
-        }
-        let name = stat[lp + 1..rp].to_string();
-        let f: Vec<&str> = stat[rp + 2..].split_whitespace().collect();
+        // un proceso que termina puede dejar la línea a medias
+        let (Some(name), Some(rest)) = (stat.get(lp + 1..rp), stat.get(rp + 2..)) else { continue };
+        let name = name.to_string();
+        let f: Vec<&str> = rest.split_whitespace().collect();
         if f.len() < 22 {
             continue;
         }
@@ -366,7 +332,7 @@ fn scan_procs(cache: &mut HashMap<u32, String>) -> BTreeMap<i32, Proc> {
 }
 
 fn battery() -> Option<Value> {
-    let entries = fs::read_dir("/sys/class/power_supply").ok()?;
+    let entries = fs::read_dir(sys("/sys/class/power_supply")).ok()?;
     for entry in entries.flatten() {
         let dir = entry.path();
         if read(&dir.join("type").to_string_lossy()).trim() != "Battery" {
@@ -529,8 +495,10 @@ pub fn run() -> i32 {
         let nproc = plist.len();
         prev_procs = procs;
 
-        let load: Vec<f64> = read("/proc/loadavg").split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect();
-        let uptime = read("/proc/uptime").split_whitespace().next().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
+        let load: Vec<f64> =
+            read(&sys("/proc/loadavg")).split_whitespace().take(3).filter_map(|x| x.parse().ok()).collect();
+        let uptime =
+            read(&sys("/proc/uptime")).split_whitespace().next().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
         let out = json!({
             "cpu": total.unwrap_or(json!({ "user": 0, "system": 0, "idle": 100 })),
             "cores": cores, "mem": mem, "net": net, "disk": disk,
@@ -540,6 +508,63 @@ pub fn run() -> i32 {
         let mut lock = stdout.lock();
         if writeln!(lock, "{out}").and_then(|_| lock.flush()).is_err() {
             return 0;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn proc(name: &str, ppid: i32) -> Proc {
+        Proc {
+            name: name.into(),
+            user: String::new(),
+            ticks: 0,
+            threads: 1,
+            mem: 0,
+            state: "S".into(),
+            ppid,
+            exe: String::new(),
+            unit: None,
+            rd: 0,
+            wr: 0,
+            app: String::new(),
+        }
+    }
+
+    #[test]
+    fn protects_itself_and_its_shell() {
+        let me = std::process::id() as i32;
+        let base = 1_000_000_000;
+        let mut procs = BTreeMap::from([
+            (me, proc("quantum-helper", base)),
+            (base, proc("sh", base + 1)),
+            (base + 1, proc("qs", base + 2)),
+            (base + 2, proc("Hyprland", 1)),
+        ]);
+        assert_eq!(shell_set(&procs), HashSet::from([me, base, base + 1]));
+        // sin quickshell por encima solo se protege a sí mismo
+        procs.remove(&(base + 1));
+        assert_eq!(shell_set(&procs), HashSet::from([me]));
+    }
+
+    #[test]
+    fn term_skips_protected_and_garbage() {
+        let mut child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+        let pid = child.id() as i32;
+        let mut interval = 2.0;
+        let term = format!("term x,-1,0,1,{pid},");
+        command(&term, &mut interval, &HashSet::from([pid]));
+        thread::sleep(Duration::from_millis(50));
+        assert!(child.try_wait().unwrap().is_none());
+        command(&term, &mut interval, &HashSet::new());
+        assert!(!child.wait().unwrap().success());
+        for (line, want) in
+            [("interval 0", 0.5), ("interval 99", 10.0), ("interval x", 10.0), ("", 10.0), ("otra", 10.0)]
+        {
+            command(line, &mut interval, &HashSet::new());
+            assert_eq!(interval, want, "{line}");
         }
     }
 }

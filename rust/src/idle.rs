@@ -6,7 +6,7 @@
 use serde_json::Value;
 use std::fs;
 use std::os::fd::AsRawFd;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat};
@@ -32,15 +32,9 @@ impl Config {
     fn parse(text: &str) -> Option<Config> {
         let all: Value = serde_json::from_str(text).ok()?;
         let secs = |section: &str, key: &str, default: u32| {
-            all.get(section)
-                .and_then(|s| s.get(key))
-                .and_then(Value::as_f64)
-                .map_or(default, |v| v.max(0.0) as u32)
+            all.get(section).and_then(|s| s.get(key)).and_then(Value::as_f64).map_or(default, |v| v.max(0.0) as u32)
         };
-        let enabled = all
-            .pointer("/screensaver/enabled")
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
+        let enabled = all.pointer("/screensaver/enabled").and_then(Value::as_bool).unwrap_or(true);
         let sleep = secs("power", "sleepAfter", 0);
         Some(Config {
             saver: if enabled { secs("screensaver", "timeout", 600).max(5) } else { 0 },
@@ -146,7 +140,7 @@ fn create(
 
 /// Una sola instancia por sesión de Wayland.
 fn single_instance() -> Option<fs::File> {
-    let dir = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
+    let dir = quantum_core::paths::runtime_dir()?;
     let display = std::env::var("WAYLAND_DISPLAY").unwrap_or_default();
     let name = format!("quantum-idle-{}.lock", display.replace('/', "_"));
     let file = fs::File::create(dir.join(name)).ok()?;
@@ -155,11 +149,7 @@ fn single_instance() -> Option<fs::File> {
 }
 
 fn watch() -> Result<(), Box<dyn std::error::Error>> {
-    let config_home = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-    let settings = config_home.join("quantum/settings.json");
+    let settings = quantum_core::paths::config_home().join("quantum/settings.json");
 
     let conn = Connection::connect_to_env()?;
     let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
@@ -167,10 +157,8 @@ fn watch() -> Result<(), Box<dyn std::error::Error>> {
     let seat: wl_seat::WlSeat = globals.bind(&qh, 1..=1, ())?;
     let notifier: ExtIdleNotifierV1 = globals.bind(&qh, 1..=2, ())?;
 
-    let mut state = State {
-        config: Config::load(&settings).or_else(|| Config::parse("{}")).ok_or("config")?,
-        idle: [false; 4],
-    };
+    let mut state =
+        State { config: Config::load(&settings).or_else(|| Config::parse("{}")).ok_or("config")?, idle: [false; 4] };
     let mut notifications = create(&notifier, &seat, &qh, &state.config);
     eprintln!("quantum-helper idle: ext-idle-notify v{}", notifier.version());
 
@@ -178,11 +166,7 @@ fn watch() -> Result<(), Box<dyn std::error::Error>> {
         queue.dispatch_pending(&mut state)?;
         queue.flush()?;
         if let Some(guard) = queue.prepare_read() {
-            let mut fd = libc::pollfd {
-                fd: guard.connection_fd().as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
+            let mut fd = libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 };
             // cada 2 s se mira si cambiaron los ajustes
             // SAFETY: `fd` es un único pollfd válido durante toda la llamada.
             if unsafe { libc::poll(&mut fd, 1, 2000) } > 0 {
@@ -213,7 +197,50 @@ pub fn run() -> i32 {
             eprintln!("quantum-helper idle: {e}");
             // errores de arranque (sin protocolo, sin seat) -> respaldo en QML
             let startup = e.is::<wayland_client::globals::BindError>();
-            if startup { UNSUPPORTED } else { 1 }
+            if startup {
+                UNSUPPORTED
+            } else {
+                1
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seconds(text: &str) -> Option<[u32; 4]> {
+        Config::parse(text).map(|c| [c.saver, c.lock, c.screen, c.sleep])
+    }
+
+    #[test]
+    fn settings() {
+        // mismos valores por defecto que tools/idle/shell.qml
+        assert_eq!(seconds("{}"), Some([600, 900, 1200, 0]));
+        assert_eq!(
+            seconds(
+                r#"{"dock":{"x":1},"screensaver":{"timeout":120},"power":{"lockAfter":0,"screenOffAfter":60,"sleepAfter":1800}}"#
+            ),
+            Some([120, 0, 60, 1800])
+        );
+        // mínimos: 5 s el salvapantallas y 60 s la suspensión
+        assert_eq!(seconds(r#"{"screensaver":{"timeout":1},"power":{"sleepAfter":3}}"#), Some([5, 900, 1200, 60]));
+        assert_eq!(seconds(r#"{"screensaver":{"enabled":false,"timeout":120}}"#), Some([0, 900, 1200, 0]));
+        // tipos raros: valor por defecto; negativos: nunca
+        assert_eq!(
+            seconds(r#"{"screensaver":[],"power":{"lockAfter":"x","screenOffAfter":-5}}"#),
+            Some([600, 900, 0, 0])
+        );
+    }
+
+    #[test]
+    fn broken_or_missing_file() {
+        let path = std::env::temp_dir().join(format!("quantum-idle-{}.json", std::process::id()));
+        let _ = fs::remove_file(&path);
+        assert!(Config::load(&path).is_some_and(|c| c.lock == 900));
+        fs::write(&path, r#"{"power":{"lockAf"#).unwrap(); // a medio escribir: se conserva lo anterior
+        assert!(Config::load(&path).is_none());
+        let _ = fs::remove_file(&path);
     }
 }

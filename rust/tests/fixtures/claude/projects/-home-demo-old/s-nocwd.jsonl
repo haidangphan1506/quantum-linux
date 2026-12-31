@@ -1,0 +1,2 @@
+{"type": "user", "timestamp": "{{-300000}}", "message": {"role": "user", "content": "không có cwd"}}
+{"type": "assistant", "uuid": "u-n1", "timestamp": "{{-299990}}", "message": {"id": "n1", "model": "claude-3-haiku", "role": "assistant", "content": [{"type": "text", "text": "ok"}], "usage": {"input_tokens": 10, "output_tokens": 20, "cache_read_input_tokens": 300, "cache_creation_input_tokens": 40}}}

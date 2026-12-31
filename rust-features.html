@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Khả năng chuyển từng tính năng sang Rust</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2230;--mute:#5d6778;--line:#dde1e8;--acc:#1f5fbf;--code:#eef0f4;--c3:#1e7a4c;--b3:#dff2e7;--c2:#1f5fbf;--b2:#e2ecfa;--c1:#8a5a00;--b1:#fdf1d8;--c0:#b3261e;--b0:#fbe6e4}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1a1f28;--ink:#e6e9ef;--mute:#9aa5b6;--line:#2c3442;--acc:#8ab4f8;--code:#252c38;--c3:#6fd3a0;--b3:#173226;--c2:#8ab4f8;--b2:#1b2c47;--c1:#f0c060;--b1:#352a12;--c0:#f59087;--b0:#3a1d1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:1360px;margin:auto;padding:32px 16px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:19px;margin:36px 0 8px}
+p{margin:8px 0;max-width:80ch}
+.mute{color:var(--mute)}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+a{color:var(--acc)}
+.total{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:baseline;margin:16px 0 8px}
+.total strong{font-size:40px;line-height:1.1}
+.stack{display:flex;height:12px;border-radius:4px;overflow:hidden;gap:2px;min-width:140px}
+.stack i{display:block}
+.s3{background:var(--c3)}.s2{background:var(--c2)}.s1{background:var(--c1)}.s0{background:var(--c0)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--mute)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum{min-width:620px}
+.feat{table-layout:fixed;min-width:1080px}
+.feat th:nth-child(1){width:15%}.feat th:nth-child(2){width:26%}.feat th:nth-child(3){width:27%}.feat th:nth-child(4){width:124px}
+.lv{display:inline-block;border-radius:4px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.l3{color:var(--c3);background:var(--b3)}.l2{color:var(--c2);background:var(--b2)}.l1{color:var(--c1);background:var(--b1)}.l0{color:var(--c0);background:var(--b0)}.lx{color:var(--mute);background:var(--code)}
+.src{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
+input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input{flex:1 1 220px;min-width:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+li{margin:4px 0}
+.gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+.gs a{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;color:var(--ink);text-decoration:none}
+.gs a:hover{border-color:var(--acc)}
+.gs strong{display:block;font-size:28px;line-height:1.2}
+.gs small{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.stack .sn{background:var(--line)}.stack .sk{background:var(--mute)}
+section{scroll-margin-top:72px}
+.feat{min-width:0}.feat th:nth-child(n){width:auto}
+.ba th:nth-child(1){width:21%}.ba th:nth-child(2){width:20%}.ba th:nth-child(6){width:138px}
+.ba tbody{border-bottom:1px solid var(--line)}.ba tbody:last-child{border:0}.ba tbody tr:not(:first-child) td{border-top:1px dashed var(--line)}.ba td{border-bottom:0}
+.ba .f{border-right:1px solid var(--line)}
+.f .lv,.st{margin-top:6px}
+.real{margin:0;padding-left:16px}.real li{margin:0 0 4px}.real li::marker{color:var(--mute)}
+.lb,.real s{color:var(--mute);text-decoration:none}
+.n{font-weight:700;border-radius:4px;padding:0 4px;white-space:nowrap;background:var(--code)}
+.n.wait{background:var(--b1);color:var(--c1)}.n.plan{background:var(--b2);color:var(--c2)}.n.good{background:var(--b3);color:var(--c3)}.n.bad{background:var(--b0);color:var(--c0)}
+.k{display:block;font-size:12px;color:var(--mute)}.k+.lv{margin-bottom:6px}
+.id{font:600 12px ui-monospace,monospace;text-decoration:none}.id:hover{text-decoration:underline}
+.rk{font-size:12px;border-radius:4px;padding:1px 6px;white-space:nowrap;color:var(--c1);background:var(--b1)}.rk.h{color:var(--c0);background:var(--b0)}
+.rs{font-size:12px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap;color:var(--c3);background:var(--b3)}
+.miss p{margin:0;padding:10px 16px;max-width:none;border-bottom:1px solid var(--line);font-size:14px}.miss p:last-child{border:0}
+@media(max-width:900px){.feat,.feat tbody,.feat tr,.feat td{display:block;width:100%}.ba .f{border-right:0}.ba tbody tr{border-bottom:0}.ba tbody tr:not(:first-child) td{border-top:0}.ba tbody tr:not(:first-child){border-top:1px dashed var(--line)}.feat thead{display:none}.feat tr{padding:10px 0;border-bottom:1px solid var(--line)}.feat tr:last-child{border:0}.feat td{border:0;padding:4px 16px}.feat td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--mute)}}
+</style></head><body><main>
+<h1>Khả năng chuyển từng tính năng sang Rust</h1>
+<p>Mỗi tính năng trong <a href="macos-compare.html">bảng so sánh với macOS</a> được ghép với các task trong <a href="tasks.html">kế hoạch chuyển sang Rust</a>, rồi nhóm theo khả năng chuyển được trọn vẹn, gồm cả phần xử lý và giao diện.</p>
+<div class="gs" id="gs"></div>
+<div class="stack" id="all"></div>
+<h2>Kết luận</h2>
+<ul id="con"></ul>
+<h2>Cách xếp nhóm</h2>
+<ul>
+<li><strong>Khả năng cao:</strong> không có task rủi ro cao.</li>
+<li><strong>Làm được nhưng khó:</strong> có ít nhất một task rủi ro cao.</li>
+<li><strong>Chờ thử nghiệm:</strong> cần chụp cửa sổ, shader, video, khoá màn hình hoặc 3D. Giai đoạn 5 chưa thử nên chưa biết có làm được không.</li>
+<li><strong>Không cần chuyển:</strong> do Hyprland hoặc app ngoài lo, không nằm trong Quickshell.</li>
+</ul>
+<p class="mute">Chỉ xét các task gắn trực tiếp với tính năng. Phần nền phải xong trước cho mọi tính năng: giai đoạn 0 và 1 cho phần xử lý, P5-5, P6-1 và P6-2 cho giao diện. Việc ghép tính năng với task là đánh giá của Claude. Dữ liệu được chép từ hai file kia nên không tự cập nhật khi chúng thay đổi.</p>
+<p class="mute"><strong>Màu số đo:</strong> <span class="n wait">vàng</span> trước khi chuyển, <span class="n plan">xanh dương</span> mức dự đoán, <span class="n good">xanh lá</span> đã tối ưu, <span class="n bad">đỏ</span> kém hơn hoặc chưa đo, <span class="n">xám</span> không kỳ vọng thay đổi. Số trước khi chuyển là của cả task, nên các tính năng dùng chung task có cùng số.</p>
+<div class="bar"><input id="q" type="search" placeholder="Tìm tính năng, mã task hoặc file" aria-label="Tìm">
+<select id="fg" aria-label="Lọc nhóm"><option value="">Mọi nhóm</option></select>
+<select id="fc" aria-label="Lọc loại"><option value="">Mọi loại tính năng</option></select>
+<select id="fs" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option></select>
+<select id="fo" aria-label="Lọc mức lợi"><option value="">Mọi mức lợi</option><option value="3">Tối ưu rõ</option><option value="2">Tối ưu nhẹ</option><option value="1">Như cũ</option><option value="0">Có thể kém hơn</option><option value="q">Chưa rõ</option></select></div>
+<p class="mute" id="shown" aria-live="polite"></p>
+<div id="list"></div>
+</main>
+<script>
+// task: [tên, rủi ro, dự đoán tối ưu 3|2|1|0|q|n, trạng thái, [đã đo m|từ code c, trước, dự đoán], số đo trước/sau, ghi chú thực tế, đánh giá thật]
+const T={
+"P3-6":["Nguồn và khoá trước khi ngủ","Cao",3,"todo",["c","Chờ trước khi ngủ: cố định 0,8 giây; Xác nhận đã khoá: không; RAM: 0,7 MB","Chờ trước khi ngủ: tới khi đã khoá; Xác nhận đã khoá: có"],[],"",""],
+"P7-1":["Bar và menu","Cao","q","todo",["c","Code: 934 dòng QML","Dự kiến: theo số đo của P5-2"],[],"",""],
+"P3-1":["Client Hyprland","Cao",3,"todo",["m","Thời gian mỗi lệnh: 2,4–3,2 ms; Tiến trình mỗi lệnh: 1","Thời gian mỗi lệnh: dưới 1 ms; Tiến trình mỗi lệnh: 0"],[],"",""],
+"P2-1":["SysInfo: CPU, RAM, mạng, uptime","Thấp",2,"done",["c","Chu kỳ đọc /proc: 1,5 giây; Nơi parse: luồng UI, bằng JS","Nơi parse: Rust; QML: chỉ nhận số"],[["CPU của qs trong 24 giây",30.3,21.6,"ms"]],"Số liệu: khớp bản cũ khi chạy song song","better"],
+"P3-7":["Wi-Fi","Cao",3,"todo",["m","Chu kỳ gọi nmcli: 10 giây khi mở; Thời gian mỗi lần: 10,4 ms; Mật khẩu: có thể nằm trong tham số lệnh","Cập nhật: theo sự kiện D-Bus; Mật khẩu: không nằm trong tham số"],[],"",""],
+"P6-4":["Thông báo","Trung bình",1,"todo",["c","Code: 393 dòng QML","Dự kiến: tương đương; tự viết server thông báo"],[],"",""],
+"P7-2":["Tray","Cao",0,"todo",["c","Code: 71 dòng QML; Giao thức tray: Quickshell lo","Code: nhiều hơn hẳn; Giao thức tray: phải tự làm"],[],"",""],
+"P3-13":["Quay màn hình, chụp màn hình, OCR","Thấp",3,"todo",["m","Chu kỳ pgrep: 3 giây, 1 giây khi quay; Thời gian mỗi lần: 8 ms; CPU nền: khoảng 0,27%","Tiến trình con: 0; CPU nền: gần 0"],[],"",""],
+"P3-15":["Ngày giờ, ngôn ngữ, quyền riêng tư","Thấp",2,"todo",["m","timedatectl: 4,7 ms; keybinds.sh: 3,1 ms; Phím tắt lấy từ: cắt text file Lua","Ngày giờ: qua D-Bus; Phím tắt lấy từ: Hyprland"],[],"",""],
+"P7-4":["Dock","Cao",0,"todo",["c","Code: 1.574 dòng QML","Hiệu năng: tương đương; Rủi ro: kéo thả dễ lỗi"],[],"",""],
+"P1-6":["Settings trong Rust","Cao",2,"todo",["c","Code: 446 dòng QML; idle.rs đọc lại file: mỗi 2 giây","Code: có kiểu và test; Nhận thay đổi: ngay, bằng inotify"],[],"",""],
+"P7-14":["Cài đặt: giao diện","Trung bình",1,"todo",["c","Code: 932 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P3-2":["Wm: nhóm cửa sổ và dock","Cao",1,"todo",["c","Code: 275 dòng QML","Logic nhóm: có test; Hình xem trước: vẫn ở QML"],[],"",""],
+"P3-10":["Thao tác file trên desktop","Cao",2,"todo",["c","Code: 60 dòng Bash; Test: không có","Test: trùng tên và symlink"],[],"",""],
+"P7-5":["Hiệu ứng genie","Cao","q","todo",["c","Code: 235 dòng QML; Shader: 2","Shader: dùng lại được, cần chuyển định dạng"],[],"",""],
+"P7-6":["Switcher, Overview, Stage Manager","Cao","q","todo",["c","Code: 1.124 dòng QML","RAM texture tương đương"],[],"",""],
+"P7-9":["Desktop và widget","Cao",1,"todo",["c","Code: 927 dòng QML/JS","Hiệu năng: tương đương"],[],"",""],
+"P2-12":["Danh mục app và tìm kiếm","Trung bình",2,"todo",["c","Code: 443 dòng QML/JS; Nơi tìm: luồng UI","Nơi tìm: ngoài luồng UI; Thời gian tìm: dưới 5 ms"],[],"",""],
+"P6-6":["Spotlight, danh sách app, clipboard","Trung bình",1,"todo",["c","Code: 870 dòng QML","Dự kiến: mở nhanh tương đương hoặc hơn"],[],"",""],
+"P3-9":["Clipboard","Trung bình",1,"todo",["m","cliphist list: 5,9 ms","Tốc độ: như cũ khi còn dùng cliphist"],[],"",""],
+"P7-7":["Launchpad","Trung bình",1,"todo",["c","Code: 764 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P6-7":["Control Center","Trung bình",1,"todo",["c","Code: 1.144 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P7-15":["Cài đặt: mạng và thiết bị nhập","Trung bình",1,"todo",["c","Code: 1.281 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P3-8":["Bluetooth","Trung bình",1,"todo",["c","Nguồn: Quickshell.Bluetooth; Quét lại: sau 300 ms","Tốc độ: như cũ; Mục đích: để bỏ Quickshell"],[],"",""],
+"P3-4":["Độ sáng và âm thanh","Trung bình",1,"todo",["m","brightnessctl: 0,8 ms mỗi lần","Tốc độ: gần như cũ; Mục đích: gom về daemon"],[],"",""],
+"P3-3":["HyprApply","Trung bình",2,"todo",["c","Code: 318 dòng QML; Chỗ gọi tiến trình: 8","Giá trị gửi đi: có kiểu và được kiểm tra"],[],"",""],
+"P1-8":["Theme và màu trong core","Thấp",1,"todo",["c","Code: 126 dòng QML","Màu: dùng chung cho QML và Rust"],[],"",""],
+"P7-11":["Màn hình khoá","Cao",3,"todo",["c","Code: 1.076 dòng; Tiến trình: chung với cả shell","Tiến trình: riêng; Khi shell crash: vẫn khoá"],[],"",""],
+"P7-17":["Cài đặt: app và quyền riêng tư","Thấp",1,"todo",["c","Code: 1.063 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P2-8":["Weather","Thấp",2,"todo",["c","Lệnh: sh, curl, grep; Chu kỳ: 30 phút; Gọi mạng: 2–3 lần","Tiến trình con: 0; Thời gian: vẫn do mạng"],[],"",""],
+"P3-14":["Hình nền và thumbnail","Thấp",2,"todo",["c","Tìm ảnh và tạo thumbnail: lần lượt","Tạo thumbnail: song song"],[],"",""],
+"P7-8":["Nền desktop và video","Cao","q","todo",["c","Code: 425 dòng QML và shader","CPU: tương đương nếu giải mã phần cứng chạy được"],[],"",""],
+"P7-10":["Xem trước file","Trung bình",1,"todo",["c","Code: 286 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P6-8":["Splash, About, ảnh chụp","Thấp",1,"todo",["c","Code: 742 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P5-4":["Thử màn hình khoá và gõ tiếng Việt","Cao","q","todo",["c","Cách làm: WlSessionLock và PamContext","Khả năng làm được: có; Rủi ro chính: bộ gõ"],[],"",""],
+"P0-0":["Port 4 collector đầu tiên sang Rust","Thấp",3,"done",["m","Bản cũ: Python; agenthq, thời gian: 725 ms; agenthq, RAM: 93 MB; activity, RAM: 16,9 MB; activity, CPU: 0,8%","Thời gian: nhanh hơn; RAM: ít hơn"],[["agenthq, thời gian",725,326,"ms"],["agenthq, RAM",93,21,"MB"],["activity, RAM",16.9,7.9,"MB"],["activity, CPU",0.8,0.5,"%"]],"idle, RAM: 2,1 MB, không có số cũ để so; claude-usage: chưa đo","better"],
+"P5-3":["Thử chụp cửa sổ và shader","Cao","q","todo",["c","Cách làm: ShaderEffect và ScreencopyView","Độ mượt: có thể kém QML"],[],"",""],
+"P7-12":["Screensaver","Trung bình",1,"todo",["c","Code: 283 dòng QML và shader","Hiệu năng: tương đương"],[],"",""],
+"P6-3":["OSD","Thấp",1,"todo",["c","Code: 137 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P6-2":["Bộ component cơ bản","Trung bình",0,"todo",["c","Code: 941 dòng QML","Dự kiến: nhiều dòng hơn QML"],[],"",""],
+"P3-5":["Hiệu ứng âm thanh","Thấp",1,"todo",["c","Tiến trình mỗi âm: 1","Tiến trình mỗi âm: 0–1; Khác biệt: khó nhận ra"],[],"",""],
+"P1-7":["Chuyển Settings.qml sang daemon","Cao",1,"todo",["c","Bên ghi settings.json: QML","Bên ghi settings.json: chỉ daemon; API QML: giữ nguyên"],[],"",""],
+"P7-13":["Cài đặt: khung","Thấp",1,"todo",["c","Code: 485 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P2-13":["Thông tin tĩnh cho trang cài đặt","Thấp",1,"todo",["m","Trang dùng sh: 6; Trang ổ đĩa: 15,5 ms mỗi lần mở","Trang dùng sh: 0"],[],"",""],
+"P3-12":["Thao tác cần quyền quản trị","Cao",3,"todo",["c","Lệnh quản trị: ghép trong QML","Lệnh quản trị: danh sách cố định; Tham số: được kiểm tra"],[],"",""],
+"P7-16":["Cài đặt: hệ thống","Thấp",1,"todo",["c","Code: 1.289 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P2-10":["Kiểm tra cập nhật và yêu cầu khởi động lại","Thấp",2,"todo",["c","Lệnh cat: mỗi 60 giây; checkupdates: 3 ngày một lần","Lệnh cat: bỏ; checkupdates: như cũ"],[],"",""],
+"P2-11":["ScreenTime","Thấp",2,"todo",["c","Chu kỳ đếm: 10 giây; Chu kỳ ghi file: 60 giây","Cách đếm: theo sự kiện; Sai số: khoảng 1 giây"],[],"",""],
+"P3-11":["Sao lưu","Trung bình",2,"todo",["c","Lịch kiểm tra: mỗi giờ; Tiến độ: không có","Thời gian sao lưu: như cũ; Tiến độ: có"],[],"",""],
+"P4-8":["Trợ lý giọng nói","Trung bình",1,"todo",["c","Code: 1.345 dòng Python; Trạng thái: đang tắt","RAM: giảm ít, vì chủ yếu do model"],[],"",""],
+"P7-20":["Giao diện trợ lý","Thấp",1,"todo",["c","Code: 352 dòng QML; Trạng thái: đang tắt","Hiệu năng: tương đương"],[],"",""],
+"P4-1":["Quantum Store","Trung bình",2,"todo",["c","Code: 423 dòng Python","Mở app: nhanh hơn; Cài gói: như cũ"],[],"",""],
+"P8-2":["UI Store","Trung bình",1,"todo",["c","Code: 1.602 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P2-4":["Gộp activity vào daemon","Trung bình",2,"todo",["m","Tiến trình: riêng; RAM: 7,9 MB; CPU: 0,5%","Tiến trình: gộp vào daemon; RAM thêm: 2–4 MB khi mở cửa sổ"],[],"",""],
+"P2-5":["Tab trình duyệt","Trung bình",2,"todo",["m","Tiến trình con: 1 Python mỗi 15 giây; Riêng khởi động: 7,7 ms","Tiến trình con: 0"],[],"",""],
+"P7-18":["Activity Monitor","Thấp",2,"todo",["c","Code: 1.081 dòng QML","Dự kiến: cuộn bảng lớn mượt hơn"],[],"",""],
+"P7-19":["Mochi","Thấp","q","todo",["c","Code: 1.258 dòng QML/JS","Dự kiến: vẽ ít tốn CPU hơn; chưa đo"],[],"",""],
+"P2-6":["ClaudeUsage và AgentHQ vào daemon","Trung bình",3,"done",["m","claude-usage, chu kỳ: 20 giây khi hiện; agenthq, đọc toàn bộ: 326 ms","Cách đọc: chỉ phần mới; Thời gian mỗi lần: dưới 10 ms"],[],"Tiến trình riêng: 0; Mỗi lần xem lại, CPU: khoảng 4 ms","better"],
+"P7-3":["SysMonitor và đồng hồ Claude","Thấp",1,"todo",["c","Code: 981 dòng QML","Hiệu năng: tương đương"],[],"",""],
+"P2-2":["SysInfo: cảm biến và GPU","Thấp",3,"todo",["m","Tiến trình con: 1 mỗi 1,5 giây khi mở panel; Thời gian mỗi lần: 2,1 ms","Tiến trình con: 0; Thời gian mỗi lần: dưới 0,2 ms"],[],"",""],
+"P2-3":["SysInfo: ổ đĩa và tiến trình","Thấp",3,"todo",["m","Lệnh top, chu kỳ: 3 giây khi mở panel; Lệnh top, thời gian: 823 ms; Lệnh top, CPU: 24 ms; Lệnh df, thời gian: 1 ms mỗi 30 giây","Tiến trình con: 0; CPU mỗi lần: 3–8 ms"],[],"",""],
+"P4-5":["AgentViz","Thấp",2,"todo",["c","Code riêng: 213 dòng Python","Code riêng: 0 dòng, dùng chung bộ đọc agenthq"],[],"",""],
+"P8-5":["App 3D: AgentHQ, Agent Office, AgentViz","Cao",0,"todo",["c","Code: 5.496 dòng QML; Scene View3D: 2","Độ khó: cao; Lựa chọn: có thể giữ Quickshell"],[],"",""],
+"P4-2":["VPS: giao thức và cấu hình","Trung bình","n","todo",["c","Tài liệu giao thức: chưa có","Tài liệu giao thức: có, kèm dữ liệu mẫu"],[],"",""],
+"P4-3":["VPS: collector","Cao","q","todo",["c","Code: 2.588 dòng Python; RAM: chưa đo","RAM: ít hơn, mức cụ thể đo sau"],[],"",""],
+"P4-4":["VPS: terminal","Trung bình",2,"todo",["c","Code: 872 dòng Python","In nhiều chữ: mượt hơn"],[],"",""],
+"P8-3":["UI VPS dashboard","Cao",1,"todo",["c","Code: 3.797 dòng QML","Dự kiến: tương đương; tốn công nhất"],[],"",""],
+"P4-6":["Quantum Learn: shell mô phỏng","Trung bình",1,"todo",["c","Code: 546 dòng Node","Lợi ích: thấp; Lựa chọn: có thể giữ Node"],[],"",""],
+"P4-7":["Quantum Learn: terminal thật và Docker","Cao",2,"todo",["c","Code: 1.265 dòng Node và Python","Node: bỏ được; Bảo mật: có test"],[],"",""],
+"P8-4":["UI Quantum Learn","Trung bình",1,"todo",["c","Code: 2.846 dòng QML","Hiệu năng: tương đương"],[],"",""]
+};
+// [tính năng, loại, nhóm, mức giống macOS, task xử lý, task giao diện, lưu ý, file, phần đã là Rust {task:[số đo, ghi chú, [trước, dự đoán], đã đo m|từ code c]}, hiện có gì, mức lợi riêng nếu khác task]
+const F=[
+["Menu hệ thống (logo)","Thanh menu","hard",3,["P3-6"],["P7-1"],"","modules/bar/MacBar.qml",0,"Đủ các mục trên, thêm đổi hình nền"],
+["Menu của app","Thanh menu","hard",1,["P3-1"],["P7-1"],"","modules/bar/MacBar.qml",0,"Tên app và menu Tệp, Sửa, Xem, Cửa sổ, Trợ giúp chung cho mọi app; mỗi mục gửi phím tắt tới cửa sổ"],
+["Rê chuột để chuyển menu","Thanh menu","hard",3,[],["P7-1"],"","modules/bar/MacMenu.qml",0,"Có"],
+["Icon trạng thái","Thanh menu","hard",3,["P2-1","P3-7"],["P7-1"],"Wi-Fi đã lấy dữ liệu từ Rust","modules/bar/Status.qml",{"P3-7":[[],"Nguồn dữ liệu: iwd qua Rust, chưa commit; Mật khẩu: không nằm trong tham số lệnh; Tốc độ: chưa đo"]},"Pin có %, thông báo, Wi-Fi, tìm kiếm, Control Center, có bảng thông tin khi rê chuột"],
+["Ngày giờ mở Trung tâm thông báo","Thanh menu","hard",3,[],["P7-1","P6-4"],"","modules/bar/Clock.qml",0,"Có, thêm phím Super+N"],
+["Icon của app bên thứ ba","Thanh menu","hard",2,[],["P7-2"],"Phải tự làm giao thức khay hệ thống","modules/bar/Tray.qml",0,"Khay hệ thống cho app có hỗ trợ"],
+["Tự ẩn thanh menu","Thanh menu","hard",2,[],["P7-1"],"","modules/bar/Bar.qml",0,"Ẩn cùng lúc với dock, hiện khi đưa chuột tới mép"],
+["Live Activities","Thanh menu","hard",1,["P3-13"],["P7-1"],"","modules/bar/RecordIndicator.qml",0,"Chỉ có đồng hồ khi đang quay màn hình"],
+["Đèn báo riêng tư","Thanh menu","hard",1,["P3-15"],["P7-1"],"","modules/bar/MicIndicator.qml",0,"Chấm đỏ khi quay màn hình; đèn micro có code nhưng đang tắt"],
+["Phóng to khi rê chuột","Dock","hard",3,[],["P7-4"],"Cần giữ chuyển động mượt","modules/bar/Taskbar.qml",0,"Có, phóng theo khoảng cách chuột, mượt"],
+["Vị trí và kích thước","Dock","hard",2,["P1-6"],["P7-4","P7-14"],"","modules/personalize/DesktopDockPage.qml",0,"Trái, dưới, phải và cả trên; chỉnh cỡ trong Cài đặt"],
+["Tự ẩn","Dock","hard",3,[],["P7-4"],"","modules/bar/Dock.qml",0,"Có"],
+["Ghim, sắp xếp, kéo ra để bỏ","Dock","hard",3,["P3-2"],["P7-4"],"Kéo thả là phần khó nhất","modules/bar/Taskbar.qml",0,"Có cả ba; Finder cố định như macOS"],
+["Icon nảy khi mở app và chấm app đang mở","Dock","hard",3,["P3-2"],["P7-4"],"","modules/bar/DockButton.qml",0,"Có cả hai, bật tắt được"],
+["Stack thư mục","Dock","hard",2,["P3-10"],["P7-4"],"","modules/bar/StackPopup.qml",0,"Dạng quạt có ảnh thu nhỏ; danh sách khi dock nằm dọc"],
+["Thả file lên icon app để mở","Dock","none",0,[],[],"","modules/bar/Dock.qml",0,""],
+["Hiệu ứng thu nhỏ","Dock","wait",3,[],["P7-5"],"Cần chụp cửa sổ và shader","modules/effects/GenieFx.qml",0,"Có cả hai, genie cong bằng shader"],
+["Thu nhỏ vào icon app","Dock","none",0,[],[],"","modules/bar/Taskbar.qml",0,""],
+["App gần đây và gợi ý","Dock","none",0,[],[],"","modules/bar/Taskbar.qml",0,""],
+["Menu chuột phải","Dock","hard",2,["P3-2"],["P7-4"],"","modules/bar/Dock.qml",0,"Cửa sổ mới, ghim, ẩn, thoát"],
+["Huy hiệu số đỏ","Dock","none",0,[],[],"","modules/bar/DockButton.qml",0,""],
+["Thùng rác","Dock","hard",2,["P3-10"],["P7-4"],"","modules/bar/TrashButton.qml",0,"Có icon và trạng thái, bấm để mở"],
+["Điều khiển dock bằng phím","Dock","none",0,[],[],"","modules/bar/Dock.qml",0,""],
+["Nút đỏ, vàng, xanh","Cửa sổ và không gian làm việc","skip",2,[],[],"Nằm trong Hyprland Lua","config/hypr/hyprlands/titlebar.lua",0,"Có cho app thường và app tự vẽ tiêu đề"],
+["Bấm đúp thanh tiêu đề","Cửa sổ và không gian làm việc","skip",3,[],[],"Nằm trong Hyprland Lua","config/hypr/hyprlands/dblclick.lua",0,"Lấp đầy, thu nhỏ hoặc không làm gì"],
+["Mission Control","Cửa sổ và không gian làm việc","wait",3,["P3-1","P3-2"],["P7-6"],"Cần hình cửa sổ trực tiếp","modules/overview/Overview.qml",0,"Có, hình cửa sổ trực tiếp, thêm Space bằng nút +"],
+["Spaces","Cửa sổ và không gian làm việc","skip",2,[],[],"Do Hyprland xử lý","config/hypr/hyprlands/misc.lua",0,"Vuốt 4 ngón, Super+số"],
+["App Exposé","Cửa sổ và không gian làm việc","skip",1,[],[],"Nằm trong Hyprland Lua","config/hypr/variable.lua",0,"Super+` chuyển lần lượt giữa các cửa sổ cùng app"],
+["Hiện màn hình nền","Cửa sổ và không gian làm việc","skip",1,[],[],"Nằm trong Hyprland Lua","config/hypr/hyprlands/minimize.lua",0,"Có ẩn app khác và hiện tất cả"],
+["Chuyển app (Cmd-Tab)","Cửa sổ và không gian làm việc","wait",2,["P3-1","P3-2"],["P7-6"],"Cần hình cửa sổ trực tiếp","modules/switcher/Switcher.qml",0,"Alt+Tab có hình trực tiếp, theo thứ tự dùng gần đây"],
+["Stage Manager","Cửa sổ và không gian làm việc","wait",2,["P3-1","P3-2"],["P7-6"],"Cần ảnh chụp cửa sổ và nghiêng 3D","modules/stage/StageManager.qml",0,"Có cột bên trái nghiêng 3D, bấm để đổi"],
+["Xếp cửa sổ nửa và góc","Cửa sổ và không gian làm việc","skip",3,[],[],"Nằm trong Hyprland Lua","config/hypr/hyprlands/snap.lua",0,"Kéo tới mép hoặc góc, Super+mũi tên"],
+["Kéo lên thanh menu để lấp đầy","Cửa sổ và không gian làm việc","none",0,[],[],"","config/hypr/hyprlands/snap.lua",0,""],
+["Bố cục nhiều cửa sổ","Cửa sổ và không gian làm việc","wait",2,["P3-1"],["P7-6"],"Phần chia cửa sổ ở Hyprland Lua; chỉ bảng chọn cần chuyển","config/hypr/hyprlands/snap.lua",0,"Hai cửa sổ cạnh nhau, có bảng chọn cửa sổ thứ hai"],
+["Menu xếp khi rê nút xanh","Cửa sổ và không gian làm việc","none",0,[],[],"","config/hypr/hyprlands/titlebar.lua",0,""],
+["Ẩn app, ẩn app khác","Cửa sổ và không gian làm việc","skip",3,[],[],"Nằm trong Hyprland Lua; menu gọi nó đi theo P7-1","config/hypr/hyprlands/minimize.lua",0,"Có trong menu app"],
+["Góc nóng","Cửa sổ và không gian làm việc","hard",2,["P1-6"],["P7-9"],"","modules/desktop/HotCorners.qml",0,"4 góc, 6 hành động"],
+["Cử chỉ trackpad","Cửa sổ và không gian làm việc","skip",2,[],[],"Do Hyprland xử lý; chỉ đổi lệnh gọi ở P8-1","config/hypr/hyprlands/misc.lua",0,"Vuốt lên, xuống, ngang bằng 3 và 4 ngón"],
+["Nhớ vị trí cửa sổ theo màn hình","Cửa sổ và không gian làm việc","none",0,[],[],"","config/hypr/hyprlands/rules.lua",0,""],
+["Tìm app","Spotlight và mở app","easy",3,["P2-12"],["P6-6"],"","modules/launcher/Spotlight.qml",0,"Có, tìm theo tên chuẩn hoá"],
+["Tìm file","Spotlight và mở app","easy",1,["P2-12"],["P6-6"],"","modules/launcher/Spotlight.qml",0,"Theo tên trong thư mục cá nhân, 5 kết quả"],
+["Tính toán","Spotlight và mở app","easy",3,["P2-12"],["P6-6"],"","modules/launcher/calc.js",0,"Có, thêm lượng giác và logarit"],
+["Đổi đơn vị","Spotlight và mở app","easy",2,["P2-12"],["P6-6"],"","modules/launcher/calc.js",0,"Có, trừ tiền tệ"],
+["Lịch sử clipboard","Spotlight và mở app","easy",3,["P3-9"],["P6-6"],"Vẫn dùng cliphist để lưu","modules/launcher/ClipboardHistory.qml",0,"Có bảng riêng, tìm kiếm, cả ảnh"],
+["Tra từ điển","Spotlight và mở app","none",0,[],[],"","modules/launcher/Spotlight.qml",0,""],
+["Thao tác nhanh (Actions)","Spotlight và mở app","none",0,[],[],"","modules/launcher/Spotlight.qml",0,""],
+["Quick Look trong kết quả","Spotlight và mở app","none",0,[],[],"","modules/launcher/Spotlight.qml",0,""],
+["Nhớ tìm kiếm trước, dời cửa sổ","Spotlight và mở app","none",0,[],[],"","modules/launcher/Spotlight.qml",0,""],
+["Màn hình Apps","Spotlight và mở app","easy",3,["P2-12"],["P6-6"],"","modules/launcher/AppsPopup.qml",0,"Có, đủ tìm kiếm, nhóm và app hay dùng"],
+["Launchpad kiểu cũ","Spotlight và mở app","easy",2,["P2-12"],["P7-7"],"","modules/launchpad/Launchpad.qml",0,"Có trang, tìm kiếm, kéo thả"],
+["Bảng emoji","Spotlight và mở app","skip",2,[],[],"App ngoài (GNOME Characters)","config/hypr/variable.lua",0,"Super+Ctrl+Space mở GNOME Characters"],
+["Wi-Fi","Control Center","hard",3,["P3-7"],["P6-7","P7-15"],"Dữ liệu đã lấy từ Rust qua iwd; thay đổi này chưa commit","modules/controlcenter/WifiView.qml",{"P3-7":[[],"Nguồn dữ liệu: iwd qua Rust, chưa commit; Mật khẩu: không nằm trong tham số lệnh; Tốc độ: chưa đo"]},"Có, nhập mật khẩu ngay trong bảng"],
+["Bluetooth","Control Center","easy",3,["P3-8"],["P6-7","P7-15"],"","modules/controlcenter/BluetoothPopup.qml",0,"Có, menu riêng"],
+["Âm thanh","Control Center","easy",3,["P3-4"],["P6-7"],"","modules/controlcenter/CcSoundModule.qml",0,"Có"],
+["Độ sáng","Control Center","easy",3,["P3-4"],["P6-7"],"","modules/controlcenter/CcSliderModule.qml",0,"Có"],
+["Đang phát","Control Center","easy",3,[],["P6-7"],"Cần tự đọc MPRIS thay cho Quickshell","modules/controlcenter/ControlCenter.qml",0,"Có, theo chuẩn MPRIS"],
+["Tập trung","Control Center","hard",1,["P1-6"],["P6-7","P6-4"],"","services/Notifs.qml",0,"Chỉ có Không làm phiền bật hoặc tắt"],
+["Tuỳ chỉnh bố cục","Control Center","none",0,[],[],"","modules/controlcenter/ControlCenter.qml",0,""],
+["Night Shift và chế độ tối","Control Center","easy",3,["P3-3","P1-8"],["P6-7"],"","modules/controlcenter/ControlCenter.qml",0,"Có cả hai"],
+["AirPlay, phản chiếu màn hình","Control Center","none",0,[],[],"","modules/personalize/DisplayPage.qml",0,""],
+["Thông báo nổi","Thông báo và widget","easy",3,[],["P6-4"],"Phải tự viết server thông báo","modules/notifications/Popups.qml",0,"Có, kéo để bỏ, dừng đếm khi rê chuột"],
+["Trung tâm thông báo","Thông báo và widget","easy",2,[],["P6-4"],"","modules/notifications/NotifCenter.qml",0,"Danh sách, lịch và thời tiết"],
+["Gom theo app","Thông báo và widget","wait",1,[],["P7-11"],"Hiện chỉ có trên màn hình khoá","modules/lock/cards/NotifsCard.qml",0,"Chỉ gom trên màn hình khoá"],
+["Nút hành động","Thông báo và widget","easy",2,[],["P6-4"],"","modules/notifications/NotifCard.qml",0,"Có nút do app gửi"],
+["Cài đặt theo app","Thông báo và widget","hard",2,["P1-6"],["P6-4","P7-17"],"","modules/personalize/NotificationsPage.qml",0,"Bật tắt từng app"],
+["Tóm tắt thông báo bằng AI","Thông báo và widget","none",0,[],[],"","modules/notifications/NotifCenter.qml",0,""],
+["Widget trên desktop","Thông báo và widget","hard",2,["P2-1","P2-8"],["P7-9"],"","modules/desktop/DesktopWidgets.qml",0,"5 widget: lịch, thời tiết, pin, nhạc, hệ thống; có thư viện và chế độ sửa"],
+["Lịch có sự kiện","Thông báo và widget","hard",1,[],["P7-9"],"","modules/desktop/CalendarWidget.qml",0,"Lịch tháng và ngày âm"],
+["Thời tiết","Thông báo và widget","hard",1,["P2-8"],["P7-9"],"","services/Weather.qml",0,"Hiện tại, cảm giác, cao và thấp trong ngày"],
+["Icon trên desktop","Desktop, file và Quick Look","hard",3,["P3-10"],["P7-9"],"Kéo thả và thao tác file dễ gây mất dữ liệu nếu lỗi","modules/desktop/Desktop.qml",0,"Có đủ, khoanh chọn, kéo vào thư mục"],
+["Stacks trên desktop","Desktop, file và Quick Look","none",0,[],[],"","modules/desktop/Desktop.qml",0,""],
+["Hình nền tĩnh và động","Desktop, file và Quick Look","wait",2,["P3-14"],["P7-8"],"Cần giải mã video bằng phần cứng","modules/Background.qml",0,"Ảnh, video, nền động riêng; tự dừng khi không cần"],
+["Finder","Desktop, file và Quick Look","skip",1,[],[],"App ngoài (Thunar)","config/Thunar/uca.xml",0,"Dùng Thunar, kèm mở terminal và Quick Look"],
+["Quick Look: mở nhanh","Desktop, file và Quick Look","wait",3,[],["P7-10","P7-8"],"Phần video phụ thuộc bộ giải mã","modules/preview/Preview.qml",0,"Có trên desktop, Thunar, dock"],
+["Quick Look: định dạng","Desktop, file và Quick Look","wait",1,[],["P7-10","P7-8"],"Phần video phụ thuộc bộ giải mã","modules/preview/Preview.qml",0,"Ảnh và video"],
+["Quick Look: công cụ","Desktop, file và Quick Look","wait",1,[],["P7-10","P7-8"],"","modules/preview/Preview.qml",0,"Toàn màn hình và mở thư mục chứa"],
+["Gợi ý tên file theo nội dung","Desktop, file và Quick Look","none",0,[],[],"","modules/desktop/Desktop.qml",0,""],
+["Chụp toàn màn hình và vùng","Chụp và quay màn hình","easy",3,["P3-13"],[],"Phần lợi của P3-13 chủ yếu ở quay màn hình","config/hypr/scripts/screenshot-region.sh",0,"Print, Super+S; tự copy",1],
+["Chụp một cửa sổ","Chụp và quay màn hình","none",0,[],[],"","config/hypr/scripts/screenshot-region.sh",0,""],
+["Ảnh thu nhỏ nổi","Chụp và quay màn hình","easy",3,["P3-13"],["P6-8"],"","modules/screenshot/Screenshot.qml",0,"Có, giữ 8 giây, nút copy và mở thư mục",1],
+["Đánh dấu","Chụp và quay màn hình","easy",2,[],["P6-8"],"","modules/screenshot/Annotator.qml",0,"Tròn, chữ nhật, mũi tên, bút, tô sáng, chữ, hoàn tác"],
+["Quay màn hình","Chụp và quay màn hình","hard",2,["P3-13"],["P7-1"],"Phần quay đang do script lo; đồng hồ nằm trên thanh menu","config/hypr/scripts/screen-record.sh",0,"Toàn màn, vùng, có tiếng hệ thống"],
+["Bảng công cụ ⇧⌘5","Chụp và quay màn hình","none",0,[],[],"","config/hypr/scripts/screenshot-region.sh",0,""],
+["Live Text","Chụp và quay màn hình","easy",2,["P3-13"],[],"Phần lợi của P3-13 chủ yếu ở quay màn hình; vẫn gọi chương trình nhận chữ bên ngoài","config/hypr/scripts/ocr-region.sh",0,"Khoanh vùng rồi nhận chữ Việt và Anh, copy",1],
+["Màn hình khoá","Khoá, đăng nhập, nguồn","wait",2,["P3-6"],["P5-4","P7-11"],"Lỗi ở đây có thể khoá người dùng ở ngoài","modules/lock/LockSurface.qml",0,"Có, thêm thẻ thời tiết, nhạc, hệ thống, lịch"],
+["Ẩn nội dung thông báo khi khoá","Khoá, đăng nhập, nguồn","wait",3,["P1-6"],["P7-11","P7-17"],"","modules/personalize/NotificationsPage.qml",0,"Luôn hoặc khi mở khoá"],
+["Touch ID","Khoá, đăng nhập, nguồn","none",0,[],[],"","pam/password.conf",0,""],
+["Mở khoá bằng Apple Watch","Khoá, đăng nhập, nguồn","none","x",[],[],"Cần Apple Watch","",0,""],
+["Tự khoá, tắt màn hình, ngủ","Khoá, đăng nhập, nguồn","hard",3,["P3-6"],["P7-17"],"Phần theo dõi lúc rảnh đã là Rust","modules/personalize/LockPage.qml",{"P3-6":[[],"Theo dõi lúc rảnh: đã là Rust; Khoá trước khi ngủ: chưa chuyển"]},"Có, khoá trước khi ngủ"],
+["Screensaver","Khoá, đăng nhập, nguồn","wait",1,["P0-0"],["P5-3","P7-12"],"Theo dõi lúc rảnh đã là Rust; mưa ký tự cần shader","modules/screensaver/Screensaver.qml",{"P0-0":[[],"Theo dõi lúc rảnh: đã là Rust; RAM: 2,1 MB, không có số cũ để so",["Theo dõi lúc rảnh: tiến trình Quickshell riêng","RAM: ít hơn"],"c"]},"Một kiểu mưa ký tự, không bật khi xem video"],
+["Màn hình đăng nhập","Khoá, đăng nhập, nguồn","skip",1,[],[],"App ngoài (tuigreet)","install.sh",0,"tuigreet dạng chữ, phải tự chọn cài"],
+["HUD âm lượng và độ sáng","Khoá, đăng nhập, nguồn","easy",3,["P3-4"],["P6-3"],"","modules/osd/Osd.qml",0,"Có, dạng viên thuốc chia nấc"],
+["Mở app khi đăng nhập","Khoá, đăng nhập, nguồn","hard",3,["P1-6"],["P7-17"],"","modules/personalize/LoginItemsPage.qml",0,"Có"],
+["Liquid Glass","Giao diện","easy",2,["P1-8"],["P6-2"],"Độ mờ do Hyprland làm, chỉ cần vẽ lại viền sáng","components/Glass.qml",0,"Kính mờ cho bar, dock, bảng, menu"],
+["Chỉnh độ trong của kính","Giao diện","hard",1,["P1-6","P1-8"],["P7-14"],"","modules/personalize/AppearancePage.qml",0,"Bật tắt kính theo từng phần; có độ mờ trong cấu hình"],
+["Sáng, tối, tự động","Giao diện","hard",3,["P1-6","P1-8"],["P7-14"],"","modules/personalize/AppearancePage.qml",0,"Có, theo giờ tự đặt"],
+["Màu nhấn","Giao diện","easy",3,["P1-8"],["P7-14"],"","modules/personalize/AppearancePage.qml",0,"Có, lấy cả màu từ hình nền"],
+["Kiểu icon","Giao diện","easy",1,["P2-12"],["P7-14"],"","services/Icons.qml",0,"Đổi bộ icon"],
+["Âm thanh hệ thống","Giao diện","easy",3,["P3-5"],["P7-17"],"","modules/personalize/SoundsPage.qml",0,"Có, chọn gói và âm lượng"],
+["Khung Cài đặt","Cài đặt hệ thống","hard",3,["P1-7"],["P7-13"],"Mọi trang cài đặt dựa vào phần ghi cấu hình này","modules/personalize/PersonalizeSidebar.qml",0,"Có, bố cục rất sát"],
+["Màn hình","Cài đặt hệ thống","easy",3,["P3-3"],["P7-14"],"","modules/personalize/DisplayPage.qml",0,"Có đủ, tự hoàn tác sau khi đổi"],
+["Pin","Cài đặt hệ thống","hard",3,["P2-13","P3-12"],["P7-16"],"Giới hạn sạc cần quyền quản trị","modules/personalize/BatteryPage.qml",0,"Có; giới hạn sạc cho máy Lenovo IdeaPad"],
+["Trackpad và chuột","Cài đặt hệ thống","easy",3,["P3-3"],["P7-15"],"","modules/personalize/TrackpadPage.qml",0,"Có đủ các mục chính"],
+["Bàn phím","Cài đặt hệ thống","easy",2,["P3-15"],["P7-15"],"","modules/personalize/KeyboardPage.qml",0,"Tốc độ, đèn phím, bộ gõ; phím tắt chỉ xem"],
+["Dung lượng","Cài đặt hệ thống","easy",3,["P2-13"],["P7-16"],"","modules/personalize/StoragePage.qml",0,"Có, dọn rác và cache gói"],
+["Cập nhật phần mềm","Cài đặt hệ thống","hard",3,["P2-10","P3-12"],["P7-16"],"Cài gói cần quyền quản trị","modules/personalize/SoftwareUpdatePage.qml",0,"Có, chọn từng gói, nhắc khởi động lại"],
+["Người dùng","Cài đặt hệ thống","easy",1,["P2-13"],["P7-16"],"","modules/personalize/UsersPage.qml",0,"Danh sách, ảnh; tạo và đổi mật khẩu qua terminal"],
+["Thời gian sử dụng","Cài đặt hệ thống","easy",1,["P2-11"],["P7-17"],"","modules/personalize/ScreenTimePage.qml",0,"Thống kê theo app"],
+["Quyền riêng tư","Cài đặt hệ thống","easy",1,["P3-15"],["P7-17"],"","modules/personalize/PrivacyPage.qml",0,"Xem app dùng micro, trạng thái mã hoá, xoá lịch sử"],
+["VPN, tường lửa, máy in","Cài đặt hệ thống","none",0,[],[],"","README.md",0,""],
+["Chia sẻ","Cài đặt hệ thống","hard",2,["P3-12"],["P7-15"],"Bật SSH cần quyền quản trị","modules/personalize/SharingPage.qml",0,"SSH, LocalSend, KDE Connect"],
+["Time Machine","Cài đặt hệ thống","easy",2,["P3-11"],["P7-16"],"rsync vẫn làm phần sao chép","services/Backup.qml",0,"Mỗi ngày bằng rsync, chỉ lưu phần thay đổi"],
+["Thu phóng màn hình","Trợ năng","skip",3,[],[],"Do Hyprland xử lý","modules/personalize/AccessibilityPage.qml",0,"Super+Alt+= và -"],
+["VoiceOver","Trợ năng","easy",1,[],["P7-15"],"Chỉ là nút bật Orca","modules/personalize/AccessibilityPage.qml",0,"Bật Orca"],
+["Giảm chuyển động, giảm trong suốt, thang xám","Trợ năng","easy",3,["P3-3"],["P7-15"],"","modules/personalize/AccessibilityPage.qml",0,"Có cả ba, thêm cỡ chữ và con trỏ"],
+["Phụ đề tự động","Trợ năng","none",0,[],[],"","",0,""],
+["Điều khiển bằng giọng nói","Trợ năng","none",0,[],[],"","apps/assistant/voiced.py",0,""],
+["Siri AI","Siri và Apple Intelligence","easy",1,["P4-8"],["P7-20"],"Đang tắt trong shell.qml","services/Assistant.qml",0,"Trợ lý tiếng Việt dùng Claude, điều khiển máy; đang tắt trong shell.qml"],
+["Visual Intelligence","Siri và Apple Intelligence","none",0,[],[],"","config/hypr/scripts/ocr-region.sh",0,""],
+["Viết cùng Siri","Siri và Apple Intelligence","none",0,[],[],"","",0,""],
+["Shortcuts","Siri và Apple Intelligence","none",0,[],[],"","shell.qml",0,""],
+["AirDrop","Hệ sinh thái và app hệ thống","skip",2,[],[],"App ngoài (LocalSend)","modules/personalize/SharingPage.qml",0,"LocalSend và gửi qua Bluetooth"],
+["iPhone Mirroring, Handoff","Hệ sinh thái và app hệ thống","skip",1,[],[],"App ngoài (KDE Connect)","modules/personalize/SharingPage.qml",0,"KDE Connect cho thông báo, clipboard, file"],
+["iCloud, Apple Pay, FaceTime","Hệ sinh thái và app hệ thống","none","x",[],[],"Dịch vụ riêng của Apple","",0,""],
+["Universal Control, Sidecar","Hệ sinh thái và app hệ thống","none","x",[],[],"Cần thiết bị Apple","",0,""],
+["App Mật khẩu","Hệ sinh thái và app hệ thống","none",0,[],[],"","",0,""],
+["App Store","Hệ sinh thái và app hệ thống","easy",2,["P4-1"],["P8-2"],"","apps/store/shell.qml",0,"Quantum Store cho gói Arch"],
+["Activity Monitor","Hệ sinh thái và app hệ thống","easy",3,["P2-4","P2-5"],["P7-18"],"Bộ thu thập đã là Rust","modules/activitymonitor/ActivityMonitor.qml",{"P2-4":[[["RAM",16.9,7.9,"MB"],["CPU",0.8,0.5,"%"]],"Bộ thu thập: đã là Rust; Gộp vào daemon: chưa chuyển",["Bộ thu thập: Python; RAM: 16,9 MB; CPU: 0,8%","Tiến trình: gộp vào daemon; RAM thêm: 2–4 MB khi mở cửa sổ"],"m"]},"Đủ 5 thẻ, thêm thẻ tab trình duyệt"],
+["Giới thiệu máy","Hệ sinh thái và app hệ thống","easy",3,["P2-13"],["P6-8"],"","modules/about/About.qml",0,"Có, copy được"],
+["Mochi và 5 linh vật khác","Tính năng riêng của Quantum","easy","o",["P2-1"],["P7-19"],"","modules/buddy/Buddy.qml",0,"Đi quanh desktop, phản ứng theo CPU, pin, thời tiết"],
+["Mức dùng Claude Code trên thanh menu","Tính năng riêng của Quantum","easy","o",["P2-6"],["P7-3"],"Phần xử lý đã nằm trong quantumd; giao diện vẫn là QML","modules/bar/ClaudeMeter.qml",{"P2-6":[[["thời gian mỗi lần",49.9,4.2,"ms"]],"Cách đọc: chỉ phần mới; Gộp vào daemon: đã xong; RAM quantumd: 10,6 MB",["Bộ đọc: Python; Chu kỳ: 20 giây khi hiện, mỗi lần một tiến trình; Thời gian: 49,9 ms; RAM: 24 MB","Cách đọc: chỉ phần mới; Thời gian mỗi lần: dưới 10 ms"],"m"]},"Ngữ cảnh, giới hạn 5 giờ và 7 ngày"],
+["CPU, RAM, nhiệt độ, tốc độ mạng trên thanh menu","Tính năng riêng của Quantum","easy","o",["P2-1","P2-2","P2-3"],["P7-3"],"","modules/bar/SysMonitor.qml",0,"macOS cần app ngoài"],
+["Ưu tiên băng thông theo app","Tính năng riêng của Quantum","hard","o",["P3-12"],["P7-15"],"Cần quyền quản trị","modules/personalize/BandwidthPage.qml",0,"Cần cài netprio"],
+["Bảng chọn cửa sổ thứ hai khi chia đôi","Tính năng riêng của Quantum","wait","o",["P3-1"],["P7-6"],"Cần hình cửa sổ trực tiếp","modules/switcher/Switcher.qml",0,"Giống Snap Assist của Windows"],
+["Dock ở mép trên, kiểu thanh tác vụ","Tính năng riêng của Quantum","hard","o",["P3-2"],["P7-4"],"","modules/personalize/DesktopDockPage.qml",0,"Nhiều hình dạng hơn macOS"],
+["Hình nền video tự chọn","Tính năng riêng của Quantum","wait","o",["P3-14"],["P7-8"],"Cần giải mã video bằng phần cứng","services/Wallpaper.qml",0,"Dùng file mp4, webm, mkv"],
+["Âm lịch trong widget lịch","Tính năng riêng của Quantum","hard","o",[],["P7-9"],"","modules/desktop/lunar.js",0,"Hiện ngay trên desktop"],
+["Chỉnh tương phản, bão hoà màn hình","Tính năng riêng của Quantum","easy","o",["P3-3"],["P7-14"],"Shader do Hyprland chạy","modules/personalize/DisplayPage.qml",0,"Áp bằng shader"],
+["AgentHQ, Agent Office và AgentViz","Tính năng riêng của Quantum","wait","o",["P2-6","P4-5"],["P8-5"],"Đồ hoạ 3D chưa có bản thay trực tiếp","apps/agenthq/shell.qml",{"P2-6":[[["thời gian đọc lần đầu",725,326,"ms"]],"Mỗi lần xem lại, CPU: khoảng 4 ms; Gộp vào daemon: đã xong; RAM quantumd khi mở app: 25 MB",["Bộ đọc: Python; Thời gian: 725 ms; RAM: 93 MB","Cách đọc: chỉ phần mới; Thời gian mỗi lần: dưới 10 ms"],"m"]},"App 3D xem các agent"],
+["VPS Dashboard","Tính năng riêng của Quantum","hard","o",["P4-2","P4-3","P4-4"],["P8-3"],"Script Python lớn nhất","apps/vpsdash/shell.qml",0,"App theo dõi máy chủ, có terminal"],
+["Quantum Learn","Tính năng riêng của Quantum","hard","o",["P4-6","P4-7"],["P8-4"],"Phần terminal thật và Docker cần giữ an toàn","apps/learn/shell.qml",0,"App học lệnh, có terminal"]
+];
+const G={easy:["Khả năng cao","Không có task rủi ro cao","s3","l3"],hard:["Làm được nhưng khó","Có task rủi ro cao","s1","l1"],wait:["Chờ thử nghiệm","Phụ thuộc kết quả giai đoạn 5","s0","l0"],skip:["Không cần chuyển","Hyprland hoặc app ngoài lo","sk","lx"],none:["Chưa có để chuyển","Quantum chưa có tính năng này","sn","lx"]};
+const O={3:["Tối ưu rõ","l3"],2:["Tối ưu nhẹ","l2"],1:["Như cũ","lx"],0:["Có thể kém hơn","l0"],q:["Chưa rõ","l1"]},SIM={3:"giống macOS",2:"gần giống macOS",1:"giống macOS một phần",o:"Riêng của Quantum"};
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const fmt=x=>String(x).replace(".",",");
+const cmp=([n,a,b,u,up])=>{const d=a?(b-a)/a*100:0,g=up?d:-d;return{c:g>5?"good":g<-5?"bad":"",d:Math.abs(d)<=5?"như cũ":(d<0?"giảm ":"tăng ")+Math.round(Math.abs(d))+"%"}};
+const NUM=/(?:dưới |khoảng )?\d[\d.,]*(?:–\d[\d.,]*)?\s?(?:ms|MB|%|giây|phút|tiến trình(?: con)?|cảnh báo(?: clippy)?|test|thread|dòng|lần sh(?: -c)?)(?![\p{L}\d])|^\d[\d.,]*(?:–\d+)?(?=$|[ ,])/giu;
+const mark=(x,c)=>esc(x).replace(NUM,m=>`<span class="n ${c}">${m}</span>`);
+const list=(x,c)=>`<ul class="real">${x.split("; ").filter(Boolean).map(y=>{const i=y.indexOf(": ");return`<li>${i<0?mark(y,c):`<span class="lb">${esc(y.slice(0,i))}:</span> ${mark(y.slice(i+2),c)}`}</li>`}).join("")}</ul>`;
+const N={todo:["Chưa làm","lx"],run:["Đang làm","l1"],block:["Bị chặn","l0"],done:["Xong","l3"]},FS={todo:["Chưa chuyển","lx"],part:["Đã chuyển một phần","l2"],done:["Đã chuyển xong","l3"]},VD={better:["Tối ưu hơn","l3"],same:["Như cũ","lx"],worse:["Kém hơn","l0"]};
+const chip=x=>`<span class="lv ${x[1]}">${x[0]}</span>`,OB={...O,n:["Việc nền","lx"]};
+// trạng thái bạn đã đổi trong tasks.html, nếu trình duyệt cho hai trang dùng chung bộ nhớ
+let st={};try{st=JSON.parse(localStorage.getItem("quantum-rust-tasks"))||{}}catch(e){}
+const get=i=>N[st[i]]?st[i]:T[i][3],ids=f=>[...f[4],...f[5]];
+const fst=f=>ids(f).every(i=>get(i)==="done")?"done":f[8]||ids(f).some(i=>["done","run"].includes(get(i)))?"part":"todo";
+// mức lợi: lấy mức tốt nhất của phần xử lý; không có thì xét giao diện
+const best=ids=>{const v=ids.map(i=>T[i][2]).filter(x=>x!=="n");for(const k of[3,2,"q",1,0])if(v.includes(k))return k;return 1};
+const ben=f=>f[10]??best(f[4].length?f[4]:f[5]);
+const by=k=>F.filter(f=>f[2]===k),ord=[3,2,"q",1,0];
+$("gs").innerHTML=Object.entries(G).map(([k,g])=>`<a href="#${k}"><span class="lv ${g[3]}">${g[0]}</span><strong>${by(k).length}</strong><small>${g[1]}</small></a>`).join("");
+$("all").innerHTML=Object.entries(G).map(([k,g])=>`<i class="${g[2]}" style="flex:${by(k).length}" title="${g[0]}: ${by(k).length}"></i>`).join("");
+{const cv=F.filter(f=>["easy","hard","wait"].includes(f[2])),bk=cv.filter(f=>f[4].length),ok=bk.filter(f=>!f[4].some(i=>T[i][1]==="Cao")),r=F.filter(f=>["easy","hard","wait"].includes(f[2])&&fst(f)!=="todo");
+$("con").innerHTML=[`<strong>${cv.length} tính năng cần chuyển</strong>, trong đó ${by("easy").length} có khả năng cao chuyển được trọn vẹn.`,`<strong>Nếu giữ giao diện QML và chỉ chuyển phần xử lý:</strong> ${ok.length} trong ${bk.length} tính năng có phần xử lý riêng không vướng task rủi ro cao. Đây là hướng dễ hoàn thành nhất.`,`<strong>Đã chuyển một phần (${r.length} tính năng):</strong> ${r.map(f=>esc(f[0])).join("; ")}.`].map(x=>`<li>${x}</li>`).join("")}
+$("fg").innerHTML+=Object.entries(G).map(([k,g])=>`<option value="${k}">${g[0]}</option>`).join("");
+$("fc").innerHTML+=[...new Set(F.map(f=>f[1]))].map(c=>`<option>${c}</option>`).join("");
+$("fs").innerHTML+=Object.entries(FS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");
+const row=(f,i,first)=>{const t=T[i],p=f[8]&&f[8][i],s=get(i),g=[3,2,"q"].includes(t[2]),b=p&&p[2]||[t[4][1],t[4][2]],m=p?p[0]:t[5],x=p?p[1]:t[6];
+const li=m.map(a=>{const c=cmp(a);return`<li><span class="lb">${esc(a[0])}:</span> <s>${fmt(a[1])} →</s> <span class="n ${c.c}">${fmt(a[2])} ${a[3]}</span> <span class="n ${c.c}">${c.d}</span></li>`}).join("")+(x?list(x,"").slice(17,-5).replace(/chưa đo/g,'<span class="n bad">chưa đo</span>'):"");
+const vd=s==="done"&&t[7]?chip(VD[t[7]]):s==="done"?chip(["Chưa đánh giá","l1"]):p?chip(["Chưa xong","l1"]):'<span class="mute">Chưa chuyển</span>';
+return`<tr>${first}<td data-l="Task"><a class="id" href="tasks.html#${i}">${i}</a> ${esc(t[0])}${t[1]==="Thấp"?"":` <span class="rk${t[1]==="Cao"?" h":""}">Rủi ro ${t[1].toLowerCase()}</span>`}<span class="k">${f[4].includes(i)?"Phần xử lý":"Giao diện"}</span>${chip(p&&s==="todo"?["Đã có một phần","l2"]:N[s])}</td><td data-l="Trước (Quickshell)">${list(b[0],g?"wait":"")}<span class="k">${(p&&p[3]||t[4][0])==="m"?"Đã đo":"Từ code"}</span></td><td data-l="Dự đoán (Rust)">${list(b[1],g?"plan":"")}</td><td data-l="Sau khi chuyển">${li?`<ul class="real">${li}</ul>`:`<span class="mute">${s==="done"?"Chưa có số đo":"Chưa chuyển"}</span>`}</td><td data-l="Đánh giá"><span class="k">Dự đoán</span>${chip(OB[t[2]])}<span class="k">Kết quả</span>${vd}</td></tr>`};
+const name=f=>`<strong>${esc(f[0])}</strong><span class="src">${f[1]}${f[3]==="o"?"":", "+SIM[f[3]]}</span><span class="src"><code>${f[7]}</code></span>`;
+function draw(){const q=$("q").value.trim().toLowerCase(),fg=$("fg").value,fc=$("fc").value,fo=$("fo").value,fs=$("fs").value;let n=0;
+$("list").innerHTML=Object.entries(G).map(([k,g])=>{if(fg&&fg!==k)return"";
+const mv=k!=="skip"&&k!=="none",r=by(k).filter(f=>(!fc||f[1]===fc)&&(!fo||(mv&&String(ben(f))===fo))&&(!fs||(mv&&fst(f)===fs))&&(!q||[f[0],f[1],f[6],f[7],f[9],...f[4],...f[5],...[...f[4],...f[5]].map(i=>T[i][0])].join(" ").toLowerCase().includes(q)));
+n+=r.length;if(!r.length)return"";let b;
+if(k==="none"){const c=[...new Set(r.map(f=>f[1]))];b=`<div class="scroll miss">${c.map(x=>`<p><strong>${x}:</strong> ${r.filter(f=>f[1]===x).map(f=>esc(f[0])+(f[6]?` <span class="mute">(${esc(f[6])})</span>`:"")).join("; ")}</p>`).join("")}</div>`}
+else if(k==="skip")b=`<div class="scroll"><table class="feat"><thead><tr><th>Tính năng</th><th>Hiện có</th><th>Vì sao không cần chuyển</th></tr></thead><tbody>${r.map(f=>`<tr><td>${name(f)}</td><td data-l="Hiện có">${esc(f[9])}</td><td data-l="Vì sao không cần chuyển">${esc(f[6])}</td></tr>`).join("")}</tbody></table></div>`;
+else b=`<div class="scroll"><table class="feat ba"><thead><tr><th>Tính năng</th><th>Task</th><th>Trước (Quickshell)</th><th>Dự đoán (Rust)</th><th>Sau khi chuyển</th><th>Đánh giá</th></tr></thead>${r.sort((a,b)=>ord.indexOf(ben(a))-ord.indexOf(ben(b))).map(f=>{const a=ids(f),c=`<td class="f" rowspan="${a.length}">${name(f)}${chip(FS[fst(f)])}${f[6]?`<span class="src">${esc(f[6])}</span>`:""}</td>`;return`<tbody>${a.map((i,j)=>row(f,i,j?"":c)).join("")}</tbody>`}).join("")}</table></div>`;
+return`<section id="${k}"><h2><span class="lv ${g[3]}">${g[0]}</span> ${r.length} tính năng</h2><p class="mute">${g[1]}.</p>${b}</section>`}).join("");
+$("shown").textContent=n?`Đang hiện ${n} tính năng. Trong mỗi nhóm, tính năng có lợi nhất nằm trên.`:"Không có tính năng nào khớp bộ lọc."}
+for(const i of["q","fg","fc","fs","fo"])$(i).addEventListener("input",draw);draw();
+</script></body></html>

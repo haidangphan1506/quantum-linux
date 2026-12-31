@@ -2,19 +2,66 @@
 //! sustituye a un script y escribe su resultado como JSON en stdout.
 
 mod activity;
-mod agenthq;
-mod claude_usage;
 mod idle;
+mod iwd;
+
+use quantum_claude::{agenthq, claude_usage};
+use quantum_core::Sink;
+use quantum_system::sysinfo;
+use serde_json::Value;
+use std::io::Write;
+use std::os::unix::process::parent_id;
+use std::time::Duration;
+
+const USAGE: &str = "uso: quantum-helper claude-usage [--watch] | agenthq [--watch|--pretty] | sysinfo [detail] | idle | activity | iwd";
+
+/// Lectores residentes sin quantumd: una línea por cada cambio.
+struct Stdout {
+    parent: u32,
+    last: Value,
+    closed: bool,
+}
+
+impl Stdout {
+    fn new() -> Self {
+        Stdout { parent: parent_id(), last: Value::Null, closed: false }
+    }
+}
+
+impl Sink for Stdout {
+    fn publish(&mut self, data: Value) {
+        if data != self.last {
+            let mut out = std::io::stdout().lock();
+            self.closed = writeln!(out, "{data}").and_then(|()| out.flush()).is_err();
+            self.last = data;
+        }
+    }
+
+    fn wait(&mut self, time: Duration) -> bool {
+        if !self.closed {
+            std::thread::sleep(time);
+        }
+        // si quien lo lanzó se cerró, no dejar el proceso huérfano
+        !self.closed && parent_id() == self.parent
+    }
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
-        Some("claude-usage") => claude_usage::run(),
-        Some("agenthq") => agenthq::run(&args[1..]),
-        Some("idle") => std::process::exit(idle::run()),
-        Some("activity") => std::process::exit(activity::run()),
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args[..] {
+        ["claude-usage"] => println!("{}", claude_usage::once()),
+        ["claude-usage", "--watch"] => claude_usage::watch(&mut Stdout::new()),
+        ["agenthq"] => println!("{}", agenthq::once()),
+        ["agenthq", "--pretty"] => println!("{:#}", agenthq::once()),
+        ["agenthq", "--watch"] => agenthq::watch(&mut Stdout::new(), agenthq::INTERVAL),
+        ["sysinfo"] => sysinfo::watch(&mut Stdout::new()),
+        ["sysinfo", "detail"] => sysinfo::watch_detail(&mut Stdout::new()),
+        ["idle"] => std::process::exit(idle::run()),
+        ["activity"] => std::process::exit(activity::run()),
+        ["iwd"] => std::process::exit(iwd::run()),
         _ => {
-            eprintln!("uso: quantum-helper claude-usage | agenthq [--watch|--pretty] | idle | activity");
+            eprintln!("{USAGE}");
             std::process::exit(2);
         }
     }

@@ -6,15 +6,18 @@ set -u
 
 QS_CONFIG="${QS_CONFIG:-caelestia}"
 inhibitor=""
+# Quickshell puede matar este script sin que corran los trap: cada hijo recibe
+# SIGTERM del kernel al morir su padre, para no dejar procesos huérfanos.
+tie=(setpriv --pdeathsig TERM)
 release() { if [[ -n $inhibitor ]]; then kill "$inhibitor" 2>/dev/null; inhibitor=""; fi; }
 take() {
   release
-  systemd-inhibit --what=sleep --mode=delay --who="Quantum Shell" \
-    --why="Bloquear la pantalla antes de suspender" sleep infinity &
+  "${tie[@]}" systemd-inhibit --what=sleep --mode=delay --who="Quantum Shell" \
+    --why="Bloquear la pantalla antes de suspender" "${tie[@]}" sleep infinity &
   inhibitor=$!
 }
 
-exec 3< <(exec gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1)
+exec 3< <(exec "${tie[@]}" gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1)
 monitor=$!
 trap 'release; kill "$monitor" 2>/dev/null' EXIT
 trap 'exit 0' TERM INT HUP

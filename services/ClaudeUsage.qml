@@ -2,11 +2,11 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import qs.services
 
 // Uso de Claude Code para la barra: sesión actual (contexto, coste…), % usado de la
 // ventana de 5 h y de 7 días (statusLine → scripts/claude-statusline.py) y, de respaldo,
-// tokens de los registros locales (rust/src/claude_usage.rs). Solo consulta mientras se muestra.
+// tokens de los registros locales (tema «claude-usage» de quantumd). Solo consulta mientras se muestra.
 Singleton {
     id: root
 
@@ -108,37 +108,21 @@ Singleton {
         return m >= 60 ? Math.floor(m / 60) + " " + I18n.t("h") + " " + (m % 60) + " " + I18n.t("min") : m + " " + I18n.t("min");
     }
 
-    Timer {
-        interval: 20000
-        repeat: true
-        running: root.active
-        triggeredOnStart: true
-        onTriggered: if (!proc.running) proc.running = true
-    }
-
-    Process {
-        id: proc
-        // binario de rust/ si está compilado; si no, el script en Python
-        command: ["sh", "-c", "[ -x \"$0\" ] && exec \"$0\" claude-usage; exec python3 \"$1\"",
-            Quickshell.shellDir + "/rust/target/release/quantum-helper",
-            Quickshell.shellDir + "/scripts/claude-usage.py"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const d = JSON.parse(text);
-                    root.session = d.session;
-                    root.limits = d.limits;
-                    root.sessions5h = d.sessions_5h ?? 0;
-                    root.cost5h = d.cost_5h ?? 0;
-                    root.block = d.block ?? root.block;
-                    root.week = d.week ?? root.week;
-                    root.cache = d.cache ?? root.cache;
-                    root.since4 = d.since4 ?? root.since4;
-                    root.ready = true;
-                } catch (e) {
-                    root.ready = false;
-                }
-            }
+    DaemonTopic {
+        topic: "claude-usage"
+        active: root.active
+        // sin quantumd: quantum-helper (rust-run.sh lo anota en el journal si falta)
+        fallback: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "claude-usage", "--watch"]
+        onReceived: d => {
+            root.session = d.session;
+            root.limits = d.limits;
+            root.sessions5h = d.sessions_5h ?? 0;
+            root.cost5h = d.cost_5h ?? 0;
+            root.block = d.block ?? root.block;
+            root.week = d.week ?? root.week;
+            root.cache = d.cache ?? root.cache;
+            root.since4 = d.since4 ?? root.since4;
+            root.ready = true;
         }
     }
 }

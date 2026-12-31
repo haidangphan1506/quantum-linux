@@ -1,25 +1,24 @@
 //! Datos de Claude Agent HQ (antes apps/agenthq/scan.py, mismo JSON de salida).
 //! Lee ~/.claude/projects/<proyecto>/<sesión>.jsonl y sus subagentes, sin hooks.
 //!
-//!   quantum-helper agenthq            un JSON y termina
-//!   quantum-helper agenthq --watch    lee de forma incremental, una línea cada vez que cambia algo
-//!   quantum-helper agenthq --pretty   un JSON sangrado
-//!
 //! A diferencia de la versión en Python, de cada tool_use solo se guarda lo que se muestra
 //! (no el contenido completo de los archivos escritos), de ahí el ahorro de memoria.
 
 use chrono::{Local, TimeZone};
 use indexmap::{IndexMap, IndexSet};
+use quantum_core::jsonl::Tail;
+use quantum_core::paths;
+use quantum_core::Sink;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub const INTERVAL: Duration = Duration::from_secs(2);
 const LIVE_SECS: f64 = 120.0;
 const WAIT_SECS: f64 = 12.0;
 const MAX_TASKS: usize = 400;
@@ -96,10 +95,7 @@ fn ts_of(s: &str) -> f64 {
 }
 
 fn day_of(ts: f64) -> String {
-    Local
-        .timestamp_opt(ts.floor() as i64, 0)
-        .single()
-        .map_or_else(String::new, |d| d.format("%Y-%m-%d").to_string())
+    Local.timestamp_opt(ts.floor() as i64, 0).single().map_or_else(String::new, |d| d.format("%Y-%m-%d").to_string())
 }
 
 fn now() -> f64 {
@@ -113,9 +109,7 @@ fn short_model(model: &str) -> String {
     }
     for (name, version) in MODEL_VERSIONS.iter() {
         if m.contains(name) {
-            return version
-                .captures(&m)
-                .map_or_else(|| name.to_string(), |c| format!("{name} {}.{}", &c[1], &c[2]));
+            return version.captures(&m).map_or_else(|| name.to_string(), |c| format!("{name} {}.{}", &c[1], &c[2]));
         }
     }
     if m.is_empty() {
@@ -166,10 +160,9 @@ fn tool_sum(name: &str, input: &Value) -> String {
         "Read" | "Edit" | "Write" | "NotebookEdit" | "MultiEdit" if fp.is_some() => {
             fp.map(|f| last_two(f.trim_end_matches('/')))
         }
-        "Grep" | "Glob" => Some(
-            g("pattern").unwrap_or_default()
-                + &fp.map_or(String::new(), |f| format!(" trong {}", last_two(&f))),
-        ),
+        "Grep" | "Glob" => {
+            Some(g("pattern").unwrap_or_default() + &fp.map_or(String::new(), |f| format!(" trong {}", last_two(&f))))
+        }
         "WebFetch" => Some(URL_PREFIX.replace(&g("url").unwrap_or_default(), "").into_owned()),
         "WebSearch" => g("query"),
         "Agent" | "Task" => Some(format!(
@@ -292,9 +285,7 @@ enum Kind {
 #[derive(Default)]
 struct Transcript {
     path: PathBuf,
-    offset: u64,
-    ino: Option<u64>,
-    rest: Vec<u8>,
+    tail: Tail,
     mtime: f64,
     sid: String,
     cwd: String,
@@ -348,34 +339,18 @@ impl Transcript {
 
     fn refresh(&mut self) -> bool {
         let Ok(st) = fs::metadata(&self.path) else { return false };
-        if self.ino.is_some_and(|ino| st.ino() != ino || st.len() < self.offset) {
+        if self.tail.stale(&st) {
             *self = Transcript::new(&self.path.clone()); // reemplazado o recortado
         }
-        self.ino = Some(st.ino());
         self.mtime = st.mtime() as f64 + st.mtime_nsec() as f64 / 1e9;
-        if st.len() == self.offset {
-            return false;
-        }
-        let mut data = std::mem::take(&mut self.rest);
-        let before = data.len();
-        let read = fs::File::open(&self.path).and_then(|mut f| {
-            f.seek(SeekFrom::Start(self.offset))?;
-            f.read_to_end(&mut data)
-        });
-        if read.is_err() {
-            data.truncate(before);
-            self.rest = data;
-            return false;
-        }
-        self.offset += (data.len() - before) as u64;
-        let complete = data.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
-        for line in data[..complete].split(|&b| b == b'\n') {
+        let (mut tail, path) = (self.tail, self.path.clone());
+        let read = tail.read(&path, &st, |_, line| {
             if let Ok(entry) = serde_json::from_slice::<Value>(line) {
                 self.feed(&entry);
             }
-        }
-        self.rest = data[complete..].to_vec();
-        true
+        });
+        self.tail = tail;
+        read.unwrap_or(true) // si falla a medias, lo leído ya cuenta
     }
 
     fn feed(&mut self, d: &Value) {
@@ -466,9 +441,7 @@ impl Transcript {
             }
             if let Some(tn) = self.turns.last_mut() {
                 *tn.tools.entry(name.into()).or_insert(0) += 1;
-                let fp = [text(&input, "file_path"), text(&input, "notebook_path")]
-                    .into_iter()
-                    .find(|s| !s.is_empty());
+                let fp = [text(&input, "file_path"), text(&input, "notebook_path")].into_iter().find(|s| !s.is_empty());
                 if let Some(fp) = fp.filter(|_| FILE_TOOLS.contains(&name)) {
                     if !tn.files.iter().any(|f| f == fp) {
                         tn.files.push(fp.into());
@@ -653,11 +626,10 @@ fn number(v: &Value, key: &str) -> f64 {
 impl Scanner {
     fn new() -> Self {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-        let home = env("HOME").unwrap_or_default();
+        let home = paths::home().to_string_lossy().into_owned();
         let claude = env("CLAUDE_CONFIG_DIR").map_or_else(|| Path::new(&home).join(".claude"), PathBuf::from);
-        let state = env("XDG_STATE_HOME").map_or_else(|| Path::new(&home).join(".local/state"), PathBuf::from);
         Scanner {
-            assistant: state.join("quantum/assistant").to_string_lossy().into_owned(),
+            assistant: paths::state_home().join("quantum/assistant").to_string_lossy().into_owned(),
             home,
             claude,
             files: IndexMap::new(),
@@ -672,10 +644,7 @@ impl Scanner {
                 return v.clone();
             }
         }
-        let v: Value = fs::read(&path)
-            .ok()
-            .and_then(|d| serde_json::from_slice(&d).ok())
-            .unwrap_or_else(|| json!({}));
+        let v: Value = fs::read(&path).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_else(|| json!({}));
         self.metas.insert(path, (mtime, v.clone()));
         v
     }
@@ -728,12 +697,8 @@ impl Scanner {
         let live = self.live_cwds();
 
         // session id -> [(transcripción del subagente, meta)]
-        let sub_paths: Vec<PathBuf> = self
-            .files
-            .keys()
-            .filter(|p| p.parent().is_some_and(|d| file_name(d) == "subagents"))
-            .cloned()
-            .collect();
+        let sub_paths: Vec<PathBuf> =
+            self.files.keys().filter(|p| p.parent().is_some_and(|d| file_name(d) == "subagents")).cloned().collect();
         let sub_metas: Vec<Value> = sub_paths
             .iter()
             .map(|p| {
@@ -824,9 +789,7 @@ impl Scanner {
                     .collect();
                 let has_pend = !pend.is_empty();
                 let auto = matches!(tr.perm.as_str(), "auto" | "bypassPermissions");
-                let long = pend
-                    .iter()
-                    .any(|n| LONG_TOOLS.contains(n) || (matches!(*n, "Bash" | "PowerShell") && auto));
+                let long = pend.iter().any(|n| LONG_TOOLS.contains(n) || (matches!(*n, "Bash" | "PowerShell") && auto));
                 let state = if !is_live {
                     "offline"
                 } else if tr.last_kind == Kind::AssistantTool && has_pend && age > WAIT_SECS && !long {
@@ -905,7 +868,7 @@ impl Scanner {
                     let tur_status = tur.get("status").filter(|v| !v.is_null()).map(plain);
                     let launched = tur_status.as_deref() == Some("async_launched");
                     let finished = meta.get("finished");
-                    let finished_default = finished.map_or(true, truthy);
+                    let finished_default = finished.is_none_or(truthy);
                     let status = match res {
                         Some(r) if r.err => "failed",
                         Some(_)
@@ -993,7 +956,7 @@ impl Scanner {
                         .find(|s| !s.is_empty())
                         .unwrap_or(&st.sid);
                     let kind = Some(text(meta, "agentType")).filter(|s| !s.is_empty()).unwrap_or("?");
-                    let done = meta.get("finished").map_or(true, truthy) || !is_live;
+                    let done = meta.get("finished").is_none_or(truthy) || !is_live;
                     agents.push(json!({
                         "id": st.sid, "kind": "agent", "title": clip(title, 90), "detail": "", "type": kind,
                         "model": short_model(&st.model), "status": if done { "done" } else { "running" },
@@ -1029,7 +992,8 @@ impl Scanner {
                     };
                     let mut top: Vec<(&String, &u64)> = tn.tools.iter().collect();
                     top.sort_by(|a, b| b.1.cmp(a.1));
-                    let tools: Map<String, Value> = top.into_iter().take(6).map(|(k, v)| (k.clone(), json!(v))).collect();
+                    let tools: Map<String, Value> =
+                        top.into_iter().take(6).map(|(k, v)| (k.clone(), json!(v))).collect();
                     let request = json!({
                         "id": format!("{}:{i}", tr.sid), "kind": if tn.cmd { "command" } else { "request" },
                         "title": clip(&tn.text, 110), "tools": tools, "nTools": tn.tools.values().sum::<u64>(),
@@ -1207,7 +1171,7 @@ impl Scanner {
             pr.agents.truncate(MAX_TASKS);
             pr.requests.truncate(MAX_REQ);
             let mut models: Vec<(String, u64)> = pr.models.into_iter().collect();
-            models.sort_by(|a, b| b.1.cmp(&a.1));
+            models.sort_by_key(|m| std::cmp::Reverse(m.1));
             let models: Map<String, Value> = models.into_iter().map(|(k, v)| (k, json!(v))).collect();
             let daily: Vec<Value> = days
                 .iter()
@@ -1244,47 +1208,29 @@ fn round4(v: f64) -> f64 {
     (v * 1e4).round() / 1e4
 }
 
-pub fn run(args: &[String]) {
+/// Una sola lectura.
+pub fn once() -> Value {
     let mut scanner = Scanner::new();
-    let mut out = std::io::stdout().lock();
-    if !args.iter().any(|a| a == "--watch") {
-        scanner.refresh();
-        let data = scanner.build();
-        let body = if args.iter().any(|a| a == "--pretty") {
-            serde_json::to_string_pretty(&data)
-        } else {
-            serde_json::to_string(&data)
-        };
-        let _ = writeln!(out, "{}", body.unwrap_or_default());
-        return;
-    }
-    let interval = std::env::var("AGENTHQ_INTERVAL")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .and_then(|v| Duration::try_from_secs_f64(v).ok())
-        .unwrap_or(Duration::from_secs(2));
-    let parent = std::os::unix::process::parent_id();
-    let mut last = String::new();
+    scanner.refresh();
+    scanner.build()
+}
+
+/// Residente: mira cada `interval` si hay algo nuevo.
+pub fn watch(sink: &mut dyn Sink, interval: Duration) {
+    let mut scanner = Scanner::new();
     let mut tick = 0u64;
     loop {
-        if std::os::unix::process::parent_id() != parent {
-            return; // la app se cerró: no dejar el proceso huérfano
-        }
-        let changed = scanner.refresh();
-        tick += 1;
-        // aunque no cambie nada se rehace cada ~10 s: el estado depende del tiempo
-        if changed || tick % 5 == 0 || last.is_empty() {
+        // aunque no cambie nada se rehace cada cinco vueltas: el estado depende del tiempo
+        if scanner.refresh() || tick % 5 == 0 {
             let mut data = scanner.build();
-            let generated = data["generated"].take();
-            let body = data.to_string();
-            if body != last {
-                data["generated"] = generated;
-                if writeln!(out, "{data}").and_then(|()| out.flush()).is_err() {
-                    return;
-                }
-                last = body;
+            if let Some(d) = data.as_object_mut() {
+                d.shift_remove("generated"); // haría distinto cada estado y nadie lo usa
             }
+            sink.publish(data);
         }
-        std::thread::sleep(interval);
+        tick += 1;
+        if !sink.wait(interval) {
+            return;
+        }
     }
 }

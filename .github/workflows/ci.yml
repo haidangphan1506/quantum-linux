@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # cố định để clippy bản mới không tự nhiên làm hỏng CI; tăng lên khi cần
+      RUST_VERSION: "1.101.0"
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_VERSION"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: rust-${{ env.RUST_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+      - run: tools/check.sh rust
+
+  qml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Arch để có cùng bản Qt với máy dùng shell
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed git qt6-declarative
+      - uses: actions/checkout@v7
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: tools/check.sh qml
