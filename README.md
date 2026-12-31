@@ -16,11 +16,11 @@ cd quantum-linux
 
 `install.sh` (chạy bằng user thường, tự gọi `sudo`):
 
-1. cài ~55 gói từ repo chính thức (hyprland, quickshell, Qt6, pipewire, NetworkManager, bluez, kitty, **fish**, eza, starship, zoxide, cliphist, grim…);
+1. cài ~55 gói từ repo chính thức (hyprland, quickshell, Qt6, pipewire, iwd, bluez, kitty, **fish**, eza, starship, zoxide, cliphist, grim…);
 2. cài font **Material Symbols Rounded** từ AUR (`ttf-material-symbols-variable-git`; dùng **paru**, tự cài `paru-bin` nếu chưa có; bỏ qua bằng `--no-aur`);
 3. **gói còn thiếu cho Arch**: XWayland, openssh, mesa + driver GPU tự phát hiện (Intel/AMD/NVIDIA), gvfs/tumbler/thunar-volman/archive cho Thunar, font Nerd cho `eza --icons`, ripgrep, base-devel, `hyprlauncher`/`hyprshutdown` (Super+R / Super+M).
-4. **gói bổ sung (chỉ cài cái còn thiếu)**: `blueman`, nhóm `fcitx5-im` + `fcitx5-unikey`, `htop`, `btop`, `pavucontrol`, `networkmanager` (có `nmcli`), `unzip`, `docker` + `docker-compose` (bật dịch vụ, thêm user vào nhóm `docker`), `lazygit`, `lazydocker`, `bun` (repo → AUR `bun-bin` → bun.sh), `opencode-ai` (qua `bun install -g`). Gói không có trong repo chính sẽ thử AUR. Bỏ qua cả nhóm bằng `--no-extras`;
-5. bật dịch vụ NetworkManager, bluetooth, upower, power-profiles-daemon, pipewire;
+4. **gói bổ sung (chỉ cài cái còn thiếu)**: `blueman`, nhóm `fcitx5-im` + `fcitx5-unikey`, `htop`, `btop`, `pavucontrol`, `unzip`, `docker` + `docker-compose` (bật dịch vụ, thêm user vào nhóm `docker`), `lazygit`, `lazydocker`, `bun` (repo → AUR `bun-bin` → bun.sh), `opencode-ai` (qua `bun install -g`). Gói không có trong repo chính sẽ thử AUR. Bỏ qua cả nhóm bằng `--no-extras`;
+5. bật dịch vụ iwd + systemd-networkd + systemd-resolved (thay NetworkManager), bluetooth, upower, power-profiles-daemon, pipewire;
 6. liên kết repo vào `~/.config/quickshell/caelestia` (và bí danh `quantum`), launcher vào `~/.local/bin`, `.desktop` + icon vào `~/.local/share`;
 7. **chép cấu hình vào hệ thống** (từ `config/`): `~/.config/hypr` (Hyprland Lua), `fish`, `Thunar`, `pavucontrol.ini`, `kitty/kitty.conf` (`shell /usr/bin/fish`), `xfce4/helpers.rc` (terminal = kitty). Thư mục/file đã tồn tại và khác sẽ được sao lưu thành `<tên>.bak-<ngày>`. Cuối cùng đặt **fish làm shell mặc định** (`chsh`).
 
@@ -152,7 +152,7 @@ Lựa chọn và vị trí lưu ở `~/.config/quantum/buddy.json`. IPC: `qs -c 
 | `apps/` | app Quickshell độc lập (`agentoffice`, `agentviz`, `agentviz3d`, `agenthq` — văn phòng 3D quản lý agent/task/token, chạy `claude-agenthq`) |
 | `config/` | cấu hình chép vào `~/.config`: `hypr/` (Lua + hàm `cael_*` trong `hyprlands/minimize.lua`), `fish/`, `Thunar/`, `pavucontrol.ini` |
 | `pam/` | cấu hình PAM cho màn hình khoá |
-| `scripts/`, `rust/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver |
+| `scripts/`, `rust/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver, cầu nối Wi-Fi với iwd |
 
 Cấu hình người dùng lưu ở `~/.config/quantum/settings.json`, màu ở `~/.local/state/quantum/colors.json`.
 
@@ -197,7 +197,9 @@ Không đưa vào repo: `herdr-app/` (có telemetry id cá nhân), `mimeapps.lis
 - **Icon hiện ô vuông** → thiếu font: `fc-list | grep -i "Material Symbols"`; cài `ttf-material-symbols-variable-git`.
 - **`qs: config not found`** → kiểm tra `ls -l ~/.config/quickshell/`.
 - **Không khoá được màn hình** → cần `pam/password.conf` (đi kèm repo) và `pam_unix` (có sẵn).
-- **Không có wifi/bluetooth** → `systemctl status NetworkManager bluetooth`.
+- **Không có wifi/bluetooth** → `systemctl status iwd systemd-networkd bluetooth`; Wi-Fi cần `~/.local/lib/quantum/quantum-helper` (chạy `scripts/rust-install.sh`).
+- **Trước khi đẩy code** → chạy `tools/check.sh` (fmt, clippy, test, cú pháp QML); CI trên GitHub chạy đúng script này.
+- **Sửa code trong `rust/` mà shell không đổi** → chạy `scripts/rust-install.sh`. Shell có đang phải dùng script Python dự phòng không: `journalctl --user -t quantum`. Trạng thái daemon: `systemctl --user status quantumd`.
 - **Lỗi QML khi khởi động** → `qs -c caelestia log`; đảm bảo `qt6-quick3d`, `qt6-5compat`, `qt6-multimedia` đã cài.
 
 ## Giấy phép

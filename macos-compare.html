@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Shell so với macOS 27</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2230;--mute:#5d6778;--line:#dde1e8;--acc:#1f5fbf;--code:#eef0f4;--c3:#1e7a4c;--b3:#dff2e7;--c2:#1f5fbf;--b2:#e2ecfa;--c1:#8a5a00;--b1:#fdf1d8;--c0:#b3261e;--b0:#fbe6e4}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1a1f28;--ink:#e6e9ef;--mute:#9aa5b6;--line:#2c3442;--acc:#8ab4f8;--code:#252c38;--c3:#6fd3a0;--b3:#173226;--c2:#8ab4f8;--b2:#1b2c47;--c1:#f0c060;--b1:#352a12;--c0:#f59087;--b0:#3a1d1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:1360px;margin:auto;padding:32px 16px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:19px;margin:36px 0 8px}
+p{margin:8px 0;max-width:80ch}
+.mute{color:var(--mute)}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+a{color:var(--acc)}
+.total{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:baseline;margin:16px 0 8px}
+.total strong{font-size:40px;line-height:1.1}
+.stack{display:flex;height:12px;border-radius:4px;overflow:hidden;gap:2px;min-width:140px}
+.stack i{display:block}
+.s3{background:var(--c3)}.s2{background:var(--c2)}.s1{background:var(--c1)}.s0{background:var(--c0)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--mute)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum{min-width:620px}
+.feat{table-layout:fixed;min-width:1080px}
+.feat th:nth-child(1){width:15%}.feat th:nth-child(2){width:26%}.feat th:nth-child(3){width:27%}.feat th:nth-child(4){width:124px}
+.lv{display:inline-block;border-radius:4px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.l3{color:var(--c3);background:var(--b3)}.l2{color:var(--c2);background:var(--b2)}.l1{color:var(--c1);background:var(--b1)}.l0{color:var(--c0);background:var(--b0)}.lx{color:var(--mute);background:var(--code)}
+.src{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;margin-top:32px}
+input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input{flex:1 1 220px;min-width:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Quantum Shell giống macOS đến đâu</h1>
+<p>So với macOS 27 Golden Gate (bản 27.3), ngày 31/12/2026. Phần Quantum lấy từ việc đọc code trong repo này, không phải bấm thử từng tính năng.</p>
+<div class="total"><strong id="pct"></strong><span id="cnt"></span></div>
+<div class="stack" id="all" style="height:16px"></div>
+<p class="mute">Cách chấm: <span class="lv l3">Giống</span> 100 điểm, <span class="lv l2">Gần giống</span> 75, <span class="lv l1">Một phần</span> 40, <span class="lv l0">Chưa có</span> 0. Mỗi tính năng có trọng số như nhau. <span class="lv lx">Không tính</span> là thứ cần phần cứng hoặc dịch vụ riêng của Apple. Mức điểm là đánh giá của Claude; thêm bớt tính năng trong danh sách sẽ làm phần trăm thay đổi.</p>
+
+<h2>Theo nhóm</h2>
+<div class="scroll"><table class="sum"><thead><tr><th>Nhóm</th><th class="num">Mức giống</th><th>Phân bố</th><th class="num">Giống</th><th class="num">Gần giống</th><th class="num">Một phần</th><th class="num">Chưa có</th></tr></thead><tbody id="sum"></tbody></table></div>
+
+<h2>Nhận xét</h2>
+<ul>
+<li><strong>Giống nhất:</strong> giao diện, thanh menu, Cài đặt và Control Center, đều trên 70%.</li>
+<li><strong>Kém nhất:</strong> Siri và Apple Intelligence (10%), rồi trợ năng và nhóm desktop, file, Quick Look (đều dưới 50%).</li>
+<li><strong>Dock và Spotlight</strong> nhìn rất giống nhưng điểm chỉ ở mức trung bình, vì thiếu nhiều thao tác nhỏ: thả file lên icon app, huy hiệu số, app gần đây, thao tác nhanh, tìm trong nội dung file.</li>
+<li><strong>Khác biệt dễ nhận ra nhất</strong> là menu Tệp, Sửa, Xem: chúng gửi phím tắt tới app chứ không phải menu thật của app.</li>
+</ul>
+
+<h2>Nên làm tiếp</h2>
+<p class="mute">Chọn theo mức hữu ích hằng ngày so với công sức. Công sức là ước lượng từ code hiện có.</p>
+<div class="scroll"><table class="sum"><thead><tr><th>Việc</th><th>Vì sao</th><th>Công sức</th></tr></thead><tbody>
+<tr><td>Gom thông báo theo app</td><td>Màn hình khoá đã gom sẵn; Trung tâm thông báo thì chưa</td><td>Thấp</td></tr>
+<tr><td>Kéo cửa sổ lên mép trên để lấp đầy</td><td>Hiện mép trên chỉ chia nửa màn hình</td><td>Thấp</td></tr>
+<tr><td>Quick Look: phím ← →, phóng to, xoay, PDF và văn bản</td><td>Hiện chỉ xem được một ảnh hoặc video</td><td>Trung bình</td></tr>
+<tr><td>Bảng chụp màn hình kiểu ⇧⌘5</td><td>Hẹn giờ, chọn cửa sổ, quay có micro ở cùng một chỗ</td><td>Trung bình</td></tr>
+<tr><td>Đặt lịch và cho phép ngoại lệ khi bật Tập trung</td><td>Hiện chỉ bật hoặc tắt</td><td>Trung bình</td></tr>
+<tr><td>Thư mục trong Launchpad</td><td>Đã có kéo thả, thiếu gộp nhóm</td><td>Trung bình</td></tr>
+<tr><td>Spotlight: thao tác nhanh, đổi tiền tệ, nhớ tìm kiếm trước</td><td>Nền tìm kiếm và tính toán đã có</td><td>Trung bình</td></tr>
+<tr><td>Đèn báo micro, camera, vị trí</td><td>Chỉ có đèn quay màn hình; đèn micro đang tắt cùng trợ lý</td><td>Trung bình</td></tr>
+<tr><td>Sự kiện trong lịch</td><td>Lịch hiện chỉ có ngày dương và âm</td><td>Trung bình</td></tr>
+<tr><td>Menu thật của app</td><td>Khác biệt lớn nhất, nhưng nhiều app Wayland không xuất menu</td><td>Cao</td></tr>
+</tbody></table></div>
+
+<div class="bar"><input id="q" type="search" placeholder="Tìm tính năng" aria-label="Tìm tính năng"><select id="fg" aria-label="Lọc nhóm"><option value="">Mọi nhóm</option></select><select id="fl" aria-label="Lọc mức"><option value="">Mọi mức</option><option value="3">Giống</option><option value="2">Gần giống</option><option value="1">Một phần</option><option value="0">Chưa có</option><option value="x">Không tính</option></select></div>
+<p class="mute" id="shown" aria-live="polite"></p>
+<div id="list"></div>
+<noscript>Cần bật JavaScript để xem bảng.</noscript>
+
+<h2>Quantum có mà macOS không có sẵn</h2>
+<div class="scroll"><table class="sum"><thead><tr><th>Tính năng</th><th>Chi tiết</th><th>File</th></tr></thead><tbody id="extra"></tbody></table></div>
+
+<h2>Nguồn</h2>
+<p class="mute">Dòng ghi "Hướng dẫn Apple" hoặc "macOS 27" lấy từ các trang dưới đây. Dòng ghi "Kiến thức chung" là hiểu biết của Claude về macOS, chưa đối chiếu với trang nào trong lần này.</p>
+<ul>
+<li><a href="https://www.apple.com/os/macos/">Apple: macOS 27 Golden Gate</a>, <a href="https://support.apple.com/en-us/127257">Apple: nội dung các bản cập nhật macOS 27</a></li>
+<li>9to5Mac: <a href="https://9to5mac.com/2026/09/14/macos-27-golden-gate-now-available-here-is-everything-new/">macOS 27</a>, <a href="https://9to5mac.com/2026/12/14/apple-releases-macos-27-3-golden-gate-heres-everything-new/">macOS 27.3</a></li>
+<li>Hướng dẫn Apple: <a href="https://support.apple.com/guide/mac-help/change-desktop-dock-settings-mchlp1119/mac">Desktop &amp; Dock</a>, <a href="https://support.apple.com/guide/mac-help/use-the-dock-mh35859/mac">Dock</a>, <a href="https://support.apple.com/guide/mac-help/use-stage-manager-mchl534ba392/mac">Stage Manager</a>, <a href="https://support.apple.com/guide/mac-help/mac-window-tiling-icons-keyboard-shortcuts-mchl9674d0b0/mac">xếp cửa sổ</a>, <a href="https://support.apple.com/guide/mac-help/perform-quick-actions-with-hot-corners-mchlp3000/mac">góc nóng</a>, <a href="https://support.apple.com/guide/mac-help/quickly-change-settings-mchl50f94f8f/mac">Control Center</a>, <a href="https://support.apple.com/guide/mac-help/search-with-spotlight-mchlp1008/mac">Spotlight</a>, <a href="https://support.apple.com/guide/mac-help/view-and-edit-files-with-quick-look-mh14119/mac">Quick Look</a>, <a href="https://support.apple.com/guide/mac-help/take-a-screenshot-mh26782/mac">chụp màn hình</a>, <a href="https://support.apple.com/guide/mac-help/get-notifications-mchl2fb1258f/mac">Trung tâm thông báo</a></li>
+</ul>
+</main>
+<script>
+// [tính năng, trên macOS, trên Quantum, mức 3|2|1|0|"x", còn thiếu / khác, file, nguồn G|N|K]
+const D=[
+["Thanh menu",[
+["Menu hệ thống (logo)","Giới thiệu máy, cài đặt, buộc thoát, ngủ, khởi động lại, tắt, khoá, đăng xuất","Đủ các mục trên, thêm đổi hình nền",3,"","modules/bar/MacBar.qml","K"],
+["Menu của app","Mỗi app đưa menu thật của nó lên thanh","Tên app và menu Tệp, Sửa, Xem, Cửa sổ, Trợ giúp chung cho mọi app; mỗi mục gửi phím tắt tới cửa sổ",1,"Không có mục riêng của app, không biết mục nào đang bị vô hiệu","modules/bar/MacBar.qml","K"],
+["Rê chuột để chuyển menu","Đang mở một menu, rê sang tên khác là đổi","Có",3,"","modules/bar/MacMenu.qml","K"],
+["Icon trạng thái","Pin, Wi-Fi, Spotlight, Control Center","Pin có %, thông báo, Wi-Fi, tìm kiếm, Control Center, có bảng thông tin khi rê chuột",3,"","modules/bar/Status.qml","K"],
+["Ngày giờ mở Trung tâm thông báo","Bấm ngày giờ","Có, thêm phím Super+N",3,"","modules/bar/Clock.qml","G"],
+["Icon của app bên thứ ba","App đặt icon trên thanh menu","Khay hệ thống cho app có hỗ trợ",2,"Không sắp xếp lại được","modules/bar/Tray.qml","K"],
+["Tự ẩn thanh menu","Ẩn riêng, hiện khi đưa chuột lên mép","Ẩn cùng lúc với dock, hiện khi đưa chuột tới mép",2,"Chưa ẩn riêng thanh menu","modules/bar/Bar.qml","K"],
+["Live Activities","Đang phát, FaceTime, AirDrop, hẹn giờ và app Mac hiện ngay trên thanh menu","Chỉ có đồng hồ khi đang quay màn hình",1,"Chưa có nhạc, hẹn giờ, chuyển file","modules/bar/RecordIndicator.qml","N"],
+["Đèn báo riêng tư","Chấm cam cho micro, xanh cho camera, tím cho ghi âm hệ thống, mũi tên cho vị trí","Chấm đỏ khi quay màn hình; đèn micro có code nhưng đang tắt",1,"Chưa báo camera, vị trí và app khác dùng micro","modules/bar/MicIndicator.qml","G"]]],
+["Dock",[
+["Phóng to khi rê chuột","Bật tắt và chỉnh cỡ","Có, phóng theo khoảng cách chuột, mượt",3,"","modules/bar/Taskbar.qml","G"],
+["Vị trí và kích thước","Trái, dưới, phải; thanh trượt cỡ; kéo vạch chia để đổi cỡ","Trái, dưới, phải và cả trên; chỉnh cỡ trong Cài đặt",2,"Chưa kéo vạch chia để đổi cỡ","modules/personalize/DesktopDockPage.qml","G"],
+["Tự ẩn","Ẩn và hiện khi chạm mép","Có",3,"","modules/bar/Dock.qml","G"],
+["Ghim, sắp xếp, kéo ra để bỏ","Kéo icon để đổi chỗ, kéo ra ngoài để gỡ","Có cả ba; Finder cố định như macOS",3,"","modules/bar/Taskbar.qml","G"],
+["Icon nảy khi mở app và chấm app đang mở","Hai tuỳ chọn riêng","Có cả hai, bật tắt được",3,"","modules/bar/DockButton.qml","G"],
+["Stack thư mục","Quạt, lưới, danh sách; xếp theo ngày, tên, loại","Dạng quạt có ảnh thu nhỏ; danh sách khi dock nằm dọc",2,"Chưa có dạng lưới và đổi cách sắp xếp","modules/bar/StackPopup.qml","K"],
+["Thả file lên icon app để mở","Kéo file vào app","Thả file lên dock thì ghim file",0,"Hành vi khác hẳn","modules/bar/Dock.qml","G"],
+["Hiệu ứng thu nhỏ","Genie hoặc thu nhỏ đều","Có cả hai, genie cong bằng shader",3,"","modules/effects/GenieFx.qml","G"],
+["Thu nhỏ vào icon app","Tuỳ chọn","Cửa sổ thu nhỏ luôn nằm riêng ở cuối dock",0,"Chưa có tuỳ chọn","modules/bar/Taskbar.qml","G"],
+["App gần đây và gợi ý","Tối đa 3 app chưa ghim","Không có",0,"","modules/bar/Taskbar.qml","G"],
+["Menu chuột phải","Cửa sổ, file gần đây, tuỳ chọn, buộc thoát","Cửa sổ mới, ghim, ẩn, thoát",2,"Chưa có file gần đây và buộc thoát trong menu dock","modules/bar/Dock.qml","G"],
+["Huy hiệu số đỏ","Số thông báo chưa đọc trên icon","Không có",0,"","modules/bar/DockButton.qml","G"],
+["Thùng rác","Đổi hình khi có rác, dọn ngay từ dock","Có icon và trạng thái, bấm để mở",2,"Dọn rác nằm trong Cài đặt, chưa có ở dock","modules/bar/TrashButton.qml","K"],
+["Điều khiển dock bằng phím","Fn-Control-F3 rồi dùng mũi tên","Không có",0,"","modules/bar/Dock.qml","G"]]],
+["Cửa sổ và không gian làm việc",[
+["Nút đỏ, vàng, xanh","Góc trái: đóng, thu nhỏ, toàn màn hình","Có cho app thường và app tự vẽ tiêu đề",2,"App tự vẽ tiêu đề phải nằm trong danh sách; nút xanh đổi cỡ thay vì toàn màn hình","config/hypr/hyprlands/titlebar.lua","K"],
+["Bấm đúp thanh tiêu đề","Lấp đầy, thu phóng, thu nhỏ hoặc không làm gì","Lấp đầy, thu nhỏ hoặc không làm gì",3,"","config/hypr/hyprlands/dblclick.lua","G"],
+["Mission Control","Trải mọi cửa sổ, thanh Spaces ở trên, kéo cửa sổ sang Space khác","Có, hình cửa sổ trực tiếp, thêm Space bằng nút +",3,"","modules/overview/Overview.qml","G"],
+["Spaces","Chuyển bằng vuốt hoặc phím","Vuốt 4 ngón, Super+số",2,"Chưa kéo để đổi thứ tự Space","config/hypr/hyprlands/misc.lua","G"],
+["App Exposé","Chỉ hiện cửa sổ của app đang dùng","Super+` chuyển lần lượt giữa các cửa sổ cùng app",1,"Chưa có màn hình trải riêng một app","config/hypr/variable.lua","G"],
+["Hiện màn hình nền","Bấm hình nền để đẩy cửa sổ ra","Có ẩn app khác và hiện tất cả",1,"Chưa có thao tác hiện desktop một chạm","config/hypr/hyprlands/minimize.lua","G"],
+["Chuyển app (Cmd-Tab)","Chuyển giữa các app","Alt+Tab có hình trực tiếp, theo thứ tự dùng gần đây",2,"Chuyển theo cửa sổ và chỉ trong Space hiện tại, không theo app","modules/switcher/Switcher.qml","K"],
+["Stage Manager","App gần đây bên trái, cửa sổ chính ở giữa, gom nhiều app","Có cột bên trái nghiêng 3D, bấm để đổi",2,"Chưa gom nhóm app; hình thu nhỏ là ảnh chụp, không trực tiếp","modules/stage/StageManager.qml","G"],
+["Xếp cửa sổ nửa và góc","Kéo tới mép hoặc phím tắt","Kéo tới mép hoặc góc, Super+mũi tên",3,"","config/hypr/hyprlands/snap.lua","G"],
+["Kéo lên thanh menu để lấp đầy","Có","Mép trên chỉ chia nửa trên",0,"","config/hypr/hyprlands/snap.lua","G"],
+["Bố cục nhiều cửa sổ","Trái và phải, bốn góc, một nửa kèm hai góc","Hai cửa sổ cạnh nhau, có bảng chọn cửa sổ thứ hai",2,"Chưa có bố cục ba và bốn cửa sổ một lần bấm","config/hypr/hyprlands/snap.lua","G"],
+["Menu xếp khi rê nút xanh","Hiện các bố cục","Không có",0,"","config/hypr/hyprlands/titlebar.lua","G"],
+["Ẩn app, ẩn app khác","Cmd-H, Option-Cmd-H","Có trong menu app",3,"","config/hypr/hyprlands/minimize.lua","K"],
+["Góc nóng","Gán hành động cho 4 góc, thêm phím giữ","4 góc, 6 hành động",2,"Chưa có phím giữ, ghi chú nhanh, hiện desktop","modules/desktop/HotCorners.qml","G"],
+["Cử chỉ trackpad","Vuốt 3 và 4 ngón, theo ngón tay","Vuốt lên, xuống, ngang bằng 3 và 4 ngón",2,"Mission Control và Launchpad không chạy theo ngón tay","config/hypr/hyprlands/misc.lua","K"],
+["Nhớ vị trí cửa sổ theo màn hình","Giữ bố cục khi cắm lại màn hình ngoài","Không thấy trong code",0,"","config/hypr/hyprlands/rules.lua","N"]]],
+["Spotlight và mở app",[
+["Tìm app","Gõ là ra","Có, tìm theo tên chuẩn hoá",3,"","modules/launcher/Spotlight.qml","G"],
+["Tìm file","Toàn máy, có nội dung file","Theo tên trong thư mục cá nhân, 5 kết quả",1,"Không tìm trong nội dung, không lọc theo loại","modules/launcher/Spotlight.qml","G"],
+["Tính toán","Biểu thức, phần trăm, căn","Có, thêm lượng giác và logarit",3,"","modules/launcher/calc.js","G"],
+["Đổi đơn vị","Nhiệt độ, độ dài, khối lượng, tiền tệ","Có, trừ tiền tệ",2,"Chưa đổi tiền tệ","modules/launcher/calc.js","G"],
+["Lịch sử clipboard","Tìm lại chữ và file đã copy","Có bảng riêng, tìm kiếm, cả ảnh",3,"Mở bằng nút hoặc Super+Shift+V","modules/launcher/ClipboardHistory.qml","G"],
+["Tra từ điển","Hiện nghĩa ngay","Không có",0,"","modules/launcher/Spotlight.qml","G"],
+["Thao tác nhanh (Actions)","Chọn kết quả, nhấn Tab để gửi tin, tạo ghi chú","Nút Actions chỉ mở Mission Control",0,"Chưa có thao tác thật","modules/launcher/Spotlight.qml","G"],
+["Quick Look trong kết quả","Nhấn Space","Không có",0,"","modules/launcher/Spotlight.qml","G"],
+["Nhớ tìm kiếm trước, dời cửa sổ","Mũi tên lên; kéo để đổi chỗ","Không có",0,"","modules/launcher/Spotlight.qml","G"],
+["Màn hình Apps","Lưới app, nhóm theo loại, gợi ý","Có, đủ tìm kiếm, nhóm và app hay dùng",3,"","modules/launcher/AppsPopup.qml","K"],
+["Launchpad kiểu cũ","Toàn màn hình, nhiều trang, thư mục","Có trang, tìm kiếm, kéo thả",2,"Chưa có thư mục. macOS đã thay Launchpad bằng Apps","modules/launchpad/Launchpad.qml","K"],
+["Bảng emoji","Ctrl-Cmd-Space","Super+Ctrl+Space mở GNOME Characters",2,"App ngoài, không chèn tại con trỏ","config/hypr/variable.lua","K"]]],
+["Control Center",[
+["Wi-Fi","Bật tắt, chọn mạng","Có, nhập mật khẩu ngay trong bảng",3,"","modules/controlcenter/WifiView.qml","G"],
+["Bluetooth","Bật tắt, chọn thiết bị","Có, menu riêng",3,"","modules/controlcenter/BluetoothPopup.qml","G"],
+["Âm thanh","Thanh trượt, chọn đầu ra","Có",3,"","modules/controlcenter/CcSoundModule.qml","G"],
+["Độ sáng","Thanh trượt","Có",3,"","modules/controlcenter/CcSliderModule.qml","K"],
+["Đang phát","Tên bài, điều khiển","Có, theo chuẩn MPRIS",3,"","modules/controlcenter/ControlCenter.qml","G"],
+["Tập trung","Nhiều chế độ, lịch, người và app được phép","Chỉ có Không làm phiền bật hoặc tắt",1,"Chưa có chế độ, lịch, ngoại lệ theo app","services/Notifs.qml","G"],
+["Tuỳ chỉnh bố cục","Thêm, bớt, kéo, đổi cỡ, đưa lên thanh menu","Bố cục cố định",0,"","modules/controlcenter/ControlCenter.qml","G"],
+["Night Shift và chế độ tối","Nút bật tắt","Có cả hai",3,"","modules/controlcenter/ControlCenter.qml","K"],
+["AirPlay, phản chiếu màn hình","Gửi màn hình không dây","Nhân đôi màn hình có dây trong Cài đặt",0,"Chưa có không dây","modules/personalize/DisplayPage.qml","G"]]],
+["Thông báo và widget",[
+["Thông báo nổi","Góc phải trên, vuốt để bỏ","Có, kéo để bỏ, dừng đếm khi rê chuột",3,"","modules/notifications/Popups.qml","K"],
+["Trung tâm thông báo","Danh sách kèm widget","Danh sách, lịch và thời tiết",2,"Widget cố định; danh sách mất khi khởi động lại shell","modules/notifications/NotifCenter.qml","G"],
+["Gom theo app","Xếp chồng, mở ra, xoá cả nhóm","Chỉ gom trên màn hình khoá",1,"Trung tâm thông báo chưa gom","modules/lock/cards/NotifsCard.qml","G"],
+["Nút hành động","Trả lời, báo lại","Có nút do app gửi",2,"Chưa trả lời trực tiếp bằng chữ","modules/notifications/NotifCard.qml","G"],
+["Cài đặt theo app","Cho phép, kiểu hiện, âm thanh","Bật tắt từng app",2,"Chưa chọn kiểu và âm riêng","modules/personalize/NotificationsPage.qml","G"],
+["Tóm tắt thông báo bằng AI","Apple Intelligence","Không có",0,"","modules/notifications/NotifCenter.qml","N"],
+["Widget trên desktop","Thư viện lớn, nhiều cỡ, app thứ ba","5 widget: lịch, thời tiết, pin, nhạc, hệ thống; có thư viện và chế độ sửa",2,"Chưa đổi cỡ, chưa có widget của app khác","modules/desktop/DesktopWidgets.qml","G"],
+["Lịch có sự kiện","Hiện sự kiện sắp tới","Lịch tháng và ngày âm",1,"Không đọc sự kiện","modules/desktop/CalendarWidget.qml","K"],
+["Thời tiết","Hiện tại, theo giờ, nhiều ngày","Hiện tại, cảm giác, cao và thấp trong ngày",1,"Chưa có dự báo theo giờ và nhiều ngày","services/Weather.qml","K"]]],
+["Desktop, file và Quick Look",[
+["Icon trên desktop","Chọn nhiều, kéo thả, đổi tên, dán","Có đủ, khoanh chọn, kéo vào thư mục",3,"","modules/desktop/Desktop.qml","K"],
+["Stacks trên desktop","Tự gom file theo loại","Chỉ sắp xếp icon",0,"","modules/desktop/Desktop.qml","K"],
+["Hình nền tĩnh và động","Ảnh, cảnh quay, đổi theo giờ","Ảnh, video, nền động riêng; tự dừng khi không cần",2,"Chưa đổi theo giờ, chưa chọn riêng từng màn hình","modules/Background.qml","K"],
+["Finder","Cột, thư viện ảnh, thẻ màu, thư mục thông minh","Dùng Thunar, kèm mở terminal và Quick Look",1,"App ngoài, giao diện và tính năng khác","config/Thunar/uca.xml","K"],
+["Quick Look: mở nhanh","Nhấn Space","Có trên desktop, Thunar, dock",3,"","modules/preview/Preview.qml","G"],
+["Quick Look: định dạng","Ảnh, video, PDF, tài liệu, Markdown","Ảnh và video",1,"Chưa có PDF, văn bản, âm thanh; video không có tiếng","modules/preview/Preview.qml","G"],
+["Quick Look: công cụ","Phóng to, xoay, cắt, đánh dấu, chuyển file","Toàn màn hình và mở thư mục chứa",1,"Chưa có các công cụ còn lại","modules/preview/Preview.qml","G"],
+["Gợi ý tên file theo nội dung","Finder đề xuất","Không có",0,"","modules/desktop/Desktop.qml","N"]]],
+["Chụp và quay màn hình",[
+["Chụp toàn màn hình và vùng","⇧⌘3, ⇧⌘4","Print, Super+S; tự copy",3,"","config/hypr/scripts/screenshot-region.sh","G"],
+["Chụp một cửa sổ","Nhấn Space rồi bấm cửa sổ","Phải tự khoanh vùng",0,"","config/hypr/scripts/screenshot-region.sh","G"],
+["Ảnh thu nhỏ nổi","Hiện ở góc, bấm để sửa","Có, giữ 8 giây, nút copy và mở thư mục",3,"Chưa kéo thẳng vào app khác","modules/screenshot/Screenshot.qml","G"],
+["Đánh dấu","Vẽ, hình, chữ, chữ ký, cắt","Tròn, chữ nhật, mũi tên, bút, tô sáng, chữ, hoàn tác",2,"Chưa có cắt và chữ ký","modules/screenshot/Annotator.qml","K"],
+["Quay màn hình","Toàn màn, cửa sổ, vùng; chọn micro","Toàn màn, vùng, có tiếng hệ thống",2,"Chưa quay một cửa sổ, chưa thu micro","config/hypr/scripts/screen-record.sh","G"],
+["Bảng công cụ ⇧⌘5","Hẹn giờ, nơi lưu, con trỏ, HDR","Không có",0,"","config/hypr/scripts/screenshot-region.sh","G"],
+["Live Text","Chọn chữ ngay trong ảnh","Khoanh vùng rồi nhận chữ Việt và Anh, copy",2,"Không chọn trực tiếp trên ảnh","config/hypr/scripts/ocr-region.sh","K"]]],
+["Khoá, đăng nhập, nguồn",[
+["Màn hình khoá","Đồng hồ lớn, ảnh, mật khẩu, thông báo","Có, thêm thẻ thời tiết, nhạc, hệ thống, lịch",2,"Bố cục riêng, không giống hình thức của macOS","modules/lock/LockSurface.qml","K"],
+["Ẩn nội dung thông báo khi khoá","Luôn, khi mở khoá, không bao giờ","Luôn hoặc khi mở khoá",3,"","modules/personalize/NotificationsPage.qml","K"],
+["Touch ID","Mở khoá bằng vân tay","Chỉ mật khẩu",0,"Có thể thêm trên máy có đầu đọc vân tay","pam/password.conf","K"],
+["Mở khoá bằng Apple Watch","Có","Không",  "x","Cần Apple Watch","","K"],
+["Tự khoá, tắt màn hình, ngủ","Đặt thời gian","Có, khoá trước khi ngủ",3,"","modules/personalize/LockPage.qml","K"],
+["Screensaver","Nhiều kiểu, cảnh quay trên không","Một kiểu mưa ký tự, không bật khi xem video",1,"Chỉ một kiểu","modules/screensaver/Screensaver.qml","K"],
+["Màn hình đăng nhập","Đồ hoạ, chọn người dùng","tuigreet dạng chữ, phải tự chọn cài",1,"Chưa có giao diện đồ hoạ","install.sh","K"],
+["HUD âm lượng và độ sáng","Hiện khi nhấn phím","Có, dạng viên thuốc chia nấc",3,"","modules/osd/Osd.qml","K"],
+["Mở app khi đăng nhập","Danh sách app","Có",3,"","modules/personalize/LoginItemsPage.qml","K"]]],
+["Giao diện",[
+["Liquid Glass","Kính mờ toàn hệ thống","Kính mờ cho bar, dock, bảng, menu",2,"Không khúc xạ như kính thật; app ngoài không theo","components/Glass.qml","N"],
+["Chỉnh độ trong của kính","Thanh trượt từ rất trong tới đậm","Bật tắt kính theo từng phần; có độ mờ trong cấu hình",1,"Chưa có một thanh trượt chung như macOS 27","modules/personalize/AppearancePage.qml","N"],
+["Sáng, tối, tự động","Theo giờ mặt trời","Có, theo giờ tự đặt",3,"","modules/personalize/AppearancePage.qml","K"],
+["Màu nhấn","Bảng màu và nhiều màu","Có, lấy cả màu từ hình nền",3,"","modules/personalize/AppearancePage.qml","K"],
+["Kiểu icon","Mặc định, tối, trong, nhuộm màu","Đổi bộ icon",1,"Không nhuộm màu hay làm trong","services/Icons.qml","N"],
+["Âm thanh hệ thống","Âm cảnh báo, âm giao diện","Có, chọn gói và âm lượng",3,"","modules/personalize/SoundsPage.qml","K"]]],
+["Cài đặt hệ thống",[
+["Khung Cài đặt","Thanh bên, tìm kiếm, tài khoản ở đầu","Có, bố cục rất sát",3,"","modules/personalize/PersonalizeSidebar.qml","K"],
+["Màn hình","Độ phân giải, tần số, vị trí, nhân đôi, Night Shift","Có đủ, tự hoàn tác sau khi đổi",3,"Chưa kéo thả sơ đồ màn hình","modules/personalize/DisplayPage.qml","K"],
+["Pin","Tình trạng, biểu đồ, tiết kiệm, giới hạn sạc","Có; giới hạn sạc cho máy Lenovo IdeaPad",3,"","modules/personalize/BatteryPage.qml","K"],
+["Trackpad và chuột","Tốc độ, cuộn tự nhiên, bấm phụ","Có đủ các mục chính",3,"Cử chỉ chỉ xem, chưa đổi được","modules/personalize/TrackpadPage.qml","K"],
+["Bàn phím","Tốc độ lặp, nguồn nhập, sửa phím tắt, đổi phím bổ trợ","Tốc độ, đèn phím, bộ gõ; phím tắt chỉ xem",2,"Chưa sửa phím tắt trong giao diện","modules/personalize/KeyboardPage.qml","K"],
+["Dung lượng","Phân loại, gợi ý dọn","Có, dọn rác và cache gói",3,"","modules/personalize/StoragePage.qml","K"],
+["Cập nhật phần mềm","Tự kiểm tra, cài, khởi động lại","Có, chọn từng gói, nhắc khởi động lại",3,"","modules/personalize/SoftwareUpdatePage.qml","K"],
+["Người dùng","Tạo, xoá, khách, ảnh","Danh sách, ảnh; tạo và đổi mật khẩu qua terminal",1,"Chưa làm trọn trong giao diện","modules/personalize/UsersPage.qml","K"],
+["Thời gian sử dụng","Theo app, giới hạn, lịch, kiểm soát trẻ em","Thống kê theo app",1,"Chưa có giới hạn và lịch","modules/personalize/ScreenTimePage.qml","N"],
+["Quyền riêng tư","Cấp quyền theo app: camera, micro, file, vị trí","Xem app dùng micro, trạng thái mã hoá, xoá lịch sử",1,"Không cấp hay chặn quyền theo app","modules/personalize/PrivacyPage.qml","N"],
+["VPN, tường lửa, máy in","Mỗi mục một trang","Không có",0,"README cũng ghi là chưa có","README.md","K"],
+["Chia sẻ","Màn hình, file, SSH, máy in","SSH, LocalSend, KDE Connect",2,"Chưa chia sẻ màn hình và máy in","modules/personalize/SharingPage.qml","K"],
+["Time Machine","Sao lưu theo giờ, duyệt theo thời gian","Mỗi ngày bằng rsync, chỉ lưu phần thay đổi",2,"Chưa có màn hình duyệt và khôi phục","services/Backup.qml","K"]]],
+["Trợ năng",[
+["Thu phóng màn hình","Phím hoặc cuộn","Super+Alt+= và -",3,"","modules/personalize/AccessibilityPage.qml","K"],
+["VoiceOver","Đọc màn hình, mô tả ảnh","Bật Orca",1,"Chính shell chưa thấy khai báo cho trình đọc màn hình","modules/personalize/AccessibilityPage.qml","N"],
+["Giảm chuyển động, giảm trong suốt, thang xám","Tuỳ chọn riêng","Có cả ba, thêm cỡ chữ và con trỏ",3,"","modules/personalize/AccessibilityPage.qml","K"],
+["Phụ đề tự động","Tạo và dịch phụ đề cho mọi video","Không có",0,"","","N"],
+["Điều khiển bằng giọng nói","Điều khiển toàn máy","Trợ lý có code nhưng đang tắt",0,"","apps/assistant/voiced.py","K"]]],
+["Siri và Apple Intelligence",[
+["Siri AI","Hỏi đáp, hiểu ngữ cảnh, làm việc trong app","Trợ lý tiếng Việt dùng Claude, điều khiển máy; đang tắt trong shell.qml",1,"Cần bật lại; không đọc dữ liệu cá nhân","services/Assistant.qml","N"],
+["Visual Intelligence","Khoanh vùng màn hình để hỏi","Chỉ nhận chữ trong vùng",0,"","config/hypr/scripts/ocr-region.sh","N"],
+["Viết cùng Siri","Soạn và góp ý ở mọi ô nhập","Không có",0,"","","N"],
+["Shortcuts","Ghép thao tác, mô tả bằng lời để tạo","Không có; IPC cho script tự viết",0,"","shell.qml","N"]]],
+["Hệ sinh thái và app hệ thống",[
+["AirDrop","Gửi file tới máy gần","LocalSend và gửi qua Bluetooth",2,"App ngoài, máy kia phải cài LocalSend","modules/personalize/SharingPage.qml","N"],
+["iPhone Mirroring, Handoff","Dùng iPhone trên Mac, làm tiếp việc","KDE Connect cho thông báo, clipboard, file",1,"Không phản chiếu điện thoại","modules/personalize/SharingPage.qml","N"],
+["iCloud, Apple Pay, FaceTime","Dịch vụ Apple","Không có","x","Dịch vụ riêng của Apple","","K"],
+["Universal Control, Sidecar","Dùng chung chuột, iPad làm màn hình phụ","Không có","x","Cần thiết bị Apple","","K"],
+["App Mật khẩu","Lưu, tự điền, cảnh báo mật khẩu yếu","Không có",0,"","","N"],
+["App Store","Tìm, cài, cập nhật","Quantum Store cho gói Arch",2,"Kho và cách duyệt khác","apps/store/shell.qml","K"],
+["Activity Monitor","CPU, bộ nhớ, năng lượng, đĩa, mạng","Đủ 5 thẻ, thêm thẻ tab trình duyệt",3,"","modules/activitymonitor/ActivityMonitor.qml","K"],
+["Giới thiệu máy","Thông tin phần cứng","Có, copy được",3,"","modules/about/About.qml","K"]]]
+];
+const X=[
+["Mochi và 5 linh vật khác","Đi quanh desktop, phản ứng theo CPU, pin, thời tiết","modules/buddy/Buddy.qml"],
+["Mức dùng Claude Code trên thanh menu","Ngữ cảnh, giới hạn 5 giờ và 7 ngày","modules/bar/ClaudeMeter.qml"],
+["CPU, RAM, nhiệt độ, tốc độ mạng trên thanh menu","macOS cần app ngoài","modules/bar/SysMonitor.qml"],
+["Ưu tiên băng thông theo app","Cần cài netprio","modules/personalize/BandwidthPage.qml"],
+["Bảng chọn cửa sổ thứ hai khi chia đôi","Giống Snap Assist của Windows","modules/switcher/Switcher.qml"],
+["Dock ở mép trên, kiểu thanh tác vụ","Nhiều hình dạng hơn macOS","modules/personalize/DesktopDockPage.qml"],
+["Hình nền video tự chọn","Dùng file mp4, webm, mkv","services/Wallpaper.qml"],
+["Âm lịch trong widget lịch","Hiện ngay trên desktop","modules/desktop/lunar.js"],
+["Chỉnh tương phản, bão hoà màn hình","Áp bằng shader","modules/personalize/DisplayPage.qml"],
+["AgentHQ, AgentViz, VPS, Quantum Learn","App riêng đi kèm","apps/"]
+];
+const V={3:100,2:75,1:40,0:0},L={3:"Giống",2:"Gần giống",1:"Một phần",0:"Chưa có",x:"Không tính"},S={G:"Hướng dẫn Apple",N:"macOS 27",K:"Kiến thức chung"};
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const stat=r=>{const a=r.filter(x=>x[3]!=="x"),c=[0,0,0,0];a.forEach(x=>c[x[3]]++);return{n:a.length,c,p:a.reduce((s,x)=>s+V[x[3]],0)/a.length}};
+const stack=c=>[3,2,1,0].filter(i=>c[i]).map(i=>`<i class="s${i}" style="flex:${c[i]}" title="${L[i]}: ${c[i]}"></i>`).join("");
+const rows=D.flatMap(g=>g[1]),t=stat(rows);
+$("pct").textContent=Math.round(t.p)+"%";
+$("cnt").textContent=`${t.n} tính năng được chấm: ${t.c[3]} giống, ${t.c[2]} gần giống, ${t.c[1]} một phần, ${t.c[0]} chưa có. ${rows.length-t.n} mục không tính.`;
+$("all").innerHTML=stack(t.c);
+$("sum").innerHTML=D.map(g=>[g[0],stat(g[1])]).sort((a,b)=>b[1].p-a[1].p).map(([n,s])=>`<tr><td>${n}</td><td class="num"><strong>${Math.round(s.p)}%</strong></td><td><div class="stack">${stack(s.c)}</div></td>${[3,2,1,0].map(i=>`<td class="num">${s.c[i]}</td>`).join("")}</tr>`).join("");
+$("extra").innerHTML=X.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td><code>${x[2]}</code></td></tr>`).join("");
+$("fg").innerHTML+=D.map((g,i)=>`<option value="${i}">${g[0]}</option>`).join("");
+function draw(){const q=$("q").value.trim().toLowerCase(),fg=$("fg").value,fl=$("fl").value;let n=0;
+$("list").innerHTML=D.map((g,i)=>{if(fg!==""&&+fg!==i)return"";const r=g[1].filter(x=>(!fl||String(x[3])===fl)&&(!q||x.join(" ").toLowerCase().includes(q)));n+=r.length;if(!r.length)return"";
+return`<h2>${g[0]}</h2><div class="scroll"><table class="feat"><thead><tr><th>Tính năng</th><th>Trên macOS</th><th>Trên Quantum</th><th>Mức giống</th><th>Còn thiếu hoặc khác</th></tr></thead><tbody>${r.map(x=>`<tr><td><strong>${esc(x[0])}</strong></td><td>${esc(x[1])}<span class="src">${S[x[6]]}</span></td><td>${esc(x[2])}${x[5]?`<span class="src"><code>${x[5]}</code></span>`:""}</td><td><span class="lv l${x[3]}">${L[x[3]]}</span></td><td>${esc(x[4])||'<span class="mute">Không có điểm đáng kể</span>'}</td></tr>`).join("")}</tbody></table></div>`}).join("");
+$("shown").textContent=n?`Đang hiện ${n} tính năng.`:"Không có tính năng nào khớp bộ lọc."}
+for(const i of["q","fg","fl"])$(i).addEventListener("input",draw);draw();
+</script>
+</body>
+</html>
