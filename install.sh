@@ -58,7 +58,7 @@ PKGS=(
   qt6-declarative qt6-5compat qt6-multimedia qt6-quick3d qt6-svg qt6-wayland qt6-shadertools
   # âm thanh, mạng, bluetooth, nguồn
   pipewire pipewire-pulse pipewire-alsa wireplumber libpulse swh-plugins   # swh: limiter cho sink Boost/Mono
-  networkmanager nm-connection-editor bluez bluez-utils blueman
+  iwd bluez bluez-utils blueman
   upower power-profiles-daemon brightnessctl
   # trợ lý phát nhạc theo tên bài (mpv-mpris: để tạm dừng, chuyển bài)
   mpv mpv-mpris yt-dlp
@@ -66,7 +66,7 @@ PKGS=(
   kitty cliphist wl-clipboard grim slurp playerctl libnotify jq curl git python
   nodejs   # backend của Quantum Learn (chạy shell mô phỏng của khoá học)
   pacman-contrib fastfetch ffmpeg xdg-utils
-  rust   # build backend rust/ (quantum-helper)
+  rust   # build backend rust/ (quantum-helper, quantumd, quantumctl)
   # ứng dụng + font
   fish eza starship zoxide direnv swappy thunar exo xdg-user-dirs
   # thiếu trước đây: XWayland (app X11), ssh-agent (fish dùng), driver GPU/vulkan, Thunar (mount/ảnh thu nhỏ/nén), font có icon cho eza
@@ -109,16 +109,43 @@ else
 fi
 
 # ---------- backend Rust ----------
-c "Build quantum-helper (Rust)"
+c "Build backend Rust, cài vào ~/.local/lib/quantum và bật quantumd"
 if command -v cargo >/dev/null || ((DRY)); then
-  run cargo build --release --manifest-path "$REPO/rust/Cargo.toml" || w "Build Rust lỗi - shell tạm dùng script Python."
+  RUST_ARGS=(); ((DRY)) && RUST_ARGS=(--dry-run)
+  "$REPO/scripts/rust-install.sh" "${RUST_ARGS[@]}" || w "Build hoặc cài backend Rust lỗi - shell tạm dùng script Python, riêng Wi-Fi và số đo CPU, RAM, mạng sẽ không hoạt động."
 else
-  w "Không có cargo - shell tạm dùng script Python."
+  w "Không có cargo - shell tạm dùng script Python, riêng Wi-Fi và số đo CPU, RAM, mạng sẽ không hoạt động."
 fi
 
 # ---------- dịch vụ systemd ----------
-c "Bật dịch vụ: NetworkManager, bluetooth, upower, power-profiles-daemon"
-for s in NetworkManager bluetooth upower power-profiles-daemon; do
+# Wi-Fi do iwd quản lý (services/Net.qml), IP do systemd-networkd cấp, DNS do systemd-resolved.
+# Chỉ được một trình quản lý giữ card Wi-Fi: máy đang dùng NetworkManager thì chuyển ở lần khởi
+# động sau (không --now) để không rớt mạng giữa lúc cài.
+c "Mạng: iwd + systemd-networkd + systemd-resolved"
+if ! grep -qsE '^(Type=wlan|Name=wl)' /etc/systemd/network/*.network; then
+  if ((DRY)); then echo "  (dry-run) tạo /etc/systemd/network/25-quantum.network"
+  else printf '[Match]\nType=ether wlan\nKind=!*\n\n[Network]\nDHCP=yes\n' | sudo tee /etc/systemd/network/25-quantum.network >/dev/null; fi
+fi
+if systemctl is-active -q NetworkManager.service || systemctl is-enabled -q NetworkManager.service 2>/dev/null; then
+  NET_NOW=()
+  w "Đang dùng NetworkManager: sẽ chuyển sang iwd sau khi khởi động lại. Mật khẩu Wi-Fi đã lưu KHÔNG được chuyển, hãy nhập lại trong Cài đặt → Wi-Fi."
+else NET_NOW=(--now); fi
+NET_OK=1
+for s in iwd systemd-networkd systemd-resolved; do
+  run sudo systemctl enable "${NET_NOW[@]}" "$s.service" || { NET_OK=0; w "Không bật được $s.service (bị mask? sudo systemctl unmask $s.service)"; }
+done
+if ((NET_OK)); then
+  # chỉ tắt cái cũ khi cái mới đã bật được, tránh khởi động lại mà không có mạng
+  for s in NetworkManager wpa_supplicant; do
+    systemctl is-enabled -q "$s.service" 2>/dev/null && { run sudo systemctl disable "$s.service" || true; }
+  done
+  [[ "$(readlink /etc/resolv.conf)" == *systemd/resolve/* ]] || ((${#NET_NOW[@]} == 0)) \
+    || run sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+  ((${#NET_NOW[@]})) || w "Sau khi khởi động lại, nếu không phân giải được tên miền: sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf"
+fi
+
+c "Bật dịch vụ: bluetooth, upower, power-profiles-daemon"
+for s in bluetooth upower power-profiles-daemon; do
   run sudo systemctl enable --now "$s.service" || w "Không bật được $s.service"
 done
 run systemctl --user enable --now pipewire.service pipewire-pulse.service wireplumber.service || true
@@ -182,8 +209,8 @@ cmd_or_pkg() { command -v "$1" >/dev/null 2>&1 || have "$2"; }
 EXTRA_PKGS=(
   blueman                                  # bluetooth GUI (đã nằm trong gói chính, giữ để chắc chắn)
   fcitx5-im fcitx5-unikey                  # nhóm fcitx5 (fcitx5, configtool, gtk, qt) + bộ gõ Telex/VNI
-  htop btop pavucontrol networkmanager unzip
-  docker docker-compose                    # nmcli nằm trong networkmanager
+  htop btop pavucontrol unzip
+  docker docker-compose
   lazygit lazydocker
   archlinux-appstream-data libjxl          # Quantum Store: icon/ảnh/danh mục ứng dụng (+ djxl đổi icon .jxl sang PNG)
   hyprlauncher hyprshutdown                # Super+R / Super+M trong config (repo hoặc AUR)

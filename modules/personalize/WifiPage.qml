@@ -13,7 +13,7 @@ ColumnLayout {
     spacing: 16
 
     Component.onCompleted: Net.startScan()
-    Component.onDestruction: if (!Shell.wifiPage) Net.stopScanLater()
+    Component.onDestruction: if (!Shell.wifiPage) Net.stopScan()
 
     readonly property var current: Net.networks.find(n => n.connected) ?? null
 
@@ -31,6 +31,8 @@ ColumnLayout {
         return true;
     }
     function refreshLists(): void {
+        // rehacer las filas borraría la contraseña que se está escribiendo
+        if (Net.pendingSsid !== "" && Net.find(Net.pendingSsid)) return;
         const bySignal = (a, b) => Net.signalOf(b) - Net.signalOf(a);
         const all = Net.networks;
         const k = all.filter(n => n.known && !n.connected).sort(bySignal);
@@ -57,14 +59,17 @@ ColumnLayout {
     function loadInfo(): void { infoProc.running = true; }
     Process {
         id: infoProc
-        command: ["sh", "-c", "d=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2==\"wifi\"{print $1; exit}'); [ -n \"$d\" ] && nmcli -t -f IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR device show \"$d\""]
+        // clave:valor por línea; la interfaz va como argumento ($1)
+        command: ["sh", "-c", "ip -o addr show dev \"$1\" scope global | awk '{print ($3==\"inet\" ? \"ip\" : \"ip6\") \":\" $4}'; "
+            + "ip -4 route show default dev \"$1\" | awk '{print \"router:\" $3; exit}'; "
+            + "resolvectl dns \"$1\" | sed 's/^[^:]*: */dns:/'", "sh", Net.ifname]
         stdout: StdioCollector {
             onStreamFinished: {
                 const o = {};
                 for (const l of text.split("\n")) {
                     const i = l.indexOf(":");
                     if (i < 0) continue;
-                    const k = l.slice(0, i).replace(/\[\d+\]/, ""), v = l.slice(i + 1).replace(/\\:/g, ":");
+                    const k = l.slice(0, i), v = l.slice(i + 1);
                     if (!o[k]) o[k] = v; else o[k] += ", " + v;
                 }
                 page.info = o;
@@ -72,7 +77,7 @@ ColumnLayout {
         }
     }
     function forget(ssid: string): void {
-        Quickshell.execDetached(["nmcli", "connection", "delete", "id", ssid]);
+        Net.forget(ssid);
         page.details = false;
     }
 
@@ -99,10 +104,10 @@ ColumnLayout {
                 }
             }
         }
-        OptionRow { visible: page.details && !!page.current; title: I18n.t("Dirección IP"); Txt { text: (page.info["IP4.ADDRESS"] ?? "—"); color: Theme.fgMuted } }
-        OptionRow { visible: page.details && !!page.current; title: I18n.t("Router"); Txt { text: page.info["IP4.GATEWAY"] || "—"; color: Theme.fgMuted } }
-        OptionRow { visible: page.details && !!page.current; title: "DNS"; Txt { text: page.info["IP4.DNS"] || "—"; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 320) } }
-        OptionRow { visible: page.details && !!page.current; title: I18n.t("Dirección MAC"); Txt { text: page.info["GENERAL.HWADDR"] || "—"; color: Theme.fgMuted } }
+        OptionRow { visible: page.details && !!page.current; title: I18n.t("Dirección IP"); Txt { text: page.info.ip || "—"; color: Theme.fgMuted } }
+        OptionRow { visible: page.details && !!page.current; title: I18n.t("Router"); Txt { text: page.info.router || "—"; color: Theme.fgMuted } }
+        OptionRow { visible: page.details && !!page.current; title: "DNS"; Txt { text: page.info.dns || "—"; color: Theme.fgMuted; elide: Text.ElideRight; width: Math.min(implicitWidth, 320) } }
+        OptionRow { visible: page.details && !!page.current; title: I18n.t("Dirección MAC"); Txt { text: Net.device?.mac || "—"; color: Theme.fgMuted } }
         OptionRow {
             visible: page.details && !!page.current
             title: ""

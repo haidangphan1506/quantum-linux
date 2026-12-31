@@ -13,7 +13,7 @@ Singleton {
 
     // scope: "system" (systemctl), "user" (systemctl --user) o "proc" (pgrep -f match)
     readonly property var watched: [
-        { scope: "system", unit: "NetworkManager", label: I18n.t("Red (NetworkManager)"), icon: "network-error" },
+        { scope: "system", unit: "iwd", label: I18n.t("Red (iwd)"), icon: "network-error" },
         { scope: "system", unit: "bluetooth", label: I18n.t("Bluetooth"), icon: "bluetooth-disabled" },
         { scope: "user", unit: "pipewire", label: I18n.t("Audio (PipeWire)"), icon: "audio-card" },
         { scope: "user", unit: "wireplumber", label: I18n.t("Audio (WirePlumber)"), icon: "audio-card" },
