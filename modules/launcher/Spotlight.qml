@@ -5,7 +5,6 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 import qs.components
-import "calc.js" as Calc
 
 // Búsqueda estilo Spotlight (icono de búsqueda de la barra): una barra compacta
 // en el centro; los resultados aparecen debajo solo cuando se escribe algo.
@@ -36,16 +35,18 @@ PanelWindow {
     NumberAnimation { id: anim; target: win; property: "enter" }
 
     readonly property string query: input.text.trim()
+    property var appHits: []        // apps que encajan con la consulta (quantumd, asíncrono)
+    property var calcValue: null    // cálculo o conversión (quantumd, asíncrono)
     // Resultados: cálculo o conversión, apps, archivos de la carpeta personal y la web.
     // Cada uno: { name, sub, app (ícono de app) | symbol, run() }
     readonly property var results: {
         if (query === "") return [];
         const out = [];
-        const value = Calc.convert(query) ?? Calc.evaluate(query);
+        const value = calcValue;
         if (value !== null)
             out.push({ name: value, sub: I18n.t("Intro para copiar"), symbol: "calculate",
                        run: () => Quickshell.execDetached(["wl-copy", "--", value]) });
-        for (const app of Apps.search(query).slice(0, 5))
+        for (const app of appHits)
             out.push({ name: app.name, sub: "", app: app.icon, run: () => Apps.launch(app) });
         const home = Quickshell.env("HOME");
         for (const path of files) {
@@ -63,7 +64,14 @@ PanelWindow {
     // Archivos: fd con un pequeño retardo al escribir (el texto va como argumento, sin shell)
     property var files: []
     property string searched: ""
-    onQueryChanged: { files = []; fileDelay.restart(); }
+    onQueryChanged: {
+        files = [];
+        fileDelay.restart();
+        calcValue = null;
+        Apps.search(query, (r, q) => { if (q === query) appHits = r.slice(0, 5); });
+        const asked = query;
+        Daemon.call("info", "calc", { q: asked }, (r, err) => { if (asked === query) calcValue = err ? null : r; });
+    }
     Timer {
         id: fileDelay
         interval: 180

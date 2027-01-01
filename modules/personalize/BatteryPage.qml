@@ -34,7 +34,7 @@ ColumnLayout {
         return h > 0 ? h + " h " + m + " min" : m + " min";
     }
 
-    Component.onCompleted: { hist.running = true; sysProc.running = true; }
+    Component.onCompleted: { hist.running = true; page.readSys(); }
     Timer { interval: 120000; running: true; repeat: true; onTriggered: hist.running = true }
 
     Process {
@@ -50,24 +50,11 @@ ColumnLayout {
             }
         }
     }
-    Process {
-        id: sysProc
-        command: ["sh", "-c", `b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1)
-echo "cycles=$(cat $b/cycle_count 2>/dev/null)"
-echo "full=$(cat $b/energy_full 2>/dev/null || cat $b/charge_full 2>/dev/null)"
-echo "design=$(cat $b/energy_full_design 2>/dev/null || cat $b/charge_full_design 2>/dev/null)"
-echo "unit=$([ -e $b/energy_full ] && echo Wh || echo Ah)"
-c=$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | head -1)
-[ -n "$c" ] && echo "conservation=$(cat $c)" && echo "conservationPath=$c"`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const o = {};
-                for (const l of text.split("\n")) { const i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1).trim(); }
-                page.sys = o;
-            }
-        }
+    // Ciclos, capacidad y modo de conservación (quantumd, tema «info»)
+    function readSys(): void {
+        Daemon.call("info", "battery", null, (r, err) => { if (!err && r) page.sys = r; });
     }
-    Process { id: consProc; onExited: sysProc.running = true }
+    Process { id: consProc; onExited: page.readSys() }
 
     // nivel por hora (24 barras): el último valor conocido de cada hora
     readonly property var hours: {

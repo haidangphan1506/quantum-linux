@@ -40,16 +40,48 @@ fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64
 }
 
-/// `{{-60}}` → fecha ISO de hace 60 s; `{{=-60}}` → lo mismo en segundos.
+/// Inicio de la semana de uso como lo calcula quantum-claude: el último miércoles a las 04:00
+/// hora local (la de la pareja de tests: los dos leen la misma zona horaria del proceso).
+fn week_start(now: i64) -> i64 {
+    let local = |ts: i64| -> libc::tm {
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        let t = ts as libc::time_t;
+        unsafe { libc::localtime_r(&t, &mut tm) };
+        tm
+    };
+    let at_4 = |mut tm: libc::tm, days_back: i32| -> i64 {
+        tm.tm_mday -= days_back;
+        tm.tm_hour = 4;
+        tm.tm_min = 0;
+        tm.tm_sec = 0;
+        tm.tm_isdst = -1;
+        unsafe { libc::mktime(&mut tm) as i64 }
+    };
+    // día de reinicio de hoy; si aún no son las 04:00 se cuenta desde ayer
+    let mut day4 = at_4(local(now), 0);
+    if day4 > now {
+        day4 -= 86_400;
+    }
+    // tm_wday: domingo = 0; lunes = 0 en la cuenta de quantum-claude
+    let weekday = (local(day4).tm_wday + 6) % 7;
+    at_4(local(day4), (weekday - 2).rem_euclid(7))
+}
+
+/// `{{-60}}` → fecha ISO de hace 60 s; `{{=-60}}` → lo mismo en segundos;
+/// `{{W-3600}}` → una hora antes del inicio de la semana de uso (fecha ISO).
 fn fill(text: &str, now: i64) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some((before, after)) = rest.split_once("{{") {
         let (token, tail) = after.split_once("}}").unwrap();
         out.push_str(before);
-        match token.strip_prefix('=') {
-            Some(n) => out.push_str(&(now + n.parse::<i64>().unwrap()).to_string()),
-            None => out.push_str(&iso(now + token.parse::<i64>().unwrap())),
+        if let Some(n) = token.strip_prefix('W') {
+            out.push_str(&iso(week_start(now) + n.parse::<i64>().unwrap()));
+        } else {
+            match token.strip_prefix('=') {
+                Some(n) => out.push_str(&(now + n.parse::<i64>().unwrap()).to_string()),
+                None => out.push_str(&iso(now + token.parse::<i64>().unwrap())),
+            }
         }
         rest = tail;
     }
@@ -312,6 +344,13 @@ fn sysinfo() {
     BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
     let _ = child.kill();
     let _ = child.wait();
-    let want = serde_json::json!({"uptime": 12345, "load": ["0.50", "1.25", "2.00"], "cpuMhz": 2000});
-    assert_eq!(serde_json::from_str::<Value>(&line).unwrap(), want);
+    let got: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        (&got["uptime"], &got["load"], &got["cpuMhz"]),
+        (&12345.into(), &serde_json::json!(["0.50", "1.25", "2.00"]), &2000.into())
+    );
+    // brave tiene 4 procesos en los datos de prueba; la primera lectura no tiene CPU (hace falta una segunda)
+    assert_eq!((&got["apps"][0]["name"], &got["apps"][0]["count"]), (&"brave".into(), &4.into()));
+    assert!(got["procs"].as_array().is_some_and(|p| !p.is_empty() && p.len() <= 5));
+    assert!(second["disk"]["total"].as_i64().is_some_and(|t| t > 0));
 }

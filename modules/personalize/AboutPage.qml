@@ -13,40 +13,14 @@ ColumnLayout {
     spacing: 16
 
     property var info: ({})
-    Component.onCompleted: { SysInfo.active = true; probe.running = true; mons.running = true; }
+    Component.onCompleted: { SysInfo.active = true; page.loadInfo(); mons.running = true; }
     Component.onDestruction: SysInfo.active = false
 
-    Process {
-        id: probe
-        command: ["sh", "-c", `. /etc/os-release
-echo "os=$NAME"
-echo "osver=$VERSION_ID$BUILD_ID"
-echo "kernel=$(uname -r)"
-echo "host=$(uname -n)"
-# tên thương mại: Lenovo guarda el modelo en product_family/version (product_name es un código)
-fam=$(cat /sys/class/dmi/id/product_family 2>/dev/null); pv=$(cat /sys/class/dmi/id/product_version 2>/dev/null)
-pn=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
-case "$fam" in ""|"Default string"|"To be filled"*) fam="$pv";; esac
-case "$fam" in ""|"Default string"|"To be filled"*|"None") fam="$pn";; esac
-echo "model=$fam"
-echo "vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)"
-echo "year=$(cat /sys/class/dmi/id/bios_date 2>/dev/null | grep -o '[0-9]\\{4\\}$')"
-echo "chassis=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)"
-echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//; s/([^)]*)//g; s/ CPU//; s/ @.*//')"
-echo "ver=$(pacman -Q quantum-shell 2>/dev/null | cut -d' ' -f2)"
-echo "gpu=$(lspci -mm 2>/dev/null | grep -E '"(VGA|3D|Display)' | head -1 | awk -F'"' '{print $6}' | sed 's/\[//; s/\]//')"
-echo "user=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const o = {};
-                for (const l of text.split("\n")) {
-                    const i = l.indexOf("=");
-                    if (i > 0) o[l.slice(0, i)] = l.slice(i + 1).trim();
-                }
-                page.info = o;
-            }
-        }
+    // Datos fijos del equipo (quantumd, tema «info»; una vez al abrir)
+    function loadInfo(): void {
+        Daemon.call("info", "about", null, (r, err) => { if (!err && r) page.info = r; });
     }
+
 
     property var monitors: []
     Process {

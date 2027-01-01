@@ -10,7 +10,7 @@ ColumnLayout {
     id: page
     spacing: 16
 
-    Component.onCompleted: { Updates.check(); Updates.checkReboot(); }
+    Component.onCompleted: Updates.check()
 
     Group {
         OptionRow {

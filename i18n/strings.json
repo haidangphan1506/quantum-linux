@@ -1,8 +1,5 @@
-.pragma library
-// Ban dich cua Quantum Shell. Khoa = chuoi goc tieng Tay Ban Nha trong ma QML.
-// Tao boi i18n_extract.py; them chuoi moi: them vao ca en va vi.
-
-var en = {
+{
+  "en": {
     "Progreso total": "Total progress",
     "paquetes": "packages",
     "Lunar: %1/%2": "Lunar: %1/%2",
@@ -240,7 +237,7 @@ var en = {
     "Las ventanas se vuelven translúcidas (sin desenfoque). Se aplica a las que abras desde ahora; muy bajo puede costar leer.": "Windows become translucent (no blur). Applies to windows you open from now on; very low values can be hard to read.",
     "Descargando los íconos ": "Downloading icons ",
     "No se pudieron descargar los íconos ": "Could not download icons ",
-    "Hay ": "",
+    "Hay ": "There are ",
     "Eres el Asistente de Quantum Linux, una distribución basada en Arch Linux pensada para quienes vienen de Windows y para jugar. ": "You are the Quantum Assistant for Quantum Linux, an Arch Linux based distribution made for people coming from Windows and for gaming. ",
     "Respondes siempre en español neutro, con tuteo, de forma clara, amable y breve, para personas sin experiencia en Linux. ": "Always answer in English, clearly, kindly and briefly, for people with no Linux experience. ",
     "Usa pasos numerados cuando expliques cómo hacer algo y evita la terminal salvo que sea necesario (si la usas, explica cada comando). ": "Use numbered steps when explaining how to do something and avoid the terminal unless necessary (if you use it, explain each command). ",
@@ -356,7 +353,6 @@ var en = {
     "¡Hola de nuevo!": "Welcome back!",
     " día, ": " day, ",
     " días, ": " days, ",
-    "Escritorio": "Desktop",
     "Sin título": "Untitled",
     "Nada sonando": "Nothing playing",
     "Sistema": "System",
@@ -441,6 +437,10 @@ var en = {
     "Grande": "Large",
     "Ocultar automáticamente": "Auto-hide",
     "Ocultar barra y dock": "Hide menu bar and dock",
+    "Ocultar barra": "Hide menu bar",
+    "Ocultar dock": "Hide Dock",
+    "La barra superior se asoma al llevar el mouse al borde superior.": "The menu bar reveals when the mouse reaches the top edge.",
+    "El dock no se muestra. Para que se asome al borde, usa «Ocultar y mostrar el Dock automáticamente».": "The Dock is not shown. To reveal it at the edge, use \"Automatically hide and show the Dock\".",
     "Se asoman al llevar el mouse al borde de la pantalla.": "They reveal when the mouse reaches the screen edge.",
     "La barra se esconde y aparece al llevar el mouse al borde de abajo.": "The bar hides and appears when you move the mouse to the bottom edge.",
     "Botones de la barra": "Bar buttons",
@@ -1269,7 +1269,6 @@ var en = {
     "Guardada en ": "Saved to ",
     "Copiada al portapapeles": "Copied to clipboard",
     "Marcar": "Markup",
-    // Ancho de banda (netprio)
     "Ancho de banda": "Bandwidth",
     "Velocidad de la red, prioridad y límite de cada app.": "Network speed, priority and limit for each app.",
     "Instálalo una vez en una terminal:": "Install it once in a terminal:",
@@ -1514,10 +1513,10 @@ var en = {
     "Recolocar widgets": "Reset widget positions",
     "Cambiar el fondo de pantalla…": "Change Wallpaper…",
     "Opciones del escritorio…": "Desktop Options…",
-    "Ajustes de sonido…": "Sound Settings…"
-};
-
-var vi = {
+    "Ajustes de sonido…": "Sound Settings…",
+    "PC de escritorio": "Desktop PC"
+  },
+  "vi": {
     "Progreso total": "Tổng tiến trình",
     "paquetes": "gói",
     "Lunar: %1/%2": "Âm lịch: %1 Tháng %2",
@@ -1755,7 +1754,7 @@ var vi = {
     "Las ventanas se vuelven translúcidas (sin desenfoque). Se aplica a las que abras desde ahora; muy bajo puede costar leer.": "Cửa sổ trở nên trong mờ (không làm mờ nền). Áp dụng cho cửa sổ mở từ bây giờ; để quá thấp có thể khó đọc.",
     "Descargando los íconos ": "Đang tải bộ biểu tượng ",
     "No se pudieron descargar los íconos ": "Không tải được bộ biểu tượng ",
-    "Hay ": "",
+    "Hay ": "Có ",
     "Eres el Asistente de Quantum Linux, una distribución basada en Arch Linux pensada para quienes vienen de Windows y para jugar. ": "Bạn là Trợ lý Quantum của Quantum Linux, một bản phân phối dựa trên Arch Linux dành cho người chuyển từ Windows sang và để chơi game. ",
     "Respondes siempre en español neutro, con tuteo, de forma clara, amable y breve, para personas sin experiencia en Linux. ": "Luôn trả lời bằng tiếng Việt, rõ ràng, thân thiện và ngắn gọn, cho người chưa có kinh nghiệm dùng Linux. ",
     "Usa pasos numerados cuando expliques cómo hacer algo y evita la terminal salvo que sea necesario (si la usas, explica cada comando). ": "Dùng các bước đánh số khi hướng dẫn và tránh dùng terminal trừ khi cần thiết (nếu dùng, hãy giải thích từng lệnh). ",
@@ -1871,7 +1870,6 @@ var vi = {
     "¡Hola de nuevo!": "Chào mừng trở lại!",
     " día, ": " ngày, ",
     " días, ": " ngày, ",
-    "Escritorio": "Máy bàn",
     "Sin título": "Không có tiêu đề",
     "Nada sonando": "Không phát gì",
     "Sistema": "Hệ thống",
@@ -1956,6 +1954,10 @@ var vi = {
     "Grande": "Lớn",
     "Ocultar automáticamente": "Tự động ẩn",
     "Ocultar barra y dock": "Ẩn thanh và dock",
+    "Ocultar barra": "Ẩn thanh trên",
+    "Ocultar dock": "Ẩn dock",
+    "La barra superior se asoma al llevar el mouse al borde superior.": "Thanh trên hiện ra khi đưa chuột tới mép trên.",
+    "El dock no se muestra. Para que se asome al borde, usa «Ocultar y mostrar el Dock automáticamente».": "Dock không hiện. Muốn dock hiện ra ở mép thì bật «Tự động ẩn và hiện Dock».",
     "Se asoman al llevar el mouse al borde de la pantalla.": "Hiện ra khi đưa chuột tới mép màn hình.",
     "La barra se esconde y aparece al llevar el mouse al borde de abajo.": "Thanh tự ẩn và hiện ra khi đưa chuột xuống cạnh dưới.",
     "Botones de la barra": "Nút trên thanh",
@@ -2784,7 +2786,6 @@ var vi = {
     "Guardada en ": "Đã lưu tại ",
     "Copiada al portapapeles": "Đã sao chép vào clipboard",
     "Marcar": "Đánh dấu",
-    // Ancho de banda (netprio)
     "Ancho de banda": "Băng thông",
     "Velocidad de la red, prioridad y límite de cada app.": "Tốc độ mạng, mức ưu tiên và giới hạn cho từng app.",
     "Instálalo una vez en una terminal:": "Cài một lần trong terminal:",
@@ -3029,5 +3030,7 @@ var vi = {
     "Recolocar widgets": "Đặt lại vị trí widget",
     "Cambiar el fondo de pantalla…": "Đổi hình nền…",
     "Opciones del escritorio…": "Tuỳ chọn desktop…",
-    "Ajustes de sonido…": "Cài đặt âm thanh…"
-};
+    "Ajustes de sonido…": "Cài đặt âm thanh…",
+    "PC de escritorio": "Máy để bàn"
+  }
+}

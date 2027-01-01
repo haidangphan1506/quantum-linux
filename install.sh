@@ -185,17 +185,23 @@ done
 # Quantum Store dùng icon App Store của MacTahoe (Icon=Appstore); không có theme đó thì dùng icon riêng trong hicolor
 run install -Dm644 "$REPO/assets/quantum-store.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/Appstore.svg"
 run gtk-update-icon-cache -qf "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
-# statusLine của Claude Code: ghi % giới hạn 5 h / 7 ngày để ClaudeMeter trên thanh hiển thị (không ghi đè statusLine có sẵn)
+# statusLine của Claude Code: ghi % giới hạn 5 h / 7 ngày để ClaudeMeter trên thanh hiển thị (không ghi đè statusLine có sẵn,
+# chỉ đổi lệnh cũ trỏ tới claude-statusline.py sang quantum-helper statusline)
 if ! ((DRY)) && command -v python3 >/dev/null 2>&1; then
-  python3 - "$REPO/scripts/claude-statusline.py" <<'PY' || w "Không cấu hình được statusLine cho Claude Code"
+  python3 - "$HOME/.local/lib/quantum/quantum-helper statusline" <<'PY' || w "Không cấu hình được statusLine cho Claude Code"
 import json, os, sys
+cmd = sys.argv[1]
 p = os.path.expanduser("~/.claude/settings.json")
 os.makedirs(os.path.dirname(p), exist_ok=True)
 try:
     d = json.load(open(p))
 except (OSError, ValueError):
     d = {}
-d.setdefault("statusLine", {"type": "command", "command": "python3 " + sys.argv[1]})
+sl = d.get("statusLine")
+if not isinstance(sl, dict):
+    d["statusLine"] = {"type": "command", "command": cmd}
+elif "claude-statusline.py" in str(sl.get("command", "")):
+    sl["command"] = cmd
 json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
 PY
 fi

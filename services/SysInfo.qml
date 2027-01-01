@@ -53,14 +53,6 @@ Singleton {
     property string gpuPerf: ""     // auto / low / high / manual …
     property var gpuHistory: []
 
-    property bool _noGpu: false     // máy không có gpu_busy_percent (Intel, NVIDIA): khỏi gọi sh mỗi 1,5 s
-
-    // Rutas de los sensores (hwmon cambia de número en cada arranque: se buscan por nombre)
-    property string cpuSensor: ""
-    property string gpuSensor: ""
-    property string ssdSensor: ""
-    property string gpuBusyFile: ""     // gpu_busy_percent: mantiene gpuHistory sin lanzar procesos
-
     function fmtRate(b: real): string {
         if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
         if (b >= 1024) return Math.round(b / 1024) + " KB/s";
@@ -77,49 +69,26 @@ Singleton {
         return t >= 85 ? 2 : t >= 70 ? 1 : 0;
     }
 
-    Timer {
-        interval: 1500
-        repeat: true
-        running: root.running
-        triggeredOnStart: true
-        onTriggered: {
-            if (root.cpuSensor) cpuT.reload(); else thermal.reload();
-            if (root.gpuBusyFile) gpuB.reload();
-        }
+    function setTemp(v: real): void {
+        root.temp = v;
+        root.tempHistory = root.tempHistory.concat([v]).slice(-30);
     }
 
-    // Lo que solo se ve con un panel abierto (la barra no lo muestra)
-    Timer {
-        interval: 1500
-        repeat: true
-        running: root.active || root.detail
-        triggeredOnStart: true
-        onTriggered: {
-            if (root.gpuSensor) gpuT.reload();
-            if (root.ssdSensor) ssdT.reload();
-            if (!root._noGpu && !gpuProc.running) gpuProc.running = true;
-        }
+    // Estado de la GPU: d.gpu es null si el equipo no tiene una GPU AMD con gpu_busy_percent
+    function applyGpu(g: var): void {
+        root.gpuOk = g !== null;
+        if (!root.gpuOk) return;
+        root.gpuBusy = Math.max(0, Math.min(1, g.busy / 100));
+        root.gpuHistory = root.gpuHistory.concat([root.gpuBusy]).slice(-30);
+        root.gpuMhz = g.mhz;
+        root.gpuMaxMhz = g.maxMhz;
+        root.gpuVramUsedGb = g.vramUsed / 1073741824;
+        root.gpuVramTotalGb = g.vramTotal / 1073741824;
+        root.gpuPower = (g.power ?? 0) / 1e6;
+        root.gpuPerf = g.perf;
     }
 
-    // El disco cambia despacio: cada 30 s
-    Timer {
-        interval: 30000
-        repeat: true
-        running: root.running
-        triggeredOnStart: true
-        onTriggered: if (!df.running) df.running = true
-    }
-
-    // Procesos que más CPU usan (solo con el panel abierto)
-    Timer {
-        interval: 3000
-        repeat: true
-        running: root.detail
-        triggeredOnStart: true
-        onTriggered: if (!ps.running) ps.running = true
-    }
-
-    // CPU, RAM y red: los mide quantumd (rust/crates/quantum-system/src/sysinfo.rs) cada 1,5 s
+    // CPU, RAM, red, temperaturas y GPU: los mide quantumd (rust/crates/quantum-system) cada 1,5 s
     DaemonTopic {
         topic: "sysinfo"
         active: root.running
@@ -137,6 +106,15 @@ Singleton {
             root.ramHistory = d.ramHistory;
             root.swapUsedGb = d.swapUsed / gb;
             root.swapTotalGb = d.swapTotal / gb;
+            if (d.cpuTemp !== null) root.setTemp(d.cpuTemp);
+            root.gpuTemp = d.gpuTemp ?? 0;
+            root.ssdTemp = d.ssdTemp ?? 0;
+            root.applyGpu(d.gpu);
+            if (d.disk) {
+                root.diskTotalGb = d.disk.total / 1e9;
+                root.diskUsedGb = d.disk.used / 1e9;
+                root.disk = d.disk.total > 0 ? d.disk.used / d.disk.total : 0;
+            }
         }
     }
 
@@ -149,141 +127,8 @@ Singleton {
             root.uptime = d.uptime;
             root.load = d.load.join("  ");
             if (d.cpuMhz !== null) root.cpuMhz = d.cpuMhz;
-        }
-    }
-
-    function setTemp(v: real): void {
-        root.temp = v;
-        root.tempHistory = root.tempHistory.concat([v]).slice(-30);
-    }
-
-    FileView {
-        id: cpuT
-        path: root.cpuSensor
-        printErrors: false
-        onLoaded: root.setTemp(Number(text().trim()) / 1000)
-    }
-    FileView {
-        id: gpuT
-        path: root.gpuSensor
-        printErrors: false
-        onLoaded: root.gpuTemp = Number(text().trim()) / 1000
-    }
-    FileView {
-        id: gpuB
-        path: root.gpuBusyFile
-        printErrors: false
-        onLoaded: {
-            const v = parseInt(text());
-            if (isNaN(v)) return;
-            root.gpuBusy = Math.max(0, Math.min(1, v / 100));
-            root.gpuHistory = root.gpuHistory.concat([root.gpuBusy]).slice(-30);
-        }
-    }
-    FileView {
-        id: ssdT
-        path: root.ssdSensor
-        printErrors: false
-        onLoaded: root.ssdTemp = Number(text().trim()) / 1000
-    }
-    // Respaldo si no hay sensor de CPU conocido: la primera zona térmica
-    FileView {
-        id: thermal
-        path: "/sys/class/thermal/thermal_zone0/temp"
-        printErrors: false
-        onLoaded: root.setTemp(Number(text().trim()) / 1000)
-    }
-
-    // Busca los sensores: «nombre|etiqueta|ruta» por cada temp*_input de hwmon
-    Process {
-        running: true
-        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for i in $h/temp*_input; do [ -f \"$i\" ] || continue; l=\"${i%_input}_label\"; echo \"$n|$(cat $l 2>/dev/null)|$i\"; done; done; for g in /sys/class/drm/card*/device/gpu_busy_percent; do [ -f \"$g\" ] && echo \"gpubusy||$g\" && break; done"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const s = text.trim().split("\n").filter(x => x).map(x => { const p = x.split("|"); return { n: p[0], l: p[1], p: p[2] }; });
-                const find = (names, labels) => {
-                    for (const n of names) {
-                        const c = s.filter(x => x.n === n);
-                        for (const l of labels) {
-                            const hit = c.find(x => x.l === l);
-                            if (hit) return hit.p;
-                        }
-                        if (c.length) return c[0].p;
-                    }
-                    return "";
-                };
-                root.cpuSensor = find(["k10temp", "coretemp", "zenpower", "cpu_thermal", "acpitz"], ["Tctl", "Tdie", "Package id 0"]);
-                root.gpuSensor = find(["amdgpu", "nouveau", "radeon", "i915", "xe"], ["edge", "junction"]);
-                root.ssdSensor = find(["nvme", "drivetemp"], ["Composite"]);
-                root.gpuBusyFile = find(["gpubusy"], [""]);
-            }
-        }
-    }
-
-    Process {
-        id: df
-        command: ["df", "-B1", "--output=size,used", "/"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const n = text.trim().split("\n").pop().trim().split(/\s+/).map(Number);
-                if (n.length === 2 && n[0] > 0) {
-                    root.diskTotalGb = n[0] / 1e9;
-                    root.diskUsedGb = n[1] / 1e9;
-                    root.disk = n[1] / n[0];
-                }
-            }
-        }
-    }
-
-    Process {
-        id: ps
-        // top con dos muestras: la segunda es el uso actual (ps da el promedio desde que arrancó)
-        command: ["sh", "-c", "top -bn2 -d0.6 -o %CPU -w 300 | awk '/^top -/{f++} f==2 && $1 ~ /^[0-9]+$/ {print $12\"|\"$9\"|\"$10}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                // %CPU de top es por núcleo: se divide para que sume como el total
-                const n = Math.max(1, root.cores);
-                const all = text.trim().split("\n").filter(x => x).map(l => {
-                    const p = l.split("|");
-                    return { name: p[0], cpu: Number(p[1].replace(",", ".")) / n, mem: Number(p[2].replace(",", ".")) };
-                });
-                root.procs = all.slice(0, 5);
-                // Totales por programa: todos los procesos con el mismo nombre (p. ej. brave) suman juntos
-                const byName = new Map();
-                for (const p of all) {
-                    const a = byName.get(p.name) ?? { name: p.name, cpu: 0, mem: 0, count: 0 };
-                    a.cpu += p.cpu; a.mem += p.mem; a.count++;
-                    byName.set(p.name, a);
-                }
-                root.apps = [...byName.values()].sort((a, b) => b.cpu - a.cpu || b.mem - a.mem).slice(0, 5);
-            }
-        }
-    }
-
-    // Estado de la GPU: busy%|MHz actual|MHz máx|VRAM usada|VRAM total|potencia µW|nivel
-    Process {
-        id: gpuProc
-        // chỉ dùng lệnh dựng sẵn của sh: không sinh thêm grep/cat/sort mỗi 1,5 s
-        command: ["sh", "-c", "r() { v=; [ -r \"$1\" ] && read -r v < \"$1\" 2>/dev/null; }; "
-            + "for d in /sys/class/drm/card*/device; do [ -f $d/gpu_busy_percent ] || continue; "
-            + "cur=; max=0; [ -r $d/pp_dpm_sclk ] && while read -r _ f s; do f=${f%Mhz}; [ -n \"$f\" ] || continue; "
-            + "[ \"$s\" = '*' ] && cur=$f; [ \"$f\" -gt \"$max\" ] && max=$f; done < $d/pp_dpm_sclk; "
-            + "pw=; for h in $d/hwmon/hwmon*/power1_average; do r $h; pw=$v; break; done; "
-            + "r $d/gpu_busy_percent; busy=$v; r $d/mem_info_vram_used; used=$v; r $d/mem_info_vram_total; total=$v; "
-            + "r $d/power_dpm_force_performance_level; echo \"$busy|$cur|$max|$used|$total|$pw|$v\"; exit; done"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.trim() === "") { root._noGpu = true; root.gpuOk = false; return; }
-                const p = text.trim().split("|");
-                if (p.length < 7 || p[0] === "") { root.gpuOk = false; return; }
-                root.gpuOk = true;
-                root.gpuMhz = Number(p[1]) || 0;
-                root.gpuMaxMhz = Number(p[2]) || 0;
-                root.gpuVramUsedGb = (Number(p[3]) || 0) / 1073741824;
-                root.gpuVramTotalGb = (Number(p[4]) || 0) / 1073741824;
-                root.gpuPower = (Number(p[5]) || 0) / 1e6;
-                root.gpuPerf = p[6];
-            }
+            root.procs = d.procs;
+            root.apps = d.apps;
         }
     }
 }

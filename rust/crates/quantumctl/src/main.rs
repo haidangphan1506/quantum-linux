@@ -1,15 +1,34 @@
 //! Cliente de línea de órdenes de quantumd.
 //!
 //!   quantumctl call <tema> <método> [parámetros en JSON]
+//!   quantumctl call <destino> <función> [argumentos]   lo que aún vive en QML: `qs ipc call`
 //!   quantumctl watch <tema>        una línea JSON por cada cambio
+//!
+//! La configuración de Quickshell es «caelestia»; QS_CONFIG la cambia.
 
 use quantum_core::paths;
 use quantum_core::proto::{self, Reply, Request};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::process::ExitCode;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, ExitCode};
 
-const USAGE: &str = "uso: quantumctl call <tema> <método> [JSON] | watch <tema>";
+const USAGE: &str = "uso: quantumctl call <destino> <método> [argumentos] | watch <tema>";
+
+/// `qs ipc call` para un destino que sigue en el shell. Los argumentos van tal cual, sin shell.
+fn qs_ipc(config: &str, args: &[&str]) -> Command {
+    let mut command = Command::new("qs");
+    command.args(["-c", config, "ipc", "call"]).args(args);
+    command
+}
+
+/// Sustituye este proceso por qs: su salida y su código de salida llegan intactos.
+fn forward(args: &[&str]) -> ExitCode {
+    let config = std::env::var("QS_CONFIG").ok().filter(|c| !c.is_empty()).unwrap_or_else(|| "caelestia".into());
+    let error = qs_ipc(&config, args).exec();
+    eprintln!("quantumctl: qs: {error}");
+    ExitCode::FAILURE
+}
 
 fn run(request: &Request) -> Result<(), String> {
     let path = paths::daemon_socket().ok_or("falta XDG_RUNTIME_DIR")?;
@@ -37,6 +56,11 @@ fn run(request: &Request) -> Result<(), String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let ["call", target, _, ..] = args[..] {
+        if !proto::TOPICS.contains(&target) {
+            return forward(&args[1..]);
+        }
+    }
     let request = match args[..] {
         ["watch", topic] => Request::Subscribe { topic: topic.into() },
         ["call", topic, method, ref rest @ ..] if rest.len() <= 1 => {
@@ -59,5 +83,18 @@ fn main() -> ExitCode {
             eprintln!("quantumctl: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forwards_arguments_untouched() {
+        let command = qs_ipc("quantum", &["shell", "open", "a b; $(x)"]);
+        let args: Vec<_> = command.get_args().collect();
+        assert_eq!(command.get_program(), "qs");
+        assert_eq!(args, ["-c", "quantum", "ipc", "call", "shell", "open", "a b; $(x)"]);
     }
 }

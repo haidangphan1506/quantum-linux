@@ -1,9 +1,13 @@
 //! Lo que comparten quantum-helper, quantumd y quantumctl.
 
+pub mod i18n;
 pub mod json;
 pub mod jsonl;
 pub mod paths;
 pub mod proto;
+pub mod settings;
+pub mod theme;
+pub mod watch;
 
 use serde_json::Value;
 use std::time::Duration;

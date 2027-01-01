@@ -93,9 +93,14 @@ ColumnLayout {
             Toggle { checked: Settings.dock.autohide; onToggled: c => Settings.set("dock", "autohide", c) }
         }
         OptionRow {
-            title: I18n.t("Ocultar barra y dock")
-            help: I18n.t("Se asoman al llevar el mouse al borde de la pantalla.")
+            title: I18n.t("Ocultar barra")
+            help: I18n.t("La barra superior se asoma al llevar el mouse al borde superior.")
             Toggle { checked: Settings.layout.chromeHidden; onToggled: c => Settings.setPath("layout.chromeHidden", c) }
+        }
+        OptionRow {
+            title: I18n.t("Ocultar dock")
+            help: I18n.t("El dock no se muestra. Para que se asome al borde, usa «Ocultar y mostrar el Dock automáticamente».")
+            Toggle { checked: Settings.dock.hidden; onToggled: c => Settings.set("dock", "hidden", c) }
         }
         OptionRow {
             title: I18n.t("Animar la apertura de aplicaciones")

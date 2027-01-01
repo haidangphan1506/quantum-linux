@@ -1,5 +1,22 @@
 //! Protocolo de quantumd: un objeto JSON por línea. Documentado en rust/PROTOCOL.md.
 
+/// Temas que atiende quantumd. quantumctl reenvía cualquier otro destino a `qs ipc`.
+pub const TOPICS: [&str; 13] = [
+    "daemon",
+    "claude-usage",
+    "agenthq",
+    "sysinfo",
+    "sysinfo-detail",
+    "activity",
+    "browser",
+    "settings",
+    "theme",
+    "updates",
+    "weather",
+    "health",
+    "info",
+];
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

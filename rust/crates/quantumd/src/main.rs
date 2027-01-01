@@ -4,6 +4,8 @@
 mod hub;
 mod modules;
 mod server;
+mod settings;
+mod theme;
 
 use hub::{Feed, Hub, Module};
 use quantum_core::paths;
@@ -79,6 +81,14 @@ fn run() -> io::Result<()> {
     for reader in modules::ALL {
         hub.add(Box::new(reader));
     }
+    hub.add(Box::new(modules::Actividad));
+    hub.add(Box::new(modules::Pestanas));
+    hub.add(Box::new(modules::Actualizaciones::new()));
+    hub.add(Box::new(modules::Clima::new()));
+    hub.add(Box::new(modules::Salud));
+    hub.add(Box::new(modules::Equipo));
+    hub.add(Box::new(theme::Tema::new()));
+    hub.add(Box::new(settings::Ajustes::new(paths::config_home().join("quantum").join("settings.json"))));
     let hub = Arc::new(hub);
     let shared = hub.clone();
     thread::spawn(move || server::serve(&listener, &shared));

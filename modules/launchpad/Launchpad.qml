@@ -59,7 +59,8 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
 
             readonly property string query: search.text.trim()
-            readonly property var results: Apps.search(search.text)
+            property var results: []        // apps que encajan (quantumd, asíncrono)
+            onQueryChanged: Apps.search(query, (r, q) => { if (q === query) results = r; })
 
             // pantalla completa (como el Launchpad de macOS) y cuadrícula de 7 x 5
             readonly property real topPad: 210                  // hasta donde empiezan las apps
@@ -294,6 +295,7 @@ Scope {
             property point ctxPos: Qt.point(0, 0)
 
             Component.onCompleted: {
+                Apps.search(query, (r, q) => { results = r; });
                 syncCells();
                 search.text = "";
                 search.forceActiveFocus();

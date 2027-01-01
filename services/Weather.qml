@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Clima para la pantalla de bloqueo (Open-Meteo: gratis y sin cuenta).
+// Clima para la pantalla de bloqueo (Open-Meteo: gratis y sin cuenta), vía el tema «weather» de quantumd.
 // La ubicación sale de la IP (aproximada) o de la ciudad escrita en Personalizar.
-// Solo se consulta cuando se pide (al bloquear) y como mucho cada 30 minutos.
+// Solo se consulta cuando se pide (al bloquear); quantumd guarda el dato como mucho 30 minutos.
 Singleton {
     id: root
 
@@ -49,6 +49,8 @@ Singleton {
         return "thunderstorm";
     }
 
+    // quantumd («weather») busca la ubicación, guarda el dato 30 min y conserva el último bueno
+    // si no hay red: aquí solo se pide. Sin daemon no hay datos (se muestra lo que ya había).
     function refresh(): void {
         if (Quickshell.env("QUANTUM_DEMO_WEATHER")) {
             // datos de ejemplo para capturas (sin consultar la ubicación real)
@@ -57,51 +59,20 @@ Singleton {
             ready = true;
             return;
         }
-        if (Date.now() - updated < 30 * 60 * 1000 || proc.running)
-            return;
-        proc.running = true;
-    }
-
-    // Ubicación (ciudad elegida o por IP) y luego el pronóstico, en un solo paso
-    Process {
-        id: proc
-        command: ["sh", "-c",
-            "city=\"$1\"; " +
-            "if [ -n \"$city\" ]; then " +
-            "  loc=$(curl -sf -m 10 --get --data-urlencode \"name=$city\" -d count=1 -d language=es https://geocoding-api.open-meteo.com/v1/search) || exit 1; " +
-            "  lat=$(printf '%s' \"$loc\" | grep -o '\"latitude\":[-0-9.]*' | head -1 | cut -d: -f2); " +
-            "  lon=$(printf '%s' \"$loc\" | grep -o '\"longitude\":[-0-9.]*' | head -1 | cut -d: -f2); " +
-            "else " +
-            "  loc=$(curl -sf -m 10 https://ipapi.co/json/ || curl -sf -m 10 https://ipwho.is/) || exit 1; " +
-            "  lat=$(printf '%s' \"$loc\" | grep -o '\"latitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
-            "  lon=$(printf '%s' \"$loc\" | grep -o '\"longitude\": *[-0-9.]*' | head -1 | grep -o '[-0-9.]*$'); " +
-            "fi; [ -n \"$lat\" ] && [ -n \"$lon\" ] || exit 1; " +
-            // primera línea de la salida: la ciudad (de la búsqueda o de la IP)
-            "name=$city; [ -n \"$name\" ] || name=$(printf '%s' \"$loc\" | grep -o '\"city\": *\"[^\"]*' | head -1 | sed 's/.*\"//'); printf '%s\\n' \"$name\"; " +
-            // la luz nocturna «al atardecer» (quantum-display) usa esta ubicación
-            "mkdir -p \"$2\" && printf '%s %s\\n' \"$lat\" \"$lon\" > \"$2/location\"; " +
-            "curl -sf -m 10 \"https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
-            "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1\"",
-            "sh", Settings.lock.city, Theme.stateDir]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const cut = text.indexOf("\n");
-                    const j = JSON.parse(text.slice(cut + 1));
-                    root.place = text.slice(0, cut);
-                    root.temp = j.current.temperature_2m;
-                    root.feels = j.current.apparent_temperature;
-                    root.code = j.current.weather_code;
-                    root.day = j.current.is_day === 1;
-                    root.high = j.daily.temperature_2m_max[0];
-                    root.low = j.daily.temperature_2m_min[0];
-                    root.updated = Date.now();
-                    root.ready = true;
-                } catch (e) {
-                    console.warn("Weather: respuesta inválida");
-                }
+        Daemon.call("weather", "get", { city: Settings.lock.city ?? "" }, (res, err) => {
+            if (err || !res) {
+                console.warn("Weather: " + (err?.message ?? "sin respuesta"));
+                return;
             }
-        }
+            place = res.place ?? "";
+            temp = res.temp;
+            feels = res.feels;
+            code = res.code;
+            day = res.day === true;
+            high = res.high;
+            low = res.low;
+            updated = res.updated ?? Date.now();
+            ready = true;
+        });
     }
 }

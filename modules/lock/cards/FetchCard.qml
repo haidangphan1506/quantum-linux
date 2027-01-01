@@ -46,7 +46,7 @@ LockCard {
                     ["WM  ", "Hyprland"],
                     ["USER", Quickshell.env("USER") ?? ""],
                     [I18n.t("UP") + "  ", card.uptime],
-                    (card.battery?.isLaptopBattery ? [I18n.t("BAT") + " ", Math.round(card.battery.percentage * 100) + "%"] : ["PC  ", I18n.t("Escritorio")])
+                    (card.battery?.isLaptopBattery ? [I18n.t("BAT") + " ", Math.round(card.battery.percentage * 100) + "%"] : ["PC  ", I18n.t("PC de escritorio")])
                 ]
                 Txt {
                     required property var modelData

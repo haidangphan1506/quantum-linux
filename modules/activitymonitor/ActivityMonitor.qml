@@ -6,7 +6,7 @@ import qs.services
 
 // Activity Monitor: monitor de rendimiento al estilo macOS (CPU / Memoria / Energía / Disco / Red).
 // Módulo del shell (como Ajustes del Sistema): solo existe mientras está abierto.
-// Datos: quantum-helper activity (1 línea JSON por intervalo, lee /proc).
+// Datos: el tema «activity» de quantumd (cada 2 s mientras está abierto); las señales van por Daemon.call.
 Scope {
     id: app
 
@@ -36,8 +36,6 @@ Scope {
     property string sortKey: "cpu"
     property bool sortDesc: true
     property string query: ""
-    property int crashes: 0          // caídas seguidas del collector (sin datos entre medias)
-    property bool recovering: false  // reiniciado tras una caída: el siguiente dato confirma que volvió
     property string selKey: ""   // "p:<pid>" proceso o "g:<app>" grupo
     property bool grouped: true   // agrupar procesos por aplicación
     property var expanded: ({})   // grupos desplegados (nombre de grupo -> bool)
@@ -47,6 +45,7 @@ Scope {
     property var tabList: []      // pestañas abiertas en Brave: {title, url}
     property string listStatus: ""
     property string mapStatus: ""
+    property bool mapping: false     // «Map tabs» en curso
     property var d: null
     readonly property int histLen: 90
     property var hUser: []
@@ -142,25 +141,32 @@ Scope {
         if (t) return (p.kind ? p.kind + " · " : "") + t;
         return p.kind || "";
     }
-    function applyTabs(line: string): void {
-        let r = null;
-        try { r = JSON.parse(line); } catch (e) { return; }
-        tabLabels = r && r.ok ? r.labels : {};
-        mapStatus = r && r.ok ? "mapped " + Object.keys(tabLabels).length + " processes" : "map failed: " + (r ? r.error : "");
+    // respuesta de quantumd («browser», map): {ok, labels, error}
+    function applyTabs(r: var, err: var): void {
+        mapping = false;
+        if (err) { tabLabels = {}; mapStatus = "map failed: " + err.message; }
+        else {
+            tabLabels = r && r.ok ? r.labels : {};
+            mapStatus = r && r.ok ? "mapped " + Object.keys(tabLabels).length + " processes" : "map failed: " + (r ? r.error : "");
+        }
         if (d) refreshRows();
     }
-    function applyList(line: string): void {
-        let r = null;
-        try { r = JSON.parse(line); } catch (e) { return; }
-        tabList = r && r.ok ? r.tabs : [];
-        listStatus = r && r.ok ? tabList.length + " tabs open"
-                               : "Brave debug port unavailable (start Brave with --remote-debugging-port=9222)";
+    // respuesta de quantumd («browser», list): {ok, tabs, error}
+    function applyList(r: var, err: var): void {
+        const ok = !err && r && r.ok;
+        tabList = ok ? r.tabs : [];
+        listStatus = ok ? tabList.length + " tabs open"
+                        : "Brave debug port unavailable (start Brave with --remote-debugging-port=9222)";
         if (d) refreshStats();
     }
+    function listTabs(): void {
+        Daemon.call("browser", "list", null, (r, err) => app.applyList(r, err));
+    }
     function mapTabs(): void {
-        if (tabsMapProc.running) return;
+        if (mapping) return;
+        mapping = true;
         mapStatus = "mapping…";
-        tabsMapProc.running = true;
+        Daemon.call("browser", "map", null, (r, err) => app.applyTabs(r, err));
     }
 
     function rowOf(p: var, indent: int, isGroup: bool, gcount: int, open: bool): var {
@@ -222,7 +228,10 @@ Scope {
     }
     function confirmKill(): void {
         if (!pending) return;
-        send((pending.force ? "kill " : "term ") + pending.pids.join(","));
+        // pid, hora de inicio y nombre: quantumd no toca un pid que ya sea otro proceso
+        const want = new Set(pending.pids);
+        const procs = (d.procs ?? []).filter(p => want.has(p.pid)).map(p => ({ pid: p.pid, start: p.start, name: p.name }));
+        if (procs.length > 0) Daemon.call("activity", pending.force ? "kill" : "term", { procs: procs }, null);
         pending = null;
     }
     function openMenu(rkey: string, x: real, y: real): void {
@@ -310,73 +319,21 @@ Scope {
         }
     }
 
-    Process {
-        id: collector
-        running: false                  // lo enciende/apaga Shell.activityOpen (ver Connections abajo)
-        stdinEnabled: true
-        // sin el binario quantum-helper, rust-run.sh anota el fallo en el journal
-        command: [Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "activity"]
-        stdout: SplitParser {
-            onRead: line => {
-                try { app.ingest(JSON.parse(line)); } catch (e) { console.warn("activitymonitor:", e); return; }
-                // volvió a dar datos tras reiniciarse: avisar y borrar el contador de caídas
-                if (app.recovering) {
-                    app.recovering = false;
-                    app.crashes = 0;
-                    Sounds.play("recovered");
-                    Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Volvió a funcionar."), "dialog-information");
-                }
-            }
-        }
-        onStarted: write("interval 2\n")
-        onExited: {
-            if (!Shell.activityOpen) { app.crashes = 0; app.recovering = false; return; }
-            app.crashes++;
-            Sounds.play("error-service");
-            if (app.crashes <= 3) {
-                // se cayó: aviso y reinicio automático (1,5 s)
-                app.recovering = true;
-                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("Se detuvo. Reiniciando…"), "dialog-warning");
-                restart.start();
-            } else {
-                // tres caídas seguidas: no insistir; se reintenta al volver a abrirlo
-                app.recovering = false;
-                Sounds.toast(I18n.t("Monitor de actividad"), I18n.t("No se puede recuperar. Ábrelo de nuevo."), "dialog-error");
-                app.crashes = 0;
-            }
-        }
+    // los datos llegan de quantumd mientras el monitor está abierto
+    DaemonTopic {
+        id: feed
+        topic: "activity"
+        active: Shell.activityOpen
+        onReceived: d => app.ingest(d)
     }
-    // pestañas de Brave: lista desde /json/list cada 15 s con la ventana abierta (no abre nada)
-    Process {
-        id: tabsListProc
-        running: false
-        command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/browser_tabs.py", "list"]
-        stdout: SplitParser { onRead: line => app.applyList(line) }
-    }
-    // análisis tab -> proceso: solo al pulsar «Map tabs» (abre una pestaña temporal y la cierra)
-    Process {
-        id: tabsMapProc
-        running: false
-        command: ["python3", "-I", Quickshell.shellDir + "/apps/activitymonitor/browser_tabs.py", "map"]
-        stdout: SplitParser { onRead: line => app.applyTabs(line) }
-    }
+    // pestañas de Brave (tema «browser» de quantumd): lista cada 15 s mientras está abierto; no abre nada
     Timer {
         interval: 15000
         repeat: true
         running: Shell.activityOpen
         triggeredOnStart: true
-        onTriggered: if (!tabsListProc.running) tabsListProc.running = true
+        onTriggered: app.listTabs()
     }
-    Timer { id: restart; interval: 1500; onTriggered: collector.running = Shell.activityOpen }
-    Connections {
-        target: Shell
-        function onActivityOpenChanged(): void {
-            app.crashes = 0;
-            app.recovering = false;
-            collector.running = Shell.activityOpen;
-        }
-    }
-    function send(cmd: string): void { if (collector.running) collector.write(cmd + "\n"); }
 
     // ------------------------------------------------------------------ ventana
     LazyLoader {
@@ -566,7 +523,7 @@ Scope {
                         Text {
                             textFormat: Text.PlainText
                             anchors.centerIn: parent
-                            text: tabsMapProc.running ? "Mapping…" : "Map tabs to processes"
+                            text: app.mapping ? "Mapping…" : "Map tabs to processes"
                             font.family: app.uiFont; font.pixelSize: 11
                             color: mapArea.containsMouse ? "white" : app.fg
                         }

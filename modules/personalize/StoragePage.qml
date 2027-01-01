@@ -30,30 +30,20 @@ ColumnLayout {
     function gb(b: real): string {
         return b >= 1e9 ? (b / 1e9).toFixed(b >= 1e11 ? 0 : 1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : b > 0 ? Math.round(b / 1e3) + " KB" : "0 KB";
     }
-    function refresh(): void { loading = true; du.running = true; }
+    // Espacio de / y de cada carpeta (quantumd, tema «info»); tarda un poco en /usr
+    function refresh(): void {
+        loading = true;
+        Daemon.call("info", "storage", null, (r, err) => {
+            if (!err && r) {
+                page.total = r.total ?? 0;
+                page.used = r.used ?? 0;
+                page.sizes = r;
+            }
+            page.loading = false;
+        });
+    }
     Component.onCompleted: refresh()
 
-    Process {
-        id: du
-        command: ["sh", "-c", `df -B1 --output=size,used / | tail -1 | awk '{print "total " $1; print "used " $2}'
-s() { [ -d "$2" ] && echo "$1 $(du -sxb "$2" 2>/dev/null | tail -1 | cut -f1)"; }
-s docs "$(xdg-user-dir DOCUMENTS)"; s downloads "$(xdg-user-dir DOWNLOAD)"; s pictures "$(xdg-user-dir PICTURES)"
-s videos "$(xdg-user-dir VIDEOS)"; s music "$(xdg-user-dir MUSIC)"; s cache "$HOME/.cache"; s trash "$HOME/.local/share/Trash"
-s pkg /var/cache/pacman/pkg; s apps /usr`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const o = {};
-                for (const l of text.split("\n")) {
-                    const p = l.trim().split(" ");
-                    if (p.length === 2) o[p[0]] = Number(p[1]) || 0;
-                }
-                page.total = o.total ?? 0;
-                page.used = o.used ?? 0;
-                page.sizes = o;
-                page.loading = false;
-            }
-        }
-    }
     Process { id: act; onExited: page.refresh() }
     function run(cmd: string): void { act.command = ["sh", "-c", cmd]; act.running = true; }
 

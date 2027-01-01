@@ -24,35 +24,14 @@ Scope {
             onVisibleChanged: if (!visible) Shell.aboutOpen = false
 
             property var info: ({})
-            Component.onCompleted: { SysInfo.active = true; probe.running = true; }
+            Component.onCompleted: { SysInfo.active = true; win.loadInfo(); }
             Component.onDestruction: SysInfo.active = false
 
             Shortcut { sequence: "Escape"; onActivated: Shell.aboutOpen = false }
 
-            // Datos fijos del equipo, una sola vez al abrir
-            Process {
-                id: probe
-                command: ["sh", "-c", `. /etc/os-release
-echo "os=$PRETTY_NAME"
-echo "ver=$(pacman -Q quantum-shell 2>/dev/null | cut -d' ' -f2)"
-echo "kernel=$(uname -r)"
-echo "host=$(uname -n)"
-echo "model=$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
-echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')"
-echo "cores=$(nproc)"
-echo "gpu=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -1 | sed 's/^[^ ]* //; s/^[^:]*: //')"
-echo "up=$(cut -d' ' -f1 /proc/uptime)"
-echo "session=$XDG_SESSION_TYPE"`]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        const o = {};
-                        for (const l of text.split("\n")) {
-                            const i = l.indexOf("=");
-                            if (i > 0) o[l.slice(0, i)] = l.slice(i + 1).trim();
-                        }
-                        win.info = o;
-                    }
-                }
+            // Datos fijos del equipo, una sola vez al abrir (quantumd, tema «info»)
+            function loadInfo(): void {
+                Daemon.call("info", "about", null, (r, err) => { if (!err && r) win.info = r; });
             }
 
             function uptime(): string {

@@ -2,8 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.services
-import "../i18n/strings.js" as Strings
 
 // Ngon ngu giao dien (Settings.ui.lang: "vi" | "en").
 // Dung: text: I18n.t("Chuoi goc") - khoa la chuoi tieng Tay Ban Nha goc; neu chua dich thi hien chuoi goc.
@@ -16,7 +16,24 @@ Singleton {
         { v: "en", t: "English", i: "language" }
     ]
     readonly property string lang: Settings.ui.lang === "en" ? "en" : "vi"
-    readonly property var dict: lang === "en" ? Strings.en : Strings.vi
+    readonly property var dict: lang === "en" ? tables.en : tables.vi
+
+    // Tabla compartida con Rust (quantum-core/src/i18n.rs): i18n/strings.json, {"en": {...}, "vi": {...}}.
+    // Se lee al cargar, de forma síncrona, para que ningún texto salga en español por un instante.
+    FileView {
+        id: file
+        path: Quickshell.shellDir + "/i18n/strings.json"
+        blockLoading: true
+        printErrors: false
+    }
+    readonly property var tables: {
+        try {
+            return JSON.parse(file.text());
+        } catch (e) {
+            console.warn("I18n: i18n/strings.json no se puede leer:", e);
+            return { en: {}, vi: {} };
+        }
+    }
     // Locale cho ngay thang (ten thu, ten thang)
     readonly property var locale: Qt.locale(lang === "en" ? "en_US" : "vi_VN")
 

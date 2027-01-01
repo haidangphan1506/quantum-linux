@@ -13,6 +13,9 @@ ColumnLayout {
     readonly property var login: Settings.apps.login ?? []
     property bool adding: false
     property string query: ""
+    property var found: []          // apps que encajan con «query» (quantumd, asíncrono)
+    onQueryChanged: Apps.search(query, (r, q) => { if (q === query.trim()) found = r; })
+    Component.onCompleted: Apps.search(query, (r, q) => { found = r; })
 
     function setLogin(list: var): void { Settings.set("apps", "login", list); }
 
@@ -71,7 +74,7 @@ ColumnLayout {
             }
         }
         Repeater {
-            model: (page.query ? Apps.search(page.query) : Apps.all).filter(a => !page.login.includes(a.id)).slice(0, 12)
+            model: page.found.filter(a => !page.login.includes(a.id)).slice(0, 12)
             OptionRow {
                 required property var modelData
                 title: modelData.name
