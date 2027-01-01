@@ -152,13 +152,14 @@ Variants {
             }
         }
 
-        // Fondo vivo: se pausa igual que el video, y también sin animaciones
+        // Fondo vivo: se pausa igual que el video. No depende de «animaciones de ventanas»
+        // (Theme.animations): tắt hiệu ứng cửa sổ không được làm đứng hình nền động.
         LazyLoader {
             active: win.live
             LiveWallpaper {
                 parent: win.contentItem
                 anchors.fill: parent
-                running: win.animate && Theme.animations !== "none"
+                running: win.animate
                 // con una ventana en uso (un video, el editor…) nadie mira el fondo: la mitad de cuadros
                 calm: !!Wm.active
             }
