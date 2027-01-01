@@ -237,15 +237,26 @@ PanelWindow {
                     }
                 }
 
-                // Ocultar la barra superior y el dock (se asoman al llevar el mouse al borde)
+                // Ocultar la barra superior (se asoma al llevar el mouse al borde superior)
                 CcPill {
                     Layout.fillWidth: true
                     icon: Settings.layout.chromeHidden ? "visibility_off" : "visibility"
-                    title: I18n.t("Ocultar barra y dock")
+                    title: I18n.t("Ocultar barra")
                     subtitle: Settings.layout.chromeHidden ? I18n.t("Activado") : ""
                     on: Settings.layout.chromeHidden
                     onIconClicked: Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden)
                     onClicked: Settings.setPath("layout.chromeHidden", !Settings.layout.chromeHidden)
+                }
+
+                // Ocultar el dock (independiente de la barra superior)
+                CcPill {
+                    Layout.fillWidth: true
+                    icon: Settings.dock.hidden ? "visibility_off" : "visibility"
+                    title: I18n.t("Ocultar dock")
+                    subtitle: Settings.dock.hidden ? I18n.t("Activado") : ""
+                    on: Settings.dock.hidden
+                    onIconClicked: Settings.set("dock", "hidden", !Settings.dock.hidden)
+                    onClicked: Settings.set("dock", "hidden", !Settings.dock.hidden)
                 }
 
                 // Pantalla

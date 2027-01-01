@@ -393,7 +393,7 @@ fn snapshot(paths: &Paths, logs: &mut Logs) -> Value {
 }
 
 fn setup() -> (Paths, Logs) {
-    // rutas fijas, sin XDG_STATE_HOME: son las que usa scripts/claude-statusline.py
+    // rutas fijas, sin XDG_STATE_HOME: son las que usa quantum-helper statusline (rust/src/statusline.rs)
     let home = paths::home();
     let paths = Paths {
         projects: home.join(".claude/projects"),

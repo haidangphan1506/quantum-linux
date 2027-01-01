@@ -790,6 +790,7 @@ dependencies = [
 name = "quantum-core"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
 ]
@@ -802,7 +803,6 @@ dependencies = [
  "quantum-claude",
  "quantum-core",
  "quantum-system",
- "regex",
  "serde",
  "serde_json",
  "wayland-client",
@@ -814,8 +814,12 @@ dependencies = [
 name = "quantum-system"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "quantum-core",
+ "regex",
  "serde_json",
+ "ureq",
+ "zbus",
 ]
 
 [[package]]

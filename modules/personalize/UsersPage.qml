@@ -14,18 +14,11 @@ ColumnLayout {
     readonly property string me: Quickshell.env("USER") ?? ""
     property var users: []
 
-    function load(): void { list.running = true; }
-    Component.onCompleted: load()
-    Process {
-        id: list
-        command: ["sh", "-c", "getent passwd | awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1 \"\\t\" $5}' | while IFS=\"$(printf '\\t')\" read -r u g; do printf '%s\\t%s\\t%s\\n' \"$u\" \"${g%%,*}\" \"$(id -nG \"$u\")\"; done"]
-        stdout: StdioCollector {
-            onStreamFinished: page.users = text.split("\n").filter(l => l).map(l => {
-                const p = l.split("\t");
-                return { name: p[0], full: p[1], groups: (p[2] ?? "").split(" ") };
-            })
-        }
+    // Cuentas de persona (quantumd, tema «info»)
+    function load(): void {
+        Daemon.call("info", "users", null, (r, err) => { page.users = err || !r ? [] : r; });
     }
+    Component.onCompleted: load()
     function terminal(script: string): void {
         Quickshell.execDetached(["kitty", "sh", "-c", script + "; printf '\\nEnter…'; read _"]);
     }

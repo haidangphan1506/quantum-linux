@@ -61,7 +61,8 @@ PanelWindow {
     readonly property string query: input.text.trim()
     readonly property var sorted: Apps.all.slice().sort((a, b) => a.name.localeCompare(b.name, I18n.lang))
     readonly property var suggestions: query === "" && category === "" ? Apps.frequent(columns) : []
-    readonly property var apps: query !== "" ? Apps.search(query)
+    property var hits: []           // resultados de la búsqueda (quantumd, asíncrono)
+    readonly property var apps: query !== "" ? hits
                               : category !== "" ? sorted.filter(a => categoryOf(a) === category)
                               : sorted
     // selección con teclado: índice en sugerencias + apps; -1 = ninguna
@@ -70,6 +71,7 @@ PanelWindow {
     readonly property int columns: Math.max(4, Math.min(7, Math.floor((card.width - 24) / 108)))
 
     onQueryChanged: {
+        Apps.search(query, (r, q) => { if (q === query) hits = r; });
         sel = query !== "" ? 0 : -1;
         flick.contentY = 0;
     }

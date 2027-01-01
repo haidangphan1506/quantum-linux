@@ -18,7 +18,7 @@ Variants {
 
         readonly property bool floating: Settings.layout.topBar.floating
 
-        // «Ocultar barra y dock»: la ventana no se muestra (sin franja ni hover)
+        // «Ocultar barra»: la ventana no se muestra (sin franja ni hover)
         visible: !Settings.layout.chromeHidden
 
         screen: modelData

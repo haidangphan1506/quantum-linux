@@ -1,9 +1,12 @@
 //! CPU, RAM y red para la barra y los paneles (antes en services/SysInfo.qml).
 
 use crate::proc::{cpu_times, meminfo, read, sys};
+use crate::procs::{sysconf, ProcSampler};
+use crate::sensors::Sensors;
 use quantum_core::Sink;
 use serde_json::{json, Value};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const TICK: Duration = Duration::from_millis(1500);
@@ -25,6 +28,18 @@ impl History {
         }
         self.0.push_back(v);
     }
+}
+
+/// Tamaño y uso de «/» como df: el uso no cuenta el espacio reservado al superusuario.
+fn root_disk() -> Value {
+    let Ok(path) = std::ffi::CString::new("/") else { return Value::Null };
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+        return Value::Null;
+    }
+    let frsize = st.f_frsize as i64;
+    let total = st.f_blocks as i64 * frsize;
+    json!({ "total": total, "used": (st.f_blocks as i64 - st.f_bfree as i64) * frsize })
 }
 
 /// Bytes recibidos y enviados por las interfaces reales.
@@ -54,6 +69,7 @@ struct Sampler {
     net: Option<Net>,
     cpu_history: History,
     ram_history: History,
+    sensors: Option<Sensors>, // se busca una vez, al primer muestreo
 }
 
 impl Sampler {
@@ -87,12 +103,17 @@ impl Sampler {
         });
         self.net = Some(now);
 
-        json!({
+        let sensors = self.sensors.get_or_insert_with(|| Sensors::discover(&PathBuf::from(sys("/sys"))));
+        let mut out = json!({
             "cpu": cpu, "cores": times.iter().filter(|(name, _)| name != "cpu").count(), "cpuHistory": self.cpu_history.0,
             "ram": ram, "ramUsed": used, "ramTotal": total, "ramHistory": self.ram_history.0,
             "swapUsed": get("SwapTotal") - get("SwapFree"), "swapTotal": get("SwapTotal"),
-            "net": net,
-        })
+            "net": net, "disk": root_disk(),
+        });
+        if let Value::Object(map) = &mut out {
+            map.extend(sensors.read());
+        }
+        out
     }
 }
 
@@ -117,19 +138,71 @@ fn mean_mhz(cpuinfo: &str) -> Option<i64> {
     (!mhz.is_empty()).then(|| (mhz.iter().sum::<f64>() / mhz.len() as f64).round() as i64)
 }
 
-/// Lo que solo se ve con un panel abierto; aparte porque leer cpuinfo es lo más caro.
+/// Lo que solo se ve con un panel abierto; aparte porque leer cpuinfo y /proc es lo más caro.
 pub fn watch_detail(sink: &mut dyn Sink) {
+    let mut procs = TopSampler::new();
     loop {
         let load = read(&sys("/proc/loadavg"));
         let uptime = read(&sys("/proc/uptime"));
+        let (top, apps) = procs.sample(meminfo().get("MemTotal").copied().unwrap_or(0));
         sink.publish(json!({
             "uptime": uptime.split_whitespace().next().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0) as i64,
             "load": load.split_whitespace().take(3).collect::<Vec<_>>(),
             "cpuMhz": mean_mhz(&read(&sys("/proc/cpuinfo"))),
+            "procs": top, "apps": apps,
         }));
         if !sink.wait(TICK) {
             return;
         }
+    }
+}
+
+/// Los 5 procesos que más CPU usan y los 5 nombres con más CPU (suma de sus procesos), como hacía top.
+/// CPU en % del equipo entero y memoria en % de la RAM. Usa el mismo lector que el monitor de
+/// actividad (procs::Sampler).
+struct TopSampler {
+    sampler: ProcSampler,
+    ncpu: i64,
+}
+
+impl TopSampler {
+    fn new() -> Self {
+        let mut sampler = ProcSampler::new();
+        sampler.sample(); // referencia para la CPU de la primera publicación
+        Self { sampler, ncpu: sysconf(libc::_SC_NPROCESSORS_ONLN, 1) }
+    }
+
+    fn sample(&mut self, mem_total: i64) -> (Vec<Value>, Vec<Value>) {
+        let sample = self.sampler.sample();
+        let mut rows: Vec<(String, f64, f64)> = sample
+            .entries
+            .iter()
+            .map(|e| {
+                let cpu = (e.cpu / self.ncpu as f64).max(0.0);
+                let mem = if mem_total > 0 { 100.0 * e.proc.mem as f64 / mem_total as f64 } else { 0.0 };
+                (e.proc.name.clone(), cpu, mem)
+            })
+            .collect();
+
+        rows.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.2.total_cmp(&a.2)));
+        let top: Vec<Value> =
+            rows.iter().take(5).map(|(name, cpu, mem)| json!({ "name": name, "cpu": cpu, "mem": mem })).collect();
+
+        let mut by_name: BTreeMap<&str, (f64, f64, i64)> = BTreeMap::new();
+        for (name, cpu, mem) in &rows {
+            let a = by_name.entry(name).or_insert((0.0, 0.0, 0));
+            a.0 += cpu;
+            a.1 += mem;
+            a.2 += 1;
+        }
+        let mut apps: Vec<(&str, f64, f64, i64)> = by_name.into_iter().map(|(n, (c, m, k))| (n, c, m, k)).collect();
+        apps.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.2.total_cmp(&a.2)));
+        let apps = apps
+            .iter()
+            .take(5)
+            .map(|(name, cpu, mem, count)| json!({ "name": name, "cpu": cpu, "mem": mem, "count": count }))
+            .collect();
+        (top, apps)
     }
 }
 

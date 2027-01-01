@@ -5,7 +5,7 @@ import Quickshell
 import qs.services
 
 // Uso de Claude Code para la barra: sesión actual (contexto, coste…), % usado de la
-// ventana de 5 h y de 7 días (statusLine → scripts/claude-statusline.py) y, de respaldo,
+// ventana de 5 h y de 7 días (statusLine → quantum-helper statusline (rust/src/statusline.rs)) y, de respaldo,
 // tokens de los registros locales (tema «claude-usage» de quantumd). Solo consulta mientras se muestra.
 Singleton {
     id: root

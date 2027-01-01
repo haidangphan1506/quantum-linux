@@ -3,10 +3,11 @@
 //!   qs -c caelestia ipc call screensaver idle true|false
 //!   qs -c caelestia ipc call power idle lock|screen|sleep true|false
 
-use serde_json::Value;
+use quantum_core::settings::{Idle, Settings};
+use quantum_core::watch::Watch;
 use std::fs;
 use std::os::fd::AsRawFd;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_registry, wl_seat};
@@ -28,30 +29,24 @@ struct Config {
     sleep: u32,
 }
 
-impl Config {
-    fn parse(text: &str) -> Option<Config> {
-        let all: Value = serde_json::from_str(text).ok()?;
-        let secs = |section: &str, key: &str, default: u32| {
-            all.get(section).and_then(|s| s.get(key)).and_then(Value::as_f64).map_or(default, |v| v.max(0.0) as u32)
-        };
-        let enabled = all.pointer("/screensaver/enabled").and_then(Value::as_bool).unwrap_or(true);
-        let sleep = secs("power", "sleepAfter", 0);
-        Some(Config {
-            saver: if enabled { secs("screensaver", "timeout", 600).max(5) } else { 0 },
-            lock: secs("power", "lockAfter", 900),
-            screen: secs("power", "screenOffAfter", 1200),
-            sleep: if sleep > 0 { sleep.max(60) } else { 0 },
-        })
-    }
-
-    /// Sin archivo: valores por defecto. Archivo ilegible a medias: None (se conserva lo anterior).
-    fn load(path: &Path) -> Option<Config> {
-        match fs::read_to_string(path) {
-            Ok(text) => Config::parse(&text),
-            Err(_) => Config::parse("{}"),
+impl From<Idle> for Config {
+    /// Los mínimos son del vigilante: 5 s el salvapantallas y 60 s la suspensión.
+    fn from(i: Idle) -> Config {
+        Config {
+            saver: if i.screensaver { i.saver_timeout.max(5) } else { 0 },
+            lock: i.lock_after,
+            screen: i.screen_off_after,
+            sleep: if i.sleep_after > 0 { i.sleep_after.max(60) } else { 0 },
         }
     }
+}
 
+/// Ajustes de inactividad; None si el archivo está a medio escribir (se conserva lo anterior).
+fn read_config(path: &Path) -> Option<Config> {
+    Settings::load(path).map(|s| Config::from(s.idle()))
+}
+
+impl Config {
     fn watches(&self) -> [(u32, &'static [&'static str]); 4] {
         [
             (self.saver, &["screensaver", "idle"]),
@@ -148,8 +143,26 @@ fn single_instance() -> Option<fs::File> {
     Some(file)
 }
 
+/// Nombres que cambian la configuración: el archivo y la carpeta quantum/ (para cuando se crea).
+const WANTED: [&str; 2] = ["settings.json", "quantum"];
+
+/// Vigila ~/.config (para ver crear quantum/) y quantum/ (para ver cambiar settings.json).
+fn watch_settings(files: &mut Watch, dir: &Path) {
+    if let Some(parent) = dir.parent() {
+        if let Err(e) = files.add(parent) {
+            eprintln!("quantum-helper idle: {}: {e}", parent.display());
+        }
+    }
+    if dir.is_dir() {
+        if let Err(e) = files.add(dir) {
+            eprintln!("quantum-helper idle: {}: {e}", dir.display());
+        }
+    }
+}
+
 fn watch() -> Result<(), Box<dyn std::error::Error>> {
-    let settings = quantum_core::paths::config_home().join("quantum/settings.json");
+    let dir: PathBuf = quantum_core::paths::config_home().join("quantum");
+    let settings = dir.join("settings.json");
 
     let conn = Connection::connect_to_env()?;
     let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
@@ -158,23 +171,42 @@ fn watch() -> Result<(), Box<dyn std::error::Error>> {
     let notifier: ExtIdleNotifierV1 = globals.bind(&qh, 1..=2, ())?;
 
     let mut state =
-        State { config: Config::load(&settings).or_else(|| Config::parse("{}")).ok_or("config")?, idle: [false; 4] };
+        State { config: read_config(&settings).unwrap_or_else(|| Config::from(Idle::default())), idle: [false; 4] };
     let mut notifications = create(&notifier, &seat, &qh, &state.config);
     eprintln!("quantum-helper idle: ext-idle-notify v{}", notifier.version());
+
+    let mut files = Watch::new()?;
+    watch_settings(&mut files, &dir);
 
     loop {
         queue.dispatch_pending(&mut state)?;
         queue.flush()?;
-        if let Some(guard) = queue.prepare_read() {
-            let mut fd = libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 };
-            // cada 2 s se mira si cambiaron los ajustes
-            // SAFETY: `fd` es un único pollfd válido durante toda la llamada.
-            if unsafe { libc::poll(&mut fd, 1, 2000) } > 0 {
-                guard.read()?;
+        let Some(guard) = queue.prepare_read() else { continue };
+        let mut fds = [
+            libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 },
+            libc::pollfd { fd: files.fd(), events: libc::POLLIN, revents: 0 },
+        ];
+        // SAFETY: `fds` es un arreglo de 2 pollfd válidos durante toda la llamada; sin tiempo límite:
+        // solo despierta por el compositor o por un cambio en los ajustes.
+        let ready = unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
+        if ready < 0 {
+            let e = std::io::Error::last_os_error();
+            if e.kind() == std::io::ErrorKind::Interrupted {
                 continue;
             }
+            return Err(e.into());
         }
-        if let Some(next) = Config::load(&settings).filter(|c| *c != state.config) {
+        if fds[0].revents != 0 {
+            guard.read()?;
+        } else {
+            drop(guard);
+        }
+        if fds[1].revents == 0 || !files.changed(&WANTED) {
+            continue;
+        }
+        // la carpeta pudo crearse después: se añade su vigilancia
+        watch_settings(&mut files, &dir);
+        if let Some(next) = read_config(&settings).filter(|c| *c != state.config) {
             for n in notifications.drain(..) {
                 n.destroy();
             }
@@ -211,7 +243,10 @@ mod tests {
     use super::*;
 
     fn seconds(text: &str) -> Option<[u32; 4]> {
-        Config::parse(text).map(|c| [c.saver, c.lock, c.screen, c.sleep])
+        Settings::parse(text).map(|s| {
+            let c = Config::from(s.idle());
+            [c.saver, c.lock, c.screen, c.sleep]
+        })
     }
 
     #[test]
@@ -238,9 +273,9 @@ mod tests {
     fn broken_or_missing_file() {
         let path = std::env::temp_dir().join(format!("quantum-idle-{}.json", std::process::id()));
         let _ = fs::remove_file(&path);
-        assert!(Config::load(&path).is_some_and(|c| c.lock == 900));
+        assert!(read_config(&path).is_some_and(|c| c.lock == 900));
         fs::write(&path, r#"{"power":{"lockAf"#).unwrap(); // a medio escribir: se conserva lo anterior
-        assert!(Config::load(&path).is_none());
+        assert!(read_config(&path).is_none());
         let _ = fs::remove_file(&path);
     }
 }

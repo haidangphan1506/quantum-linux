@@ -43,7 +43,7 @@ ShellRoot {
 
     // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
     Component.onCompleted: {
-        Health.check();
+        Health.init();
         Power.init();
         Backup.init();
         ScreenTime.init();

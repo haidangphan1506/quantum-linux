@@ -12,10 +12,19 @@ ColumnLayout {
 
     readonly property var apps: (Settings.notifications.apps ?? []).slice().sort((a, b) => a.localeCompare(b))
     readonly property var muted: Settings.notifications.muted ?? []
-    function iconFor(name: string): string {
-        const hit = Apps.search(name)[0];
-        return hit?.icon || "dialog-information";
+    // Ícono de cada app: la primera que encaja con su nombre (quantumd, asíncrono; se guarda)
+    property var icons: ({})
+    function iconFor(name: string): string { return icons[name] ?? "dialog-information"; }
+    function loadIcons(): void {
+        for (const name of apps)
+            Apps.search(name, (r, q) => {
+                const m = Object.assign({}, page.icons);
+                m[name] = r[0]?.icon || "dialog-information";
+                page.icons = m;
+            });
     }
+    Component.onCompleted: loadIcons()
+    onAppsChanged: loadIcons()
     function setAllowed(name: string, on: bool): void {
         const m = muted.filter(x => x !== name);
         if (!on) m.push(name);

@@ -18,7 +18,7 @@ start() {
             if command -v macshell-start >/dev/null 2>&1; then setsid macshell-start MacShell >/dev/null 2>&1 &
             else setsid qs -c MacShell -d >/dev/null 2>&1 &
             fi ;;
-        *)        setsid sh -c 'command -v caelestia >/dev/null && caelestia shell -d || qs -c caelestia -d' >/dev/null 2>&1 & ;;
+        *)        setsid sh -c 'command -v caelestia >/dev/null && caelestia shell start -d || qs -c caelestia -d' >/dev/null 2>&1 & ;;
     esac
 }
 stop_all() {

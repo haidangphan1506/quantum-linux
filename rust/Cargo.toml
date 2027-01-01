@@ -28,7 +28,6 @@ quantum-core.workspace = true
 quantum-system.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-regex = "1"
 libc.workspace = true
 zbus = "5"
 wayland-client = "0.31"

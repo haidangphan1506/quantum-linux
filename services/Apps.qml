@@ -14,7 +14,7 @@ Singleton {
 
     // Todas las apps instaladas (también las NoDisplay), para la página «Aplicaciones».
     // Quickshell no incluye las NoDisplay en `applications`, pero byId() sí las encuentra:
-    // se completan con los ids que encuentra el escaneo de .desktop (ver pkgProc).
+    // se completan con los ids que encuentra el escaneo de .desktop (ver loadPackagesNow).
     readonly property var everything: {
         const seen = {};
         const out = [];
@@ -80,74 +80,43 @@ Singleton {
     // Paquete dueño de cada .desktop: { "<id>": "firefox" | "flatpak" | "local" | "" }
     property var packages: ({})
     property bool packagesLoaded: false
-    function loadPackages(): void {
-        if (!pkgProc.running) pkgProc.running = true;
-    }
+    function loadPackages(): void { loadPackagesNow(); }
     // Al iniciar y cada vez que cambian las apps instaladas (pacman, flatpak…)
     Component.onCompleted: loadPackages()
     Connections {
         target: DesktopEntries.applications
         function onValuesChanged(): void { root.loadPackages(); }
     }
-    Process {
-        id: pkgProc
-        // Busca los .desktop en los mismos directorios XDG y pregunta a pacman de una vez.
-        command: ["sh", "-c",
-            "IFS=:; for d in ${XDG_DATA_HOME:-$HOME/.local/share} ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do " +
-            "for f in \"$d\"/applications/*.desktop; do [ -e \"$f\" ] || continue; " +
-            "id=${f##*/}; id=${id%.desktop}; " +
-            "case $f in */flatpak/*) echo \"$id\tflatpak\";; $HOME/*) echo \"$id\tlocal\";; " +
-            "*) p=$(pacman -Qoq \"$f\" 2>/dev/null); echo \"$id\t$p\";; esac; done; done"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = {};
-                for (const line of text.split("\n")) {
-                    const i = line.indexOf("\t");
-                    if (i > 0 && !(line.substring(0, i) in out))   // el primero gana, como en XDG
-                        out[line.substring(0, i)] = line.substring(i + 1);
-                }
-                root.packages = out;
-                root.packagesLoaded = true;
-                root.cleanPinned();
-            }
-        }
+    // quantumd («info», tema de llamadas) busca los .desktop y su paquete sin lanzar procesos
+    function loadPackagesNow(): void {
+        Daemon.call("info", "apps", null, (r, err) => {
+            if (err || !r) return;
+            root.packages = r;
+            root.packagesLoaded = true;
+            root.cleanPinned();
+        });
     }
 
     function normalize(s: string): string {
         return (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     }
 
-    function search(query: string): var {
-        const q = normalize(query.trim());
-        if (!q)
-            return all;
-        const scored = [];
-        for (let i = 0; i < all.length; i++) {
-            const app = all[i];
-            const name = normalize(app.name);
-            let score = -1;
-            if (name.startsWith(q))
-                score = 0;
-            else if (name.indexOf(" ") >= 0 && name.split(/\s+/).some(w => w.startsWith(q)))
-                score = 1;
-            else if (name.includes(q))
-                score = 2;
-            else if (normalize(app.genericName).includes(q) || normalize(app.keywords).includes(q))
-                score = 3;
-            else if (normalize(app.comment).includes(q) || normalize(app.categories).includes(q))
-                score = 4;
-            if (score >= 0)
-                scored.push({ app: app, score: score });
-        }
-        scored.sort((a, b) => {
-            if (a.score !== b.score)
-                return a.score - b.score;
-            return a.app.name.localeCompare(b.app.name, I18n.lang);
+    // Búsqueda en quantumd (tema «info», método «search»): normaliza, puntúa y ordena allí.
+    // Llega asíncrona: done(lista, consulta). Quien llama compara la consulta para ignorar respuestas viejas.
+    function search(query: string, done: var): void {
+        const q = (query ?? "").trim();
+        const list = root.all;
+        if (!q) { done(list, q); return; }
+        const apps = list.map(a => ({
+            id: a.id, name: a.name ?? "", genericName: a.genericName ?? "",
+            keywords: String(a.keywords ?? ""), comment: a.comment ?? "", categories: String(a.categories ?? "")
+        }));
+        Daemon.call("info", "search", { q: q, apps: apps }, (r, err) => {
+            if (err || !Array.isArray(r)) { done([], q); return; }
+            const byId = {};
+            for (const a of list) byId[a.id] = a;
+            done(r.map(id => byId[id]).filter(a => !!a), q);
         });
-        const out = [];
-        for (let i = 0; i < scored.length; i++)
-            out.push(scored[i].app);
-        return out;
     }
 
     // ---------- instaladas / más usadas / fijadas ----------

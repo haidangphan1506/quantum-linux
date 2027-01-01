@@ -1,0 +1,199 @@
+{
+  "appearance": {
+    "mode": "light",
+    "lightFrom": "07:00",
+    "lightTo": "18:00",
+    "dynamicColors": false,
+    "accent": "#6A5CFF",
+    "wallpaper": "quantum:live",
+    "iconTheme": "papirus",
+    "panelOpacity": 0.86,
+    "liquid": true,
+    "blur": true,
+    "textScale": 1.0,
+    "darkerBars": false,
+    "wallpaperTint": true,
+    "scrollBars": "auto",
+    "scrollJump": false,
+    "glass": {
+      "bar": true,
+      "dock": true,
+      "panels": true,
+      "windows": false
+    },
+    "windowOpacity": 0.9
+  },
+  "windows": {
+    "tiling": false,
+    "corners": "soft",
+    "animations": "normal",
+    "openAnimation": "zoom",
+    "minimizeAnimation": "zoom",
+    "buttonsLeft": false,
+    "wobbly": false,
+    "titleHeight": 34,
+    "borderSize": 1,
+    "doubleClick": "fill"
+  },
+  "keyboard": {
+    "layout": "",
+    "variant": "",
+    "options": "grp:alt_shift_toggle",
+    "repeatRate": 25,
+    "repeatDelay": 600
+  },
+  "display": {
+    "nightLight": false,
+    "nightMode": "manual",
+    "nightFrom": "21:00",
+    "nightTo": "07:00",
+    "temperature": 4000,
+    "brightness": 1.0,
+    "contrast": 1.0,
+    "gamma": 1.0,
+    "saturation": 1.0,
+    "scales": {},
+    "modes": {},
+    "places": {}
+  },
+  "mouse": {
+    "speed": 0,
+    "accel": true,
+    "natural": false,
+    "scrollSpeed": 1.0,
+    "leftHanded": false,
+    "cursorSize": 24
+  },
+  "touchpad": {
+    "speed": 0,
+    "tapToClick": true,
+    "natural": true,
+    "disableWhileTyping": true,
+    "scrollSpeed": 1.0,
+    "clickMethod": "clickfinger"
+  },
+  "apps": {
+    "hidden": [],
+    "shown": [],
+    "usage": {},
+    "login": [],
+    "order": []
+  },
+  "notifications": {
+    "dnd": false,
+    "apps": [],
+    "muted": []
+  },
+  "dock": {
+    "pinned": [
+      "org.gnome.Nautilus",
+      "firefox",
+      "kitty",
+      "quantum-personalize"
+    ],
+    "position": "bottom",
+    "style": "liquid",
+    "minimizeEffect": "genie",
+    "floating": true,
+    "align": "center",
+    "size": "medium",
+    "hidden": false,
+      "autohide": false,
+    "showSearch": false,
+    "showStart": true,
+    "showTray": true,
+    "showUpdates": true,
+    "showDownloads": true,
+    "stacks": [],
+    "magnify": true,
+    "magnifyAmount": 0.55,
+    "showIndicators": true,
+    "animateOpen": true
+  },
+  "layout": {
+    "chromeHidden": false,
+    "topBar": {
+      "floating": false,
+      "showApp": true,
+      "showSysMon": true,
+      "showNetSpeed": true,
+      "showClaude": true,
+      "showSpotlight": true
+    }
+  },
+  "assistant": {
+    "botName": "Alex",
+    "userName": "Hải",
+    "model": "sonnet",
+    "voice": true,
+    "speed": 1.0,
+    "wake": false,
+    "actions": true,
+    "barge": true,
+    "follow": true
+  },
+  "clock": {
+    "format24h": true,
+    "showDate": true,
+    "showSeconds": false,
+    "showWeekday": true
+  },
+  "lock": {
+    "left": [
+      "weather",
+      "fetch",
+      "media"
+    ],
+    "right": [
+      "stats",
+      "notifs"
+    ],
+    "showNotifContent": false,
+    "city": ""
+  },
+  "screensaver": {
+    "enabled": true,
+    "timeout": 600
+  },
+  "power": {
+    "lowPower": "never",
+    "lockAfter": 900,
+    "screenOffAfter": 1200,
+    "sleepAfter": 0,
+    "lockOnSleep": true
+  },
+  "sounds": {
+    "pack": "quantum",
+    "enabled": true,
+    "startup": true,
+    "volume": 0.6,
+    "volumeFeedback": true
+  },
+  "desktop": {
+    "icons": true,
+    "widgets": [],
+    "widgetPos": {},
+    "positions": {}
+  },
+  "corners": {
+    "topLeft": "",
+    "topRight": "",
+    "bottomLeft": "",
+    "bottomRight": ""
+  },
+  "backup": {
+    "dest": "",
+    "auto": false
+  },
+  "privacy": {
+    "screenTime": false
+  },
+  "ui": {
+    "filesPinned": false,
+    "filesRestored": false,
+    "advanced": false,
+    "style": "quantum",
+    "page": "general",
+    "lang": "vi"
+  }
+}

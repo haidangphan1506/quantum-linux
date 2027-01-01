@@ -167,17 +167,23 @@ Singleton {
         return "Đã làm.";
     }
 
-    function openApp(name: string): string {
+    // La búsqueda va por quantumd y llega asíncrona: se devuelve {poll} hasta tener la respuesta
+    function openApp(name: string): var {
         const q = Apps.normalize(name.trim());
         // Apps.search tìm cả trong mô tả; ở đây chỉ nhận khi khớp tên hoặc loại, để không mở nhầm
         // (đầu một từ, hoặc nằm giữa từ nếu đủ dài)
         const fits = s => (" " + Apps.normalize(s)).includes(" " + q) || (q.length >= 4 && Apps.normalize(s).includes(q));
-        const found = q ? Apps.search(name) : [];
-        const hit = found.find(a => fits(a.name)) ?? found.find(a => fits(a.genericName));
-        if (!hit)
-            return "Không thấy ứng dụng này. Đang có: " + Apps.all.map(a => a.name).slice(0, 80).join(", ") + ".";
-        Apps.launch(hit);
-        return "Đã mở " + hit.name + ".";
+        let found = null;
+        if (q) Apps.search(name, r => { found = r; });
+        else found = [];
+        return { poll: () => {
+            if (found === null) return "";
+            const hit = found.find(a => fits(a.name)) ?? found.find(a => fits(a.genericName));
+            if (!hit)
+                return "Không thấy ứng dụng này. Đang có: " + Apps.all.map(a => a.name).slice(0, 80).join(", ") + ".";
+            Apps.launch(hit);
+            return "Đã mở " + hit.name + ".";
+        } };
     }
 
     function openPanel(panel: string): string {

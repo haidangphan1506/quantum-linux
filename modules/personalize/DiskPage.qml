@@ -17,7 +17,13 @@ ColumnLayout {
     function size(b: real): string {
         return b >= 1e12 ? (b / 1e12).toFixed(2) + " TB" : b >= 1e9 ? (b / 1e9).toFixed(b >= 1e11 ? 0 : 1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.round(b / 1e3) + " KB";
     }
-    function refresh(): void { loading = true; probe.running = true; }
+    function refresh(): void {
+        loading = true;
+        Daemon.call("info", "disks", null, (r, err) => {
+            page.disks = err || !r ? [] : page.parse(r);
+            page.loading = false;
+        });
+    }
     Component.onCompleted: refresh()
 
     // lo que hay que mostrar de un disco: las hojas del árbol (particiones, LUKS abierto, LVM)
@@ -26,15 +32,10 @@ ColumnLayout {
         return kids.length ? kids.reduce((a, k) => a.concat(volumes(k)), []) : [node];
     }
 
-    function parse(text: string): var {
-        const parts = text.split("\n--inodes--\n");
-        const inodes = {};
-        for (const l of (parts[1] ?? "").split("\n")) {
-            const m = l.match(/^\s*(\d+)%\s+(.+)$/);
-            if (m) inodes[m[2]] = Number(m[1]);
-        }
-        let tree = [];
-        try { tree = JSON.parse(parts[0]).blockdevices ?? []; } catch (e) { return []; }
+    // r: { lsblk: salida de lsblk -J, inodes: {punto de montaje: % de inodos} } (quantumd)
+    function parse(r: var): var {
+        const inodes = r.inodes ?? {};
+        const tree = r.lsblk?.blockdevices ?? [];
         return tree.filter(d => !d.name.startsWith("zram") && Number(d.size) > 0).map(d => {
             const allocated = (d.children ?? []).reduce((a, k) => a + Number(k.size), 0);
             return {
@@ -67,16 +68,6 @@ ColumnLayout {
         });
     }
 
-    Process {
-        id: probe
-        command: ["sh", "-c", "lsblk -J -b -e 1,7 -o NAME,PATH,SIZE,MODEL,TRAN,ROTA,RM,LABEL,FSTYPE,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL; echo '--inodes--'; df --output=ipcent,target 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                page.disks = page.parse(text);
-                page.loading = false;
-            }
-        }
-    }
 
     RowLayout {
         Layout.fillWidth: true

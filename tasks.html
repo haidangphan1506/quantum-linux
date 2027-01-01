@@ -76,8 +76,8 @@ summary b{font:600 13px ui-monospace,monospace;color:var(--acc);margin-right:8px
 .body dt{color:var(--mute);font-size:13px}
 .body dd{margin:0 0 8px}
 select.done{background:var(--okbg);color:var(--ok)}select.run{background:var(--runbg);color:var(--run)}select.block{background:var(--badbg);color:var(--bad)}
-.gate{border-left:0;background:var(--accbg);border-radius:8px;padding:12px 16px;margin:12px 0}
 a{color:var(--acc)}
+.act .grp{display:block;margin-top:4px}.act .grp ul{margin:2px 0 0;padding-left:16px}
 @media print{.bar{display:none}}
 </style>
 </head>
@@ -107,7 +107,7 @@ a{color:var(--acc)}
 <div class="scroll"><table>
 <tr><th>Hạng mục</th><th>Hiện trạng</th><th>Việc cần làm</th></tr>
 <tr><td>Crate <code>rust/</code></td><td>2.506 dòng, 4 lệnh con: <code>claude-usage</code>, <code>agenthq</code>, <code>idle</code>, <code>activity</code>. Build được, clippy có 5 cảnh báo, <strong>0 test</strong>.</td><td>P0-2, P0-3</td></tr>
-<tr><td>Độ khớp với Python</td><td><code>agenthq</code> và <code>activity</code> có cùng cấu trúc JSON với bản Python; <code>activity</code> dùng 7,8 MB thay vì 16,7 MB. Mới so tên trường và kiểu, chưa so từng giá trị. <code>claude-usage</code> chưa so vì có thể gọi API.</td><td>P0-3</td></tr>
+<tr><td>Độ khớp với Python</td><td><code>agenthq</code> và <code>activity</code> có cùng cấu trúc JSON với bản Python; <code>activity</code> dùng 7,9 MB thay vì 16,9 MB (số đo ở P0-0). Mới so tên trường và kiểu, chưa so từng giá trị. <code>claude-usage</code> chưa so vì có thể gọi API.</td><td>P0-3</td></tr>
 <tr><td>Đường dẫn binary</td><td>QML gọi thẳng <code>rust/target/release/quantum-helper</code>. Chạy <code>cargo clean</code> là shell âm thầm quay về Python.</td><td>P0-4</td></tr>
 <tr><td><code>services/</code></td><td>4.637 dòng QML. Nhiều chỗ ghép <code>sh</code>, <code>awk</code>, <code>grep</code>, <code>curl</code> rồi parse text, ví dụ <code>SysInfo</code>, <code>Weather</code>, <code>Health</code>.</td><td>Giai đoạn 2, 3</td></tr>
 <tr><td>Khoá trước khi ngủ</td><td><code>sleep-lock.sh</code> chờ cố định 0,8 giây rồi cho máy ngủ, không kiểm tra màn hình đã khoá thật.</td><td>P3-6</td></tr>
@@ -126,6 +126,29 @@ a{color:var(--acc)}
 <tr><td><code>quantum-ui</code></td><td>Chỉ tạo sau khi giai đoạn 5 đạt.</td></tr>
 </table></div>
 
+<h2>Phân loại để review</h2>
+<p class="mute">Gom các task theo dữ liệu đã có trong file. Không đổi số liệu hay đánh giá của từng task; mục đích là để review từng nhóm sau. Nhóm "Cần xem lại" có mâu thuẫn giữa số đo, trạng thái hoặc đánh giá.</p>
+<div class="scroll"><table>
+<tr><th>Nhóm</th><th>Task</th><th>Ý nghĩa khi chuyển sang Rust</th></tr>
+<tr><td><span class="v v3">Tối ưu rõ / nhẹ, đã đo</span></td><td><code>P0-0, P1-3, P1-4, P1-6, P1-9, P2-1, P2-2, P2-3, P2-4, P2-5, P2-6, P2-7, P2-8, P2-9, P2-10, P2-11, P3-6, P3-7, P3-12, P3-13</code></td><td>Có số đo hoặc kiểm chứng an toàn. Nên làm trước.</td></tr>
+<tr><td><span class="v v1">Như cũ, không hại</span></td><td><code>P1-8, P2-13, P3-2, P3-4, P3-5, P3-8, P3-9, P4-6, P4-8, P4-9, P6-3, P6-4, P6-5, P6-6, P6-7, P6-8, P7-3, P7-7, P7-9, P7-10, P7-12, P7-13, P7-14, P7-15, P7-16, P7-17, P7-20, P8-2, P8-3, P8-4</code></td><td>Không hại nhưng không lợi về hiệu năng. Chỉ làm nếu có lý do khác (gom code, bỏ Quickshell).</td></tr>
+<tr><td><span class="v v0">Có thể kém hơn</span></td><td><code>P6-2, P7-2, P7-4, P8-5</code></td><td>Nhiều code hơn, phải tự làm phần Quickshell đang lo, hoặc không có thư viện thay thế. Nên giữ QML.</td></tr>
+<tr><td><span class="v vq">Chưa đo</span></td><td><code>P4-3, P5-2, P5-3, P5-4, P6-1, P7-1, P7-5, P7-6, P7-8, P7-19, P8-6</code></td><td>Chưa đủ dữ liệu để kết luận. P5-2 đến P5-4 là cổng quyết định của giai đoạn 5.</td></tr>
+<tr><td><span class="v vn">Việc nền</span></td><td><code>P0-1, P0-5, P4-2, P5-1, P5-5, P8-7</code></td><td>Không so được hiệu năng; là chuẩn bị, đo hoặc quyết định.</td></tr>
+<tr><td><span class="v vq">Cần xem lại</span></td><td><code>P1-5, P1-7, P2-12, P8-1</code></td><td>Có mâu thuẫn; xem checklist bên dưới.</td></tr>
+</table></div>
+
+<h2>Checklist review</h2>
+<ul>
+<li>☐ <code>P2-12</code>: đánh giá "Tối ưu rõ" nhưng tìm kiếm app chậm hơn (0,04 → 1,76 ms) và calc chậm hơn. Cần chấm từng chỉ số.</li>
+<li>☐ <code>P1-7</code>: trạng thái "Xong" nhưng phần thực tế ghi "Shell thật: CHƯA ĐẠT". Cần đổi trạng thái hoặc bổ sung kết quả.</li>
+<li>☐ <code>P1-5</code> và <code>P8-1</code>: dự đoán "Tối ưu rõ" nhưng đánh giá "Như cũ". Cần sửa dự đoán hoặc ghi điều kiện.</li>
+<li>☐ 18 dòng dự đoán không có lý do (P6-3 đến P8-4): điền lý do hoặc ghi "Chưa dự đoán".</li>
+<li>☐ P6 đến P8: cột "Hiện tại" chỉ có số dòng code, chưa có RAM hay CPU.</li>
+<li>☐ <code>P0-0</code>: ghi "Port 4 collector" nhưng chỉ đo 3; claude-usage chưa đo.</li>
+<li>☐ Bộ lọc "Tối ưu rõ" và các chip đếm theo dự đoán, không theo đánh giá.</li>
+</ul>
+
 <div class="bar">
 <input id="q" type="search" placeholder="Tìm theo mã, tên hoặc file" aria-label="Tìm task">
 <select id="fs" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option><option value="todo">Chưa làm</option><option value="run">Đang làm</option><option value="block">Bị chặn</option><option value="done">Xong</option><option value="ready">Làm được ngay</option><option value="need">Xong, thiếu kết quả</option></select>
@@ -136,12 +159,12 @@ a{color:var(--acc)}
 <p class="mute" id="sum" aria-live="polite"></p><div class="meter"><i id="mt"></i></div>
 <p class="mute">Cỡ: S là một file hoặc một nguồn dữ liệu; M là vài file có trạng thái; L là nhiều file hoặc giao thức mới, nên tách tiếp khi bắt đầu. File phụ nhỏ (nút, dòng, thẻ) đi cùng màn hình chứa nó. Trạng thái bạn chọn được lưu trong trình duyệt này; số đo và đánh giá nằm trong file.</p>
 <p class="mute"><strong>Màu số đo:</strong> <span class="n wait">vàng</span> chưa tối ưu, <span class="n plan">xanh dương</span> mức dự đoán, <span class="n good">xanh lá</span> đã tối ưu, <span class="n bad">đỏ</span> kém hơn hoặc chưa đo, <span class="n">xám</span> không kỳ vọng thay đổi.</p>
-<p class="mute"><strong>Cách đọc bảng:</strong> cột <em>Hiện tại</em> ghi "Đã đo" là số đo trên máy này, "Từ code" là đếm từ mã nguồn. Cột <em>Dự đoán</em> là ước lượng của Claude, chưa kiểm chứng. Cột <em>Thực tế</em> điền sau khi chuyển xong; cột <em>Đánh giá</em> gồm dự đoán và kết quả sau khi chuyển. Task đã xong mà thiếu số đo hoặc thiếu đánh giá sẽ được tô vàng.</p>
+<p class="mute"><strong>Cách đọc bảng:</strong> cột <em>Hiện tại</em> ghi "Đã đo" là số đo trên máy này, "Từ code" là đếm từ mã nguồn. Cột <em>Dự đoán</em> là ước lượng của Claude, chưa kiểm chứng. Cột <em>Thực tế</em> điền sau khi chuyển xong; cột <em>Dự đoán (Rust)</em> ghi mức dự đoán và lý do; cột <em>Đánh giá</em> chỉ ghi kết quả sau khi chuyển. Task đã xong mà thiếu số đo hoặc thiếu đánh giá sẽ được tô vàng.</p>
 <div id="list"></div>
 <noscript>Cần bật JavaScript để xem danh sách task.</noscript>
 
 <h2>Thứ tự nên bắt đầu</h2>
-<p>P0-1 → P0-2 → P0-3 → P0-4 → P1-1 → P1-2 → P1-3 → P1-4 → P2-1. Sau P2-1 đã có một luồng hoàn chỉnh từ <code>/proc</code> qua daemon đến QML; các service còn lại làm theo cùng mẫu.</p>
+<p>P0-0 đã xong (xem phần Kết quả). Tiếp theo: P0-1 → P0-2 → P0-3 → P0-4 → P1-1 → P1-2 → P1-3 → P1-4 → P2-1 → P2-2 → P2-3 → P2-4 → P2-5. Sau P2-1 đã có một luồng hoàn chỉnh từ <code>/proc</code> qua daemon đến QML; các service còn lại làm theo cùng mẫu.</p>
 
 <h2>Quy tắc cho mọi task</h2>
 <ul>
@@ -171,32 +194,32 @@ const P=[
 ["P0-2","Chuyển rust/ thành Cargo workspace","rust/Cargo.toml, rust/src/main.rs",["Tạo quantum-core, quantumd, quantumctl; giữ tên binary quantum-helper","Dùng chung hàm đường dẫn XDG và đọc JSON","Sửa 5 cảnh báo clippy"],"Build ra quantum-helper như cũ, clippy không còn cảnh báo",[],"M","Thấp","done"],
 ["P0-3","Thêm test cho 4 lệnh đã port","rust/src/, rust/tests/behaviour.rs",["Tạo dữ liệu mẫu đã ẩn danh: .jsonl, /proc giả, settings.json","So từng giá trị của Rust và Python trên cùng dữ liệu mẫu","Không gọi API thật trong test"],"cargo test phủ cả 4 module; file hỏng hoặc thiếu không gây panic",["P0-2"],"M","Trung bình","done"],
 ["P0-4","Cài binary vào đường dẫn cố định","install.sh, scripts/idle-watch.sh, services/ClaudeUsage.qml, modules/activitymonitor/ActivityMonitor.qml, apps/agenthq/shell.qml",["Cài vào ~/.local/bin hoặc ~/.local/lib/quantum","Gom 4 chỗ dò binary về một chỗ","Ghi log khi phải lùi về Python"],"Chạy cargo clean xong shell vẫn dùng bản Rust",["P0-2"],"S","Thấp","done"],
-["P0-5","CI cho Rust và QML","rust/, tools/",["Chạy fmt, clippy, test","Kiểm tra cú pháp QML bằng qmllint nếu dùng được với Quickshell"],"Mỗi PR tự chạy và báo lỗi",["P0-3"],"S","Thấp","run"],
+["P0-5","CI cho Rust và QML","rust/, tools/",["Chạy fmt, clippy, test","Kiểm tra cú pháp QML bằng qmllint nếu dùng được với Quickshell"],"Mỗi PR tự chạy và báo lỗi",["P0-3"],"S","Thấp","done"],
 ["P0-6","Bỏ bản Python đã được thay","scripts/claude-usage.py, apps/agenthq/scan.py, apps/activitymonitor/collector.py, tools/idle/shell.qml",["Chỉ xoá sau khi P0-3 và P0-4 xong","Quyết định riêng với tools/idle vì đó là đường lùi khi compositor thiếu giao thức"],"Không còn tham chiếu tới file đã xoá",["P0-3","P0-4"],"S","Trung bình","done"]]],
 ["1","Daemon và giao thức","Dựng đường ống chung mà mọi service sẽ dùng.",[
 ["P1-1","Định nghĩa giao thức quantumd","services/, rust/",["JSON từng dòng: subscribe, unsubscribe, call, event, error","Có số phiên bản; gửi trạng thái đầy đủ khi vừa đăng ký, sau đó chỉ gửi khi đổi"],"Có tài liệu và test mã hoá/giải mã",["P0-2"],"M","Trung bình","done"],
 ["P1-2","Khung quantumd","rust/",["Socket trong $XDG_RUNTIME_DIR, quyền 0600, một tiến trình mỗi phiên","Vòng đời module: chỉ thu thập khi có người đăng ký","Tắt gọn khi nhận SIGTERM"],"Nhiều client cùng kết nối được; không ai đăng ký thì CPU gần 0",["P1-1"],"L","Trung bình","done"],
 ["P1-3","Client QML dùng chung","services/",["Tạo services/Daemon.qml bằng Socket của Quickshell.Io","Tự kết nối lại có giãn cách; báo trạng thái mất kết nối"],"Kill quantumd thì shell không treo và tự nối lại",["P1-2"],"M","Trung bình","done"],
 ["P1-4","Khởi động và giám sát daemon","install.sh, config/hypr/hyprlands/autostart.lua",["systemd user service, Restart=on-failure","Bảo đảm có WAYLAND_DISPLAY và HYPRLAND_INSTANCE_SIGNATURE"],"Đăng xuất rồi đăng nhập lại, daemon chạy đúng một bản",["P1-2","P0-4"],"S","Trung bình","run"],
-["P1-5","quantumctl","config/hypr/variable.lua, scripts/sleep-lock.sh, config/hypr/scripts/screenshot-region.sh",["quantumctl call <target> <hàm> [tham số]","Giai đoạn này chuyển tiếp sang qs ipc cho target còn ở QML"],"21 target của shell gọi được qua quantumctl",["P1-2"],"M","Thấp","run"],
-["P1-6","Settings trong Rust","services/Settings.qml, rust/src/idle.rs, config/hypr/hyprlands/minimize.lua",["Struct có giá trị mặc định khớp Settings.qml, giữ nguyên khoá lạ","Ghi nguyên tử, theo dõi thay đổi bằng inotify","Chuyển logic di trú dữ liệu dock cũ và undo","Thay vòng kiểm tra 2 giây trong idle.rs"],"Đọc rồi ghi settings.json thật không mất khoá nào",["P1-2"],"L","Cao"],
-["P1-7","Chuyển Settings.qml sang daemon","services/Settings.qml",["Giữ nguyên API set, setPath, setMany, undo, snapshot","Chỉ một bên được ghi file"],"Mọi trang cài đặt lưu và khôi phục đúng; sửa file bằng tay vẫn được nhận",["P1-3","P1-6"],"M","Cao"],
-["P1-8","Theme và màu trong core","services/Theme.qml",["Đọc colors.json, tính màu theo sáng/tối","Theo dõi thay đổi từ quantum-theme"],"Màu tính ra trùng Theme.qml ở cả hai chế độ",["P1-6"],"S","Thấp"],
-["P1-9","i18n dùng chung","i18n/strings.js, i18n/i18n_extract.py, services/I18n.qml",["Chuyển bảng dịch sang JSON để QML và Rust cùng đọc","Giữ khoá tiếng Tây Ban Nha hiện tại","Định dạng ngày theo ngôn ngữ"],"Số khoá trước và sau bằng nhau; test báo khoá thiếu",["P0-2"],"M","Thấp"]]],
+["P1-5","quantumctl","config/hypr/variable.lua, scripts/sleep-lock.sh, config/hypr/scripts/screenshot-region.sh",["quantumctl call <target> <hàm> [tham số]","Giai đoạn này chuyển tiếp sang qs ipc cho target còn ở QML"],"21 target của shell gọi được qua quantumctl",["P1-2"],"M","Thấp","done"],
+["P1-6","Settings trong Rust","services/Settings.qml, rust/src/idle.rs, config/hypr/hyprlands/minimize.lua",["Struct có giá trị mặc định khớp Settings.qml, giữ nguyên khoá lạ","Ghi nguyên tử, theo dõi thay đổi bằng inotify","Chuyển logic di trú dữ liệu dock cũ và undo","Thay vòng kiểm tra 2 giây trong idle.rs"],"Đọc rồi ghi settings.json thật không mất khoá nào",["P1-2"],"L","Cao","done"],
+["P1-7","Chuyển Settings.qml sang daemon","services/Settings.qml",["Giữ nguyên API set, setPath, setMany, undo, snapshot","Chỉ một bên được ghi file"],"Mọi trang cài đặt lưu và khôi phục đúng; sửa file bằng tay vẫn được nhận",["P1-3","P1-6"],"M","Cao","run"],
+["P1-8","Theme và màu trong core","services/Theme.qml",["Đọc colors.json, tính màu theo sáng/tối","Theo dõi thay đổi từ quantum-theme"],"Màu tính ra trùng Theme.qml ở cả hai chế độ",["P1-6"],"S","Thấp","done"],
+["P1-9","i18n dùng chung","i18n/strings.js, i18n/i18n_extract.py, services/I18n.qml",["Chuyển bảng dịch sang JSON để QML và Rust cùng đọc","Giữ khoá tiếng Tây Ban Nha hiện tại","Định dạng ngày theo ngôn ngữ"],"Số khoá trước và sau bằng nhau; test báo khoá thiếu",["P0-2"],"M","Thấp","done"]]],
 ["2","Service chỉ đọc","Rủi ro thấp, bỏ được nhiều tiến trình con. Mỗi task giữ nguyên API của singleton.",[
 ["P2-1","SysInfo: CPU, RAM, mạng, uptime","services/SysInfo.qml, modules/bar/NetSpeed.qml",["Đọc /proc/stat, meminfo, net/dev, uptime, loadavg, cpuinfo","Giữ bộ lọc giao diện mạng ảo và lịch sử 30 mẫu"],"Số liệu khớp bản cũ khi chạy song song; bỏ các FileView tương ứng",["P1-3"],"M","Thấp","done"],
-["P2-2","SysInfo: cảm biến và GPU","services/SysInfo.qml",["Dò hwmon theo tên, có vùng nhiệt dự phòng","Đọc gpu_busy_percent, xung, VRAM, công suất"],"Không còn sh mỗi 1,5 giây; máy không có GPU AMD không báo lỗi",["P2-1"],"S","Thấp"],
-["P2-3","SysInfo: ổ đĩa và tiến trình","services/SysInfo.qml, rust/src/activity.rs",["statvfs thay df","Dùng lại bộ đọc tiến trình của activity thay top | awk"],"Top 5 tiến trình và top 5 app khớp top",["P2-1"],"S","Thấp"],
-["P2-4","Gộp activity vào daemon","rust/src/activity.rs, modules/activitymonitor/ActivityMonitor.qml",["Chia sẻ một bộ lấy mẫu với SysInfo","Giữ luật không kill tiến trình của shell","Kiểm tra PID còn đúng tiến trình trước khi gửi tín hiệu"],"Bỏ logic tự khởi động lại collector trong QML",["P2-3"],"M","Trung bình"],
-["P2-5","Tab trình duyệt","apps/activitymonitor/browser_tabs.py, modules/activitymonitor/ActivityMonitor.qml",["Port lệnh list và map qua DevTools","Chỉ kết nối localhost"],"Kết quả trùng bản Python; tab tạm luôn được đóng",["P2-4"],"M","Trung bình"],
+["P2-2","SysInfo: cảm biến và GPU","services/SysInfo.qml",["Dò hwmon theo tên, có vùng nhiệt dự phòng","Đọc gpu_busy_percent, xung, VRAM, công suất"],"Không còn sh mỗi 1,5 giây",["P2-1"],"S","Thấp","done"],
+["P2-3","SysInfo: ổ đĩa và tiến trình","services/SysInfo.qml, rust/src/activity.rs",["statvfs thay df","Dùng lại bộ đọc tiến trình của activity thay top | awk"],"Top 5 tiến trình và top 5 app khớp top",["P2-1"],"S","Thấp","done"],
+["P2-4","Gộp activity vào daemon","rust/crates/quantum-system/src/activity.rs, modules/activitymonitor/ActivityMonitor.qml",["Chia sẻ một bộ lấy mẫu với SysInfo","Giữ luật không kill tiến trình của shell","Kiểm tra PID còn đúng tiến trình trước khi gửi tín hiệu"],"Bỏ logic tự khởi động lại collector trong QML",["P2-3"],"M","Trung bình","done"],
+["P2-5","Tab trình duyệt","rust/crates/quantum-system/src/browser.rs, modules/activitymonitor/ActivityMonitor.qml",["Port lệnh list và map qua DevTools","Chỉ kết nối localhost"],"Kết quả trùng bản Python; tab tạm luôn được đóng",["P2-4"],"M","Trung bình","done"],
 ["P2-6","ClaudeUsage và AgentHQ vào daemon","rust/crates/quantum-claude/src/, rust/crates/quantumd/src/claude.rs, services/ClaudeUsage.qml, apps/agenthq/shell.qml",["Dùng chung một bộ đọc .jsonl tăng dần","Giữ TTL 600 giây khi gọi API; không ghi token vào log"],"Không còn tạo tiến trình mỗi 20 giây",["P1-3","P0-3"],"M","Trung bình","done"],
-["P2-7","claude-statusline","scripts/claude-statusline.py, install.sh",["Thêm lệnh con statusline, không bao giờ trả lỗi","Cập nhật đường dẫn install.sh ghi vào settings của Claude Code"],"Cùng input cho cùng output; khởi động nhanh hơn Python",["P0-3","P0-4","P1-9"],"S","Thấp"],
-["P2-8","Weather","services/Weather.qml",["HTTP client có timeout, parse bằng serde","Giữ ipapi.co, dự phòng ipwho.is; vẫn ghi file location cho night light"],"Mất mạng thì giữ dữ liệu cũ; tên thành phố có dấu chạy đúng",["P1-6","P1-3"],"S","Thấp"],
-["P2-9","Health","services/Health.qml",["Theo dõi systemd qua D-Bus, cả system và user","Theo dõi wl-paste; giữ luật chỉ báo khi chuyển trạng thái"],"Không còn hỏi mỗi 30 giây; dừng rồi bật lại một service cho đúng 2 thông báo",["P1-3"],"M","Thấp"],
-["P2-10","Kiểm tra cập nhật và yêu cầu khởi động lại","services/Updates.qml",["Chạy checkupdates và paru -Qua, parse thành danh sách","Theo dõi file báo cần khởi động lại"],"Danh sách trùng bản cũ; thiếu paru vẫn chạy",["P1-3"],"S","Thấp"],
-["P2-11","ScreenTime","services/ScreenTime.qml, modules/personalize/ScreenTimePage.qml",["Tính theo sự kiện cửa sổ thay vì đếm 10 giây","Đọc được dữ liệu cũ; tôn trọng nút tắt trong Privacy"],"Lịch sử cũ còn nguyên; tắt thì không ghi gì",["P1-6","P3-1"],"S","Thấp"],
-["P2-12","Danh mục app và tìm kiếm","services/Apps.qml, services/Icons.qml, modules/launcher/calc.js",["Đọc .desktop, theo dõi thư mục, tra gói pacman","Port chuẩn hoá chuỗi và thứ hạng tìm kiếm"],"Bộ truy vấn mẫu cho cùng thứ tự kết quả",["P1-6"],"M","Trung bình"],
-["P2-13","Thông tin tĩnh cho trang cài đặt","modules/about/About.qml, modules/personalize/AboutPage.qml, modules/personalize/DiskPage.qml, modules/personalize/StoragePage.qml, modules/personalize/BatteryPage.qml, modules/personalize/UsersPage.qml",["os-release, lsblk JSON, pin, danh sách người dùng","Gộp phần trùng giữa About và AboutPage"],"Các trang này không còn sh -c để đọc dữ liệu",["P1-3"],"M","Thấp"]]],
+["P2-7","claude-statusline","scripts/claude-statusline.py, install.sh",["Thêm lệnh con statusline, không bao giờ trả lỗi","Cập nhật đường dẫn install.sh ghi vào settings của Claude Code"],"Cùng input cho cùng output; khởi động nhanh hơn Python",["P0-3","P0-4","P1-9"],"S","Thấp","done"],
+["P2-8","Weather","services/Weather.qml",["HTTP client có timeout, parse bằng serde","Giữ ipapi.co, dự phòng ipwho.is; vẫn ghi file location cho night light"],"Mất mạng thì giữ dữ liệu cũ; tên thành phố có dấu chạy đúng",["P1-6","P1-3"],"S","Thấp","done"],
+["P2-9","Health","services/Health.qml",["Theo dõi systemd qua D-Bus, cả system và user","Theo dõi wl-paste; giữ luật chỉ báo khi chuyển trạng thái"],"Không còn hỏi mỗi 30 giây; dừng rồi bật lại một service cho đúng 2 thông báo",["P1-3"],"M","Thấp","done"],
+["P2-10","Kiểm tra cập nhật và yêu cầu khởi động lại","services/Updates.qml",["Chạy checkupdates và paru -Qua, parse thành danh sách","Theo dõi file báo cần khởi động lại"],"Danh sách trùng bản cũ; thiếu paru vẫn chạy",["P1-3"],"S","Thấp","done"],
+["P2-11","ScreenTime","services/ScreenTime.qml, modules/personalize/ScreenTimePage.qml",["Tính theo sự kiện cửa sổ thay vì đếm 10 giây","Đọc được dữ liệu cũ; tôn trọng nút tắt trong Privacy"],"Lịch sử cũ còn nguyên; tắt thì không ghi gì",["P1-6","P3-1"],"S","Thấp","done"],
+["P2-12","Danh mục app và tìm kiếm","services/Apps.qml, services/Icons.qml, modules/launcher/Spotlight.qml",["Đọc .desktop, theo dõi thư mục, tra gói pacman","Port chuẩn hoá chuỗi và thứ hạng tìm kiếm","Port calc.js (tính và đổi đơn vị)","Icons: kiểm tra gói qua quantumd thay vì pacman -Q"],"Bộ truy vấn mẫu cho cùng thứ tự kết quả",["P1-6"],"M","Trung bình","done"],
+["P2-13","Thông tin tĩnh cho trang cài đặt","modules/about/About.qml, modules/personalize/AboutPage.qml, modules/personalize/DiskPage.qml, modules/personalize/StoragePage.qml, modules/personalize/BatteryPage.qml, modules/personalize/UsersPage.qml",["os-release, lsblk JSON, pin, danh sách người dùng","Gộp phần trùng giữa About và AboutPage"],"Các trang này không còn sh -c để đọc dữ liệu",["P1-3"],"M","Thấp","done"]]],
 ["3","Service điều khiển hệ thống","Có tác dụng thật lên máy, cần thử kỹ từng cái.",[
 ["P3-1","Client Hyprland","services/Wm.qml, services/HyprApply.qml, modules/bar/MacBar.qml, modules/overview/Overview.qml",["Nói chuyện thẳng với socket lệnh và socket sự kiện","Kiểm chứng eval của bản Lua chạy được qua socket","Hàm có kiểu cho cael_activate, cael_minimize, cael_toggle_size, cael_refit; kiểm tra địa chỉ cửa sổ trước khi ghép vào Lua"],"Không còn gọi hyprctl trong services/; tự nối lại khi Hyprland reload",["P1-2"],"L","Cao"],
 ["P3-2","Wm: nhóm cửa sổ và dock","services/Wm.qml, services/DockTargets.qml",["Nhóm theo app, ghim, sắp xếp, thu nhỏ","Phần cần đối tượng Toplevel để chụp cửa sổ tạm giữ ở QML"],"Dock, Switcher và Overview hoạt động như cũ",["P3-1","P2-12"],"L","Cao"],
@@ -230,14 +253,14 @@ const P=[
 ["P5-4","Thử màn hình khoá và gõ tiếng Việt","modules/lock/Lock.qml, pam/password.conf",["ext-session-lock và PAM trên phiên thử","Ô nhập với fcitx5"],"Kill tiến trình khoá thì phiên vẫn khoá; gõ Telex đúng",["P5-1"],"M","Cao"],
 ["P5-5","Quyết định","tasks.html",["Phương án A: dừng, giữ QML với backend Rust","Phương án B: CXX-Qt, vẫn QML nhưng bỏ Quickshell","Phương án C: UI thuần Rust, làm tiếp giai đoạn 6 đến 8"],"Có quyết định bằng số liệu; nếu chọn B thì viết lại giai đoạn 6 đến 8",["P5-2","P5-3","P5-4"],"S","Thấp"]]],
 ["6","Nền UI và các màn hình đơn giản","Chỉ làm nếu P5-5 chọn phương án C. Mỗi màn hình có công tắc để quay lại bản QML.",[
-["P6-1","Khung quantum-ui","shell.qml, services/Shell.qml",["Port trạng thái chung của Shell.qml: panel nào mở, khoá, chế độ game","Đa màn hình, cắm rút màn hình, tải lười, công tắc theo module","Giữ namespace quantum-* cho luật của Hyprland"],"UI Rust và Quickshell chạy cùng lúc không tranh nhau",["P5-5"],"L","Cao"],
-["P6-2","Bộ component cơ bản","components/, modules/personalize/Slider.qml, modules/personalize/Toggle.qml, modules/personalize/Segmented.qml, modules/personalize/Choice.qml",["Chữ, icon, nút, kính mờ, tooltip, slider, toggle, danh sách","Hệ animation khớp đường cong hiện tại"],"Trang mẫu hiển thị đủ component ở sáng, tối và 2 mức scale",["P6-1","P1-8"],"L","Trung bình"],
-["P6-3","OSD","modules/osd/Osd.qml",["Âm lượng, độ sáng"],"Giống bản QML, không cướp focus",["P6-2","P3-4"],"S","Thấp"],
-["P6-4","Thông báo","services/Notifs.qml, modules/notifications/Popups.qml, modules/notifications/NotifCard.qml, modules/notifications/NotifCenter.qml",["Server org.freedesktop.Notifications: action, ảnh, thay thế, hết hạn","Chỉ một bên giữ tên D-Bus, chuyển trong một lần"],"notify-send, trình duyệt và Discord hiển thị đúng",["P6-2"],"L","Trung bình"],
-["P6-5","Menu nguồn và nhắc khởi động lại","modules/session/SessionMenu.qml, modules/updates/RebootPrompt.qml, modules/personalize/InstallPopup.qml",["Điều khiển bằng bàn phím"],"Mọi nút gọi đúng lệnh; Esc đóng",["P6-2","P3-6"],"S","Thấp"],
-["P6-6","Spotlight, danh sách app, clipboard","modules/launcher/Spotlight.qml, modules/launcher/AppsPopup.qml, modules/launcher/ClipboardHistory.qml",["Ô nhập có IME, danh sách ảo hoá, máy tính"],"Mở nhanh không kém bản QML; gõ tiếng Việt đúng",["P6-2","P2-12","P3-9"],"M","Trung bình"],
-["P6-7","Control Center","modules/controlcenter/ControlCenter.qml, modules/controlcenter/WifiView.qml, modules/controlcenter/BluetoothPopup.qml, modules/controlcenter/CcSoundModule.qml",["Wi-Fi, Bluetooth, âm thanh, độ sáng, media MPRIS"],"Đủ chức năng như QML",["P6-2","P3-4","P3-7","P3-8"],"L","Trung bình"],
-["P6-8","Splash, About, ảnh chụp","modules/Splash.qml, modules/about/About.qml, modules/screenshot/Screenshot.qml, modules/screenshot/Annotator.qml",["Annotator cần canvas vẽ và xuất ảnh"],"Ảnh chú thích xuất đúng độ phân giải gốc",["P6-2","P3-13"],"M","Thấp"]]],
+["P6-1","Khung quantum-ui","shell.qml, services/Shell.qml",["Port trạng thái chung của Shell.qml: panel nào mở, khoá, chế độ game","Đa màn hình, cắm rút màn hình, tải lười, công tắc theo module","Giữ namespace quantum-* cho luật của Hyprland"],"UI Rust và Quickshell chạy cùng lúc không tranh nhau",["P5-5"],"L","Cao","block"],
+["P6-2","Bộ component cơ bản","components/, modules/personalize/Slider.qml, modules/personalize/Toggle.qml, modules/personalize/Segmented.qml, modules/personalize/Choice.qml",["Chữ, icon, nút, kính mờ, tooltip, slider, toggle, danh sách","Hệ animation khớp đường cong hiện tại"],"Trang mẫu hiển thị đủ component ở sáng, tối và 2 mức scale",["P6-1","P1-8"],"L","Trung bình","block"],
+["P6-3","OSD","modules/osd/Osd.qml",["Âm lượng, độ sáng"],"Giống bản QML, không cướp focus",["P6-2","P3-4"],"S","Thấp","block"],
+["P6-4","Thông báo","services/Notifs.qml, modules/notifications/Popups.qml, modules/notifications/NotifCard.qml, modules/notifications/NotifCenter.qml",["Server org.freedesktop.Notifications: action, ảnh, thay thế, hết hạn","Chỉ một bên giữ tên D-Bus, chuyển trong một lần"],"notify-send, trình duyệt và Discord hiển thị đúng",["P6-2"],"L","Trung bình","block"],
+["P6-5","Menu nguồn và nhắc khởi động lại","modules/session/SessionMenu.qml, modules/updates/RebootPrompt.qml, modules/personalize/InstallPopup.qml",["Điều khiển bằng bàn phím"],"Mọi nút gọi đúng lệnh; Esc đóng",["P6-2","P3-6"],"S","Thấp","block"],
+["P6-6","Spotlight, danh sách app, clipboard","modules/launcher/Spotlight.qml, modules/launcher/AppsPopup.qml, modules/launcher/ClipboardHistory.qml",["Ô nhập có IME, danh sách ảo hoá, máy tính"],"Mở nhanh không kém bản QML; gõ tiếng Việt đúng",["P6-2","P2-12","P3-9"],"M","Trung bình","block"],
+["P6-7","Control Center","modules/controlcenter/ControlCenter.qml, modules/controlcenter/WifiView.qml, modules/controlcenter/BluetoothPopup.qml, modules/controlcenter/CcSoundModule.qml",["Wi-Fi, Bluetooth, âm thanh, độ sáng, media MPRIS"],"Đủ chức năng như QML",["P6-2","P3-4","P3-7","P3-8"],"L","Trung bình","block"],
+["P6-8","Splash, About, ảnh chụp","modules/Splash.qml, modules/about/About.qml, modules/screenshot/Screenshot.qml, modules/screenshot/Annotator.qml",["Annotator cần canvas vẽ và xuất ảnh"],"Ảnh chú thích xuất đúng độ phân giải gốc",["P6-2","P3-13"],"M","Thấp","block"]]],
 ["7","Các màn hình phức tạp","Tiếp phương án C. Làm từng cái, chạy hằng ngày rồi mới làm cái kế.",[
 ["P7-1","Bar và menu","modules/bar/Bar.qml, modules/bar/MacBar.qml, modules/bar/MacMenu.qml, modules/bar/Status.qml, modules/bar/SystemArea.qml, modules/bar/Clock.qml",["Hoàn thiện bản thử P5-2","Bốn cỡ, chế độ nổi, tự ẩn"],"Dùng hằng ngày không lỗi; cael_refit vẫn đúng",["P6-2","P3-1"],"L","Cao"],
 ["P7-2","Tray","modules/bar/Tray.qml",["StatusNotifierItem và menu DBusMenu"],"fcitx5, blueman, Discord hiện icon và menu",["P7-1"],"M","Cao"],
@@ -270,35 +293,35 @@ const P=[
 ];
 // Kết quả: mã:[loại (m = đã đo, c = từ code), hiện tại, dự đoán, thực tế]. Claude hoặc bạn cập nhật ô thứ 4 khi chuyển xong.
 const R={
-"P0-0":["m","Bản cũ: Python; agenthq, thời gian: 725 ms; agenthq, RAM: 93 MB; activity, RAM: 16,9 MB; activity, CPU: 0,8%","Thời gian: nhanh hơn; RAM: ít hơn","idle, RAM: 2,1 MB, không có số cũ để so; claude-usage: chưa đo"],
-"P0-1":["m","RAM (RSS): 932 MB; RAM (PSS): 612 MB; Luồng: 81 thread; Phần tốn RAM nhất: chưa biết","Phần tốn RAM nhất: có bảng theo module","PSS 559 MB, RSS 835–885 MB, 85–93 thread (sau 1 giờ 50 phút, đo 60 giây); chưa đo lúc mới mở, theo panel, theo module"],
+"P0-0":["m","Bản cũ: Python; agenthq, thời gian: 725 ms; agenthq, RAM: 93 MB; activity, RAM: 16,9 MB; activity, CPU: 0,8%","Thời gian: nhanh hơn; RAM: ít hơn","idle, RAM: 2,1 MB, không có số cũ để so; claude-usage: chưa đo (ngoài tiêu chí, đo ở task riêng nếu cần)"],
+"P0-1":["m","RAM (RSS): 932 MB; RAM (PSS): 612 MB; Luồng: 81 thread; Phần tốn RAM nhất: chưa biết","Phần tốn RAM nhất: có bảng theo module","PSS 559 MB, RSS 835–885 MB, 85–93 thread (sau 1 giờ 50 phút, đo 60 giây); tiến trình con mới trong 60 giây: 0; ~83% PSS là vùng ẩn danh, chưa chia theo module; chưa đo lúc mới mở, theo panel, theo module"],
 "P0-2":["m","Số crate: 1; Clippy: 5 cảnh báo","Số crate: 6 (5 trong crates/ + quantum-helper); Clippy: 0 cảnh báo","Số crate: 6 (5 trong crates/ + quantum-helper); Clippy: 0 cảnh báo; Kết quả quantum-helper: trùng bản cũ"],
 "P0-3":["m","Số test: 0 test","Số test: phủ cả 4 module","Số test: 25 test cho cả workspace (cargo test pass); So với Python: claude-usage, agenthq, activity khớp trên dữ liệu mẫu; idle: test cấu hình, không có bản Python"],
 "P0-4":["c","Chỗ gọi rust/target/release: 4","Chỗ gọi: 1, đường dẫn cố định","Nơi cài: ~/.local/lib/quantum; Chỗ dò binary: 1; Không có rust/target: vẫn chạy bản Rust"],
-"P0-5":["c","CI cho Rust: không có","CI cho Rust: chạy ở mỗi PR","Chạy tại máy (tools/check.sh): qua; Chạy trên GitHub: chưa thử, cần push"],
-"P0-6":["c","Python trùng với Rust: 1.370 dòng","Python trùng với Rust: 0 dòng"],
+"P0-5":["c","CI cho Rust: không có","CI cho Rust: chạy ở mỗi PR","Chạy tại máy (tools/check.sh): qua; Chạy trên GitHub (PR #24): qml pass 35 s, rust pass 1 phút 14 giây"],
+"P0-6":["c","Python trùng với Rust: 1.370 dòng","Python trùng với Rust: 0 dòng","Đã xoá 3 file (1.370 dòng) và fallback Python ở 3 widget; tham chiếu còn lại: chỉ chú thích lịch sử"],
 "P1-1":["c","Định dạng dữ liệu: mỗi service một kiểu","Định dạng dữ liệu: một giao thức JSON có phiên bản","Tài liệu: rust/PROTOCOL.md; Mã hoá/giải mã: 4 test"],
 "P1-2":["c","Daemon: chưa có; Lấy dữ liệu: FileView và tiến trình con","Daemon: 1 tiến trình; RAM: 10–20 MB; CPU khi rảnh: gần 0","RAM (RSS), chưa có module dữ liệu: 2,8 MB; CPU khi rảnh: 0 ms trong 20 giây; Tắt bằng SIGTERM: 7 ms"],
-"P1-3":["c","Kết nối: mỗi service tự quản lý Process và Timer","Kết nối: 1, dùng chung","Kết nối: 1 (đo bằng ss); kill -9 rồi khởi động lại sau 10 s: nối lại sau 5 s, 0 nhịp UI bị chặn (heartbeat 20 ms), dữ liệu chạy lại; daemon tắt 60 s: 5 lần thử, CPU shell 0,4%, RSS ổn định; Service đã chuyển sang: ClaudeUsage, SysInfo, AgentHQ"],
-"P1-4":["c","Khởi động: autostart.lua và Screensaver.qml; Khi chết: không tự bật lại","Khởi động: systemd; Khi chết: tự bật lại sau vài giây","Sau kill -9: sống lại sau khoảng 1 giây; Biến môi trường: đủ, khớp phiên; Đăng xuất rồi đăng nhập lại: chưa thử"],
-"P1-5":["m","Thời gian mỗi lần gọi: 15,8 ms; RAM mỗi lần gọi: 62 MB","Thời gian mỗi lần gọi: 1–3 ms; RAM mỗi lần gọi: dưới 5 MB"],
-"P1-6":["c","Code: 446 dòng QML; idle.rs đọc lại file: mỗi 2 giây","Code: có kiểu và test; Nhận thay đổi: ngay, bằng inotify"],
-"P1-7":["c","Bên ghi settings.json: QML","Bên ghi settings.json: chỉ daemon; API QML: giữ nguyên"],
-"P1-8":["c","Code: 126 dòng QML","Màu: dùng chung cho QML và Rust"],
-"P1-9":["c","Bảng dịch: 3.029 dòng JS; Đọc được từ: chỉ QML","Bảng dịch: 1 file JSON; Đọc được từ: QML và Rust; Khoá thiếu: test báo"],
+"P1-3":["c","Kết nối: mỗi service tự quản lý Process và Timer","Kết nối: 1, dùng chung","Kết nối: 1 (đo bằng ss); kill -9 rồi khởi động lại sau 10 s: nối lại sau 5 s, 0 nhịp UI bị chặn (heartbeat 20 ms), dữ liệu chạy lại; daemon tắt 60 s: 5 lần thử, CPU shell 0,4%, RSS ổn định; Service đã chuyển sang: ClaudeUsage, SysInfo, AgentHQ; Mất kết nối quá 10 giây: hiện thông báo, nối lại thì báo đã phục hồi"],
+"P1-4":["c","Khởi động: autostart.lua và Screensaver.qml; Khi chết: không tự bật lại","Khởi động: systemd; Khi chết: tự bật lại sau vài giây","Sau kill -9: sống lại sau khoảng 1 giây; Biến môi trường: đủ, khớp phiên; Khởi động lại máy rồi đăng nhập: tự chạy đúng 1 bản; Đăng xuất rồi đăng nhập lại: chưa thử"],
+"P1-5":["m","Thời gian mỗi lần gọi: 15,8 ms; RAM mỗi lần gọi: 62 MB","Thời gian mỗi lần gọi: 1–3 ms; RAM mỗi lần gọi: dưới 5 MB","Gọi daemon, thời gian: 0,5 ms; Gọi daemon, RAM (RSS): 2,5 MB; Chuyển tiếp sang qs ipc, thời gian: 15,7–16,8 ms (qs trực tiếp: 16,2–17,4 ms); Phím tắt và script: vẫn gọi qs ipc"],
+"P1-6":["c","Code: 446 dòng QML; idle.rs đọc lại file: mỗi 2 giây","Code: có kiểu và test; Nhận thay đổi: ngay, bằng inotify","Rust: settings.rs và watch.rs, có test so giá trị mặc định với Settings.qml; idle khi không đổi gì: thức dậy 0 lần trong 20 giây; idle khi file đổi: nhận trong 1 giây; Đọc và ghi bản sao settings.json thật: 198 khoá giữ nguyên; QML vẫn là bên ghi file: P1-7 sẽ chuyển"],
+"P1-7":["c","Bên ghi settings.json: QML","Bên ghi settings.json: chỉ daemon; API QML: giữ nguyên","Bên ghi settings.json: chỉ daemon (QML không còn FileView ghi file); API giữ nguyên. Phía daemon (phiên thử, quantumd build 16:38): set, setPath, setMany, setPinned, setUsage, get ghi và đọc đúng; sửa tay lockAfter 42 → 77 được daemon nhận gần như ngay. Shell thật: CHƯA ĐẠT. quantumd đang cài (~/.local/lib/quantum, 17:18) chưa có topic settings: shell báo «no existe el tema settings», QML dùng mặc định (khoá sau 15 phút) trong khi file lưu 60 phút. Cần cài bản build mới rồi bấm thử lại; undo và các trang Cài đặt chưa bấm thử"],
+"P1-8":["c","Code: 126 dòng QML","Màu: dùng chung cho QML và Rust","Màu: Rust (quantum-core/theme.rs) trùng từng giá trị của Theme.qml ở 6 kịch bản (sáng/tối, có/không colors.json, có/không vidrio, acento khác); đối chiếu với Qt trong tools/theme-ref; daemon phát topic theme; Theme.qml chưa đổi"],
+"P1-9":["c","Bảng dịch: 3.029 dòng JS; Đọc được từ: chỉ QML","Bảng dịch: 1 file JSON; Đọc được từ: QML và Rust; Khoá thiếu: test báo","Bảng dịch: i18n/strings.json, 1.511 khoá mỗi ngôn ngữ, khớp nhau; QML đọc qua FileView (đã chạy trong shell thật), Rust qua quantum-core/i18n.rs; test báo khoá thiếu: qua"],
 "P2-1":["c","Chu kỳ đọc /proc: 1,5 giây; Nơi parse: luồng UI, bằng JS","Nơi parse: Rust; QML: chỉ nhận số","Nơi parse: quantumd; FileView đã bỏ: 6; Số liệu: khớp bản cũ khi chạy song song"],
-"P2-2":["m","Tiến trình con: 1 mỗi 1,5 giây khi mở panel; Thời gian mỗi lần: 2,1 ms","Tiến trình con: 0; Thời gian mỗi lần: dưới 0,2 ms"],
-"P2-3":["m","Lệnh top, chu kỳ: 3 giây khi mở panel; Lệnh top, thời gian: 823 ms; Lệnh top, CPU: 24 ms; Lệnh df, thời gian: 1 ms mỗi 30 giây","Tiến trình con: 0; CPU mỗi lần: 3–8 ms"],
-"P2-4":["m","Tiến trình: riêng; RAM: 7,9 MB; CPU: 0,5%","Tiến trình: gộp vào daemon; RAM thêm: 2–4 MB khi mở cửa sổ"],
-"P2-5":["m","Tiến trình con: 1 Python mỗi 15 giây; Riêng khởi động: 7,7 ms","Tiến trình con: 0"],
+"P2-2":["m","Tiến trình con: 1 mỗi 1,5 giây khi mở panel; Thời gian mỗi lần: 2,1 ms","Tiến trình con: 0; Thời gian mỗi lần: dưới 0,2 ms","Shell thật (1/1/2027, panel hệ thống mở): 0 tiến trình sh đọc hwmon hoặc gpu_busy trong 25 giây; GPU 30%, 1587/3000 MHz, VRAM 0,5/0,5 GB, 13,1 W; nhiệt độ CPU/GPU/SSD 48/48/43 °C"],
+"P2-3":["m","Lệnh top, chu kỳ: 3 giây khi mở panel; Lệnh top, thời gian: 823 ms; Lệnh top, CPU: 24 ms; Lệnh df, thời gian: 1 ms mỗi 30 giây","Tiến trình con: 0; CPU mỗi lần: 3–8 ms","Shell thật (1/1/2027, panel mở): 0 tiến trình top và df trong 25 giây; ổ đĩa 33/122 GB; top 5 tiến trình và app khớp top trong sai số lấy mẫu (qs 0,58 so với 0,62; brave 0,41 so với 0,31)"],
+"P2-4":["m","Tiến trình: riêng; RAM: 7,9 MB; CPU: 0,5%","Tiến trình: gộp vào daemon; RAM thêm: 2–4 MB khi mở cửa sổ","Shell thật: không còn tiến trình quantum-helper activity; RAM quantumd 8,6 MB lúc đóng và 12,9 MB lúc mở (thêm 4,3 MB); CPU quantumd khoảng 0,6% khi mở; term/kill với start hoặc tên sai không gửi tín hiệu, qs không bị kill"],
+"P2-5":["m","Tiến trình con: 1 Python mỗi 15 giây; Riêng khởi động: 7,7 ms","Tiến trình con: 0","Shell thật (panel mở 20 giây): 0 tiến trình Python; danh sách tab và map trùng bản Python (1 và 2 pestañas, tab tạm được đóng); Brave không có cổng 9222 thì trả ok:false"],
 "P2-6":["m","claude-usage, chu kỳ: 20 giây khi hiện; agenthq, đọc toàn bộ: 326 ms","Cách đọc: chỉ phần mới; Thời gian mỗi lần: dưới 10 ms","Tiến trình riêng: 0; Mỗi lần xem lại, CPU: khoảng 4 ms; RAM quantumd: 10,6 MB, 25 MB khi mở AgentHQ"],
-"P2-7":["m","Ngôn ngữ: Python; Riêng khởi động: 7,7 ms","Thời gian cả lần chạy: 1–2 ms"],
-"P2-8":["c","Lệnh: sh, curl, grep; Chu kỳ: 30 phút; Gọi mạng: 2–3 lần","Tiến trình con: 0; Thời gian: vẫn do mạng"],
-"P2-9":["m","Chu kỳ kiểm tra: 30 giây; Tiến trình mỗi lần: 4; Thời gian mỗi lần: 17,9 ms","Tiến trình con: 0; Báo lỗi: ngay khi service dừng"],
-"P2-10":["c","Lệnh cat: mỗi 60 giây; checkupdates: 3 ngày một lần","Lệnh cat: bỏ; checkupdates: như cũ"],
-"P2-11":["c","Chu kỳ đếm: 10 giây; Chu kỳ ghi file: 60 giây","Cách đếm: theo sự kiện; Sai số: khoảng 1 giây"],
-"P2-12":["c","Code: 443 dòng QML/JS; Nơi tìm: luồng UI","Nơi tìm: ngoài luồng UI; Thời gian tìm: dưới 5 ms"],
-"P2-13":["m","Trang dùng sh: 6; Trang ổ đĩa: 15,5 ms mỗi lần mở","Trang dùng sh: 0"],
+"P2-7":["m", "Python: 14,7 ms mỗi lần, 1 tiến trình; Khởi động riêng: 7,7 ms (đo trước)", "Thời gian cả lần chạy: 1–2 ms", "Rust (release): 0,5 ms mỗi lần, 1 tiến trình; nhanh hơn khoảng 30 lần; output trùng bản Python"],
+"P2-8":["m", "sh + curl + grep + sed: 1.357 ms mỗi lần gọi, khoảng 76 tiến trình (đếm fork hệ thống, có nhiễu vài tiến trình)", "Tiến trình con: 0; Thời gian: vẫn do mạng", "Lần có cache 30 phút: 0,3 ms, 0 tiến trình con; lần đầu (mạng): 2,6 s, không tạo tiến trình (một lần đo)"],
+"P2-9":["m", "Chu kỳ 30 giây; 4 tiến trình mỗi lần (sh, systemctl ×2, pgrep); 17,6 ms mỗi lần", "Tiến trình con: 0; Báo lỗi: ngay khi service dừng", "Tiến trình con của quantumd trong 60 giây: 0; restart wireplumber: deactivating sau 85 ms, active sau 519 ms; Health.qml chạy thật (QML headless) với các sự kiện đó: đúng 2 thông báo, đúng thứ tự"],
+"P2-10":["m", "cat mỗi 60 giây (1 tiến trình); checkupdates + paru -Qua qua sh: 2,0 s, khoảng 89 tiến trình (một lần đo)", "Lệnh cat: bỏ; checkupdates: như cũ", "Tiến trình con của quantumd trong 60 giây: 0 (không còn cat); checkupdates chạy trực tiếp: 3,0 s (một lần đo, mạng khác nhau)"],
+"P2-11":["m", "Chu kỳ đếm: 10 giây (6 lần mỗi phút); Chu kỳ ghi file: 60 giây", "Cách đếm: theo sự kiện; Sai số: khoảng 1 giây", "ScreenTime.qml thật (QML headless, Toplevel và khoá giả): đếm đúng tới 1 giây; tắt Privacy không đếm; tramo trước khoá được tính, khoá không đếm; mutant bỏ tramo trước khoá bị bắt"],
+"P2-12":["m", "Tra gói .desktop: 1 sh + 1 pacman cho mỗi file: 1.264 ms, 175 tiến trình; kiểm tra icon: 7 pacman -Q + sh: 82 ms, 8 tiến trình", "Nơi tìm: ngoài luồng UI; Thời gian tìm: dưới 5 ms", "Tra gói: 8 ms, 0 tiến trình con. Icon: 0,5 ms, 0 tiến trình. Tìm kiếm qua socket: 1,76 ms (JS cũ trong QML 0,04 ms). Calc qua socket: 0,06 ms (JS cũ 0,001 ms)"],
+"P2-13":["m", "Ổ đĩa: 2 tiến trình, 17,6 ms; Giới thiệu: 34 tiến trình, 104 ms; Pin: 16 tiến trình, 13 ms; Người dùng: 6 tiến trình, 4 ms; Dung lượng: 54 tiến trình, 417 ms", "Trang dùng sh: 0", "Gọi daemon: Giới thiệu 82 ms, 1 tiến trình; Ổ đĩa 2,8 ms, 1 tiến trình; Pin 6,9 ms, 0; Người dùng 0,1 ms, 0; Ứng dụng 8 ms, 0; Dung lượng 425 ms, 8 tiến trình (du, tương đương)"],
 "P3-1":["m","Thời gian mỗi lệnh: 2,4–3,2 ms; Tiến trình mỗi lệnh: 1","Thời gian mỗi lệnh: dưới 1 ms; Tiến trình mỗi lệnh: 0"],
 "P3-2":["c","Code: 275 dòng QML","Logic nhóm: có test; Hình xem trước: vẫn ở QML"],
 "P3-3":["c","Code: 318 dòng QML; Chỗ gọi tiến trình: 8","Giá trị gửi đi: có kiểu và được kiểm tra"],
@@ -367,14 +390,33 @@ const R={
 // Số đo trước và sau: mã:[[tên, trước, sau, đơn vị]]. Càng thấp càng tốt; chênh dưới 5% coi là như cũ. Thêm true ở cuối nếu càng cao càng tốt.
 const M={
 "P2-1":[["CPU của qs trong 24 giây",30.3,21.6,"ms"]],
+"P2-7":[["statusline, thời gian mỗi lần",14.7,0.5,"ms"]],
+"P2-8":[["weather, lần có cache",1357,0.3,"ms"]],
+"P2-12":[["tra gói .desktop",1264,8,"ms"],["kiểm tra gói icon",82,0.5,"ms"],["tìm kiếm 48 app (JS trong QML, đo trong node)",0.04,1.76,"ms"],["tính toán calc (JS, đo trong node)",0.0008,0.06,"ms"]],
+"P2-13":[["trang Giới thiệu",104,82,"ms"],["trang Ổ đĩa",17.6,2.8,"ms"]],
 "P0-0":[["agenthq, thời gian",725,326,"ms"],["agenthq, RAM",93,21,"MB"],["activity, RAM",16.9,7.9,"MB"],["activity, CPU",0.8,0.5,"%"]]
+};
+// Số để chấm đánh giá cho task không có trong M (số đo lấy từ cột Thực tế; xấp xỉ khi ghi "khoảng").
+const V={
+"P0-2":[["cảnh báo clippy",5,0,"cảnh báo"]],
+"P0-4":[["chỗ gọi đường dẫn binary cố định",4,1,"chỗ"]],
+"P0-6":[["dòng Python trùng với Rust",1370,0,"dòng"]],
+"P1-5":[["gọi daemon, thời gian",15.8,0.5,"ms"],["chuyển tiếp qua qs ipc, thời gian",16.8,16.2,"ms"]],
+"P1-6":[["lần đọc settings.json mỗi phút",30,0,"lần"]],
+"P2-2":[["thời gian mỗi lần đọc cảm biến và GPU",2.1,0.2,"ms"],["tiến trình sh mỗi chu kỳ",1,0,"tiến trình"]],
+"P2-3":[["CPU mỗi lần lấy tiến trình",24,5.5,"ms"],["tiến trình top và df",2,0,"tiến trình"]],
+"P2-5":[["tiến trình Python mỗi 15 giây",1,0,"tiến trình"]],
+"P2-6":[["đọc lại agenthq mỗi lần",326,4,"ms"]],
+"P2-9":[["tiến trình con mỗi lần kiểm tra",4,0,"tiến trình"]],
+"P2-10":[["tiến trình cat mỗi phút",1,0,"tiến trình"],["checkupdates, thời gian",2.0,3.0,"s"]],
+"P2-11":[["số lần đánh thức timer mỗi phút",6,1,"lần"]]
 };
 // Đánh giá: mã:[dự đoán 3|2|1|0|q|n, lý do, kết quả thật better|same|worse, lý do thật]
 const E={
 "P0-0":[3,"Nhanh hơn, ít RAM hơn","better","agenthq nhanh gấp 2,2 lần, bớt 77% RAM; activity bớt 53% RAM"],
-"P0-1":["n","Đo để biết nên tối ưu chỗ nào"],"P0-2":["n","Dễ mở rộng","better","Code dùng chung nằm ở quantum-core, clippy sạch"],"P0-3":[3,"Bắt lỗi trước khi chạy","better","Đã bắt được 1 lỗi panic trong activity và 1 chỗ xếp model khác Python"],"P0-4":[3,"Hết cảnh âm thầm chạy bản dự phòng","better","Mọi chỗ gọi qua scripts/rust-run.sh; phải lùi về Python thì có ghi journal"],"P0-5":["n","Giữ chất lượng"],"P0-6":[2,"Bớt code trùng"],
-"P1-1":["n","Nền cho các service","better","Một định dạng có phiên bản và test"],"P1-2":["n","Tốn thêm 10–20 MB, đổi lấy lợi ích ở giai đoạn 2 và 3","better","Nhẹ hơn dự đoán; RAM sẽ tăng khi thêm module"],"P1-3":[2,"Bớt code lặp trong QML","better","Đo: kill -9 không làm khựng UI, nối lại sau 5 s; ClaudeUsage, SysInfo, AgentHQ đã dùng chung. Chưa có UI nào hiển thị trạng thái mất kết nối"],"P1-4":[3,"Tự sống lại khi chết"],"P1-5":[3,"Phím tắt phản hồi nhanh hơn khoảng 5–15 lần"],"P1-6":[2,"An toàn dữ liệu, bỏ vòng đọc 2 giây"],"P1-7":[1,"Người dùng không thấy khác; rủi ro cao"],"P1-8":[1,"Chỉ cần cho UI Rust"],"P1-9":[2,"Bắt được khoá dịch thiếu"],
-"P2-1":[2,"Bớt việc cho luồng UI","better","CPU của qs cho phần này giảm khoảng 29%, đo một lần"],"P2-2":[3,"Bỏ 40 tiến trình mỗi phút khi mở panel"],"P2-3":[3,"CPU mỗi lần giảm khoảng 3–8 lần"],"P2-4":[2,"Bớt một tiến trình"],"P2-5":[2,"Bỏ Python chạy mỗi 15 giây"],"P2-6":[3,"Chỉ đọc phần mới thay vì đọc lại hết","better","Không còn tiến trình riêng; mỗi lần xem lại khoảng 4 ms"],"P2-7":[3,"Nhanh hơn khoảng 4 lần mỗi lần gọi"],"P2-8":[2,"Ít lỗi hơn; tốc độ do mạng"],"P2-9":[3,"Báo lỗi ngay thay vì chờ tới 30 giây"],"P2-10":[2,"Bỏ kiểm tra mỗi phút"],"P2-11":[2,"Số liệu chính xác hơn"],"P2-12":[2,"Gõ tìm không làm khựng UI"],"P2-13":[1,"Chỉ chạy khi mở trang"],
+"P0-1":["n","Đo để biết nên tối ưu chỗ nào"],"P0-2":["n","Dễ mở rộng","better","Code dùng chung nằm ở quantum-core, clippy sạch"],"P0-3":[3,"Bắt lỗi trước khi chạy","better","Đã bắt được 1 lỗi panic trong activity và 1 chỗ xếp model khác Python"],"P0-4":[3,"Hết cảnh âm thầm chạy bản dự phòng","better","Mọi chỗ gọi qua scripts/rust-run.sh; phải lùi về Python thì có ghi journal"],"P0-5":["n","Giữ chất lượng","same","Hiệu năng không đổi (đây là việc nền). CI pass trên PR #24; chưa có lỗi nào được CI bắt được"],"P0-6":[2,"Bớt code trùng","better","Bớt 1.370 dòng Python; RAM/CPU chưa đo"],
+"P1-1":["n","Nền cho các service","better","Một định dạng có phiên bản và test"],"P1-2":["n","Tốn thêm 10–20 MB, đổi lấy lợi ích ở giai đoạn 2 và 3","better","Nhẹ hơn dự đoán; RAM sẽ tăng khi thêm module"],"P1-3":[2,"Bớt code lặp trong QML","better","Đo: kill -9 không làm khựng UI, nối lại sau 5 s; ClaudeUsage, SysInfo, AgentHQ đã dùng chung. Daemon tắt quá 10 giây thì có thông báo; khởi động lại nhanh thì không báo"],"P1-4":[3,"Tự sống lại khi chết"],"P1-5":[3,"Phím tắt phản hồi nhanh hơn khoảng 5–15 lần","same","Target còn ở QML vẫn đi qua qs ipc nên không nhanh hơn; chỉ lời gọi tới daemon nhanh. Lợi ích đến khi các target chuyển vào daemon"],"P1-6":[2,"An toàn dữ liệu, bỏ vòng đọc 2 giây","better","Hết vòng đọc 2 giây; giữ nguyên khoá lạ; phần ghi từ Rust chưa được dùng cho tới P1-7"],"P1-7":[1,"Người dùng không thấy khác; rủi ro cao","same","Người dùng không thấy khác. Rủi ro: khi quantumd chết, đổi ajuste không lưu được (chỉ có cảnh báo trong log) và HyprApply/Apps/Desktop chờ Settings.loaded"],"P1-8":[1,"Chỉ cần cho UI Rust","same","Chưa có UI Rust nào dùng palette; QML vẫn tính màu như cũ"],"P1-9":[2,"Bắt được khoá dịch thiếu","better","Test báo khoá thiếu. Phát hiện: «Escritorio» trùng khoá trong JS: đã chọn «Màn hình» cho workspace, tách «PC de escritorio» → «Máy để bàn» cho loại máy; «Hay » đã dịch: «Có » / «There are »"],
+"P2-1":[2,"Bớt việc cho luồng UI","better","CPU của qs cho phần này giảm khoảng 29%, đo một lần"],"P2-2":[3,"Bỏ 40 tiến trình mỗi phút khi mở panel","better","Shell thật: 0 tiến trình sh cho cảm biến và GPU trong 25 giây; trước đây 1 mỗi 1,5 giây"],"P2-3":[3,"CPU mỗi lần giảm khoảng 3–8 lần","better","Shell thật: không còn tiến trình top hay df; danh sách tiến trình và app lấy từ daemon, khớp top"],"P2-4":[2,"Bớt một tiến trình","better","Không còn tiến trình riêng; daemon thêm 4,3 MB RAM khi mở, CPU quantumd khoảng 0,6%"],"P2-5":[2,"Bỏ Python chạy mỗi 15 giây","better","Không còn tiến trình Python; kết quả list và map trùng bản Python"],"P2-6":[3,"Chỉ đọc phần mới thay vì đọc lại hết","better","Không còn tiến trình riêng; mỗi lần xem lại khoảng 4 ms"],"P2-7":[3,"Nhanh hơn khoảng 4 lần mỗi lần gọi","better","Nhanh hơn khoảng 30 lần (14,7 ms → 0,5 ms, bản release); output trùng bản Python"],"P2-8":[2,"Ít lỗi hơn; tốc độ do mạng","better","Lần có cache: 0,3 ms thay vì 1,36 s và khoảng 76 tiến trình; lần đầu vẫn do mạng"],"P2-9":[3,"Báo lỗi ngay thay vì chờ tới 30 giây","better","Không còn tiến trình mỗi 30 giây; khi restart, sự kiện đến sau khoảng 0,5 s; Health.qml thật báo đúng 2 thông báo"],"P2-10":[2,"Bỏ kiểm tra mỗi phút","better","Bỏ tiến trình cat mỗi 60 giây (0 tiến trình con trong 60 giây); thời gian checkupdates như cũ"],"P2-11":[2,"Số liệu chính xác hơn","better","Đếm đúng tới 1 giây; đánh thức timer từ 6 lần mỗi phút xuống 1 lần mỗi phút; ghi file khi đang bật Privacy"],"P2-12":[2,"Tra gói không còn tốn 175 tiến trình","better","Tra gói 1.264 ms → 8 ms, 0 tiến trình con; icon 82 ms → 0,5 ms, 0 tiến trình. Tìm kiếm và calc đã chuyển sang Rust nhưng không nhanh hơn: đi qua socket chậm hơn JS chạy trong QML (1,76 ms so với 0,04 ms). Thứ tự kết quả khớp bản JS trên 25 truy vấn; kết quả calc khớp 78/78 biểu thức"],"P2-13":[1,"Chỉ chạy khi mở trang","better","Ít tiến trình hơn khi mở trang (Giới thiệu 34 → 1, Pin 16 → 0, Người dùng 6 → 0, Ổ đĩa 2 → 1); Dung lượng về thời gian vẫn như cũ"],
 "P3-1":[3,"Mỗi lệnh nhanh hơn, không mở tiến trình"],"P3-2":[1,"Rủi ro cao, lợi ích nhỏ"],"P3-3":[2,"Kiểm tra giá trị trước khi gửi"],"P3-4":[1,"brightnessctl đã đủ nhanh"],"P3-5":[1,"Không nghe ra khác biệt"],"P3-6":[3,"An toàn: khoá xong mới ngủ"],"P3-7":[3,"Mật khẩu không lộ, bỏ cắt text nmcli"],"P3-8":[1,"Chỉ cần khi bỏ Quickshell"],"P3-9":[1,"Vẫn dùng cliphist"],"P3-10":[2,"Có test, khó mất file"],"P3-11":[2,"Có tiến độ; thời gian như cũ"],"P3-12":[3,"An toàn hơn khi chạy quyền quản trị"],"P3-13":[3,"Bỏ khoảng 0,27% CPU chạy nền liên tục"],"P3-14":[2,"Tạo ảnh thu nhỏ song song"],"P3-15":[2,"Bớt cắt text dễ sai"],
 "P4-1":[2,"Mở nhanh hơn; cài gói như cũ"],"P4-2":["n","Chuẩn bị cho P4-3"],"P4-3":["q","Chưa đo collector hiện tại"],"P4-4":[2,"In nhiều chữ mượt hơn"],"P4-5":[2,"Dùng chung bộ đọc"],"P4-6":[1,"Node đang đủ tốt"],"P4-7":[2,"Test bảo mật rõ hơn"],"P4-8":[1,"RAM nằm ở model"],"P4-9":[1,"Ít khi chạy"],
 "P5-1":["n","Chọn ứng viên"],"P5-2":["q","Quyết định cả giai đoạn 6 đến 8"],"P5-3":["q","Có thể kém mượt hơn QML"],"P5-4":["q","Phụ thuộc hỗ trợ bộ gõ"],"P5-5":["n","Ra quyết định"],
@@ -383,45 +425,159 @@ const E={
 "P8-1":[3,"Như P1-5"],"P8-2":[1,""],"P8-3":[1,"Tốn công nhất"],"P8-4":[1,""],"P8-5":[0,"Không có bản thay QtQuick3D trực tiếp"],"P8-6":["q","Chỉ lợi nếu bỏ hẳn được Qt"],"P8-7":["n","Đo để kết luận"]
 };
 const C={0:"Nên làm trước, chi phí thấp",1:"Cần làm để có giai đoạn 2 và 3; tự nó ít lợi ngay",2:"Nên làm, lợi rõ và rủi ro thấp",3:"Nên làm chọn lọc: ưu tiên các mục Tối ưu rõ",4:"Chỉ làm khi cần; lợi ích nhỏ",5:"Phải làm trước khi đụng tới UI",6:"Không nên làm chỉ vì hiệu năng",7:"Chỉ màn hình khoá có lợi rõ",8:"Phụ thuộc kết quả giai đoạn 5"};
-const VL={3:"Tối ưu rõ",2:"Tối ưu nhẹ",1:"Như cũ",0:"Có thể kém hơn",q:"Chưa rõ",n:"Việc nền"},VO=[3,2,1,0,"q","n"],EN={"":"Chưa đánh giá",better:"Tối ưu hơn",same:"Như cũ",worse:"Kém hơn"};
+const VL={3:"Tối ưu rõ",2:"Tối ưu nhẹ",1:"Như cũ",0:"Có thể kém hơn",q:"Chưa rõ",n:"Việc nền"},VO=[3,2,1,0,"q","n"],EN={"":"Chưa đánh giá",better:"Tối ưu hơn",cant:"Chưa thể tối ưu"};
 const N={todo:"Chưa làm",run:"Đang làm",block:"Bị chặn",done:"Xong"},KEY="quantum-rust-tasks";
-let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-const all=P.flatMap(p=>p[3]),$=i=>document.getElementById(i);
-const fmt=x=>String(x).replace(".",",");
-const cmp=([n,a,b,u,up])=>{const d=a?(b-a)/a*100:0,g=up?d:-d;return{c:g>5?"good":g<-5?"bad":"",d:Math.abs(d)<=5?"như cũ":(d<0?"giảm ":"tăng ")+Math.round(Math.abs(d))+"%"}};
-const real=t=>[...(M[t[0]]||[]).map(m=>`${m[0]}: ${fmt(m[1])} → ${fmt(m[2])} ${m[3]} (${cmp(m).d})`),R[t[0]][3]].filter(Boolean).join("; ");
+const HEAD=["Task","Trạng thái","Hiện tại (Quickshell)","Dự đoán (Rust)","Thực tế sau khi chuyển","Đánh giá"];
+const VC={"":"q",better:3,cant:0};
+const VERDICTS=[["better","tối ưu hơn","v3"],["cant","chưa thể tối ưu","v0"],["","chưa đánh giá","vq"]];
+const FILTERS=["q","fs","fz","fv"];
+// Nhận diện số đo trong chữ để tô màu.
 const NUM=/(?:dưới |khoảng )?\d[\d.,]*(?:–\d[\d.,]*)?\s?(?:ms|MB|%|giây|phút|tiến trình(?: con)?|cảnh báo(?: clippy)?|test|thread|dòng|lần sh(?: -c)?)(?![\p{L}\d])|^\d[\d.,]*(?:–\d+)?(?=$|[ ,])/giu;
-const mark=(x,c)=>esc(x).replace(NUM,m=>`<span class="n ${c}">${m}</span>`);
-const list=(x,c)=>`<ul class="real">${x.split("; ").filter(Boolean).map(y=>{const i=y.indexOf(": ");return`<li>${i<0?mark(y,c):`<span class="lb">${esc(y.slice(0,i))}:</span> ${mark(y.slice(i+2),c)}`}</li>`}).join("")}</ul>`;
-const gain=t=>[3,2,"q"].includes(E[t[0]][0]);
-const realHtml=t=>`<ul class="real">${(M[t[0]]||[]).map(m=>{const x=cmp(m);return`<li><span class="lb">${esc(m[0])}:</span> <s>${fmt(m[1])} →</s> <span class="n ${x.c}">${fmt(m[2])} ${m[3]}</span> <span class="n ${x.c}">${x.d}</span></li>`}).join("")}${(R[t[0]][3]||"").split("; ").filter(Boolean).map(x=>list(x,"").slice(17,-5).replace("chưa đo",'<span class="n bad">chưa đo</span>')).join("")}</ul>`;
-const verdict=t=>E[t[0]][2]??"",VC={"":"q",better:3,same:1,worse:0};
-const need=t=>get(t)==="done"&&(!real(t).trim()||!verdict(t));
-const chips=ts=>VO.map(v=>[v,ts.filter(t=>E[t[0]][0]===v).length]).filter(x=>x[1]).map(([v,n])=>`<span class="v v${v}">${n} ${VL[v].toLowerCase()}</span>`).join("");
-const get=t=>st[t[0]]||t[8]||"todo",byId=Object.fromEntries(all.map(t=>[t[0],t]));
-const ready=t=>get(t)==="todo"&&t[5].every(d=>get(byId[d])==="done");
-const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=x=>String(x).replace(".",",");
+const ALL=P.flatMap(p=>p[3]);
+const BY=Object.fromEntries(ALL.map(t=>[t[0],t]));
+
+let st={};
+try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+
+// Trạng thái: giá trị lạ trong localStorage được coi như chưa làm.
+const stateOf=t=>{const s=st[t[0]]||t[8]||"todo";return N[s]?s:"todo"};
+const isDone=t=>!!t&&stateOf(t)==="done";
+const ready=t=>stateOf(t)==="todo"&&t[5].every(d=>isDone(BY[d]));
+// Đánh giá hiển thị gồm 2 nhóm: "better" (tối ưu hơn) và "cant" (chưa thể tối ưu: như cũ hoặc kém hơn).
+const verdict=id=>{const v=E[id][2]??"";return v==="better"?"better":v?"cant":""};
+const improves=id=>[3,2,"q"].includes(E[id][0]);
+
+// Đổi số đo: [tên, trước, sau, đơn vị, càng cao càng tốt?]; chênh dưới 5% là như cũ.
+const change=([,before,after,,up])=>{
+  const d=before?(after-before)/before*100:0,good=up?d:-d;
+  return{cls:good>5?"good":good<-5?"bad":"",text:Math.abs(d)<=5?"như cũ":(d<0?"giảm ":"tăng ")+Math.round(Math.abs(d))+"%"};
+};
+const measureTexts=id=>(M[id]||[]).map(m=>`${m[0]}: ${fmt(m[1])} → ${fmt(m[2])} ${m[3]} (${change(m).text})`);
+const actualText=id=>[...measureTexts(id),R[id][3]].filter(Boolean).join("; ");
+const needsResult=t=>isDone(t)&&(!actualText(t[0]).trim()||!verdict(t[0]));
+
+// Cột Đánh giá: tách theo từng số đo. Số đo cải thiện rõ (quá 5%) vào "Tối ưu hơn";
+// còn lại (như cũ hoặc kém hơn) vào "Chưa thể tối ưu". Task không có số đo thì hiện đánh giá chung.
+const evalHtml=id=>{
+  const ms=M[id]||V[id]||[],why=E[id][3]?`<span class="why">${esc(E[id][3])}</span>`:"";
+  if(!ms.length){const v=verdict(id);return`<span class="v v${VC[v]}">${EN[v]}</span>${why}`}
+  const good=ms.filter(m=>change(m).cls==="good"),rest=ms.filter(m=>change(m).cls!=="good");
+  const line=m=>`<li>${esc(m[0])}: ${esc(fmt(m[1]))} → ${esc(fmt(m[2]))} ${esc(m[3])} (${esc(change(m).text)})</li>`;
+  const block=(label,cls,arr)=>arr.length?`<span class="grp"><span class="v ${cls}">${label} (${arr.length})</span><ul class="real">${arr.map(line).join("")}</ul></span>`:"";
+  return block("Tối ưu hơn","v3",good)+block("Chưa thể tối ưu","v0",rest)+why;
+};
+
+// "Nhãn: giá trị; nhãn: giá trị" -> [{label, value}]
+const parts=text=>text.split("; ").filter(Boolean).map(y=>{const i=y.indexOf(": ");return i<0?{label:"",value:y}:{label:y.slice(0,i),value:y.slice(i+2)}});
+const li=(label,html)=>`<li>${label?`<span class="lb">${esc(label)}:</span> `:""}${html}</li>`;
+const mark=(text,cls="")=>esc(text).replace(NUM,m=>`<span class="n ${cls}">${m}</span>`);
+const itemList=(text,cls="")=>`<ul class="real">${parts(text).map(p=>li(p.label,mark(p.value,cls))).join("")}</ul>`;
+const actualHtml=id=>{
+  const rows=(M[id]||[]).map(m=>{const c=change(m);return`<li><span class="lb">${esc(m[0])}:</span> <s>${fmt(m[1])} →</s> <span class="n ${c.cls}">${fmt(m[2])} ${m[3]}</span> <span class="n ${c.cls}">${c.text}</span></li>`});
+  const notes=parts(R[id][3]).map(p=>li(p.label,mark(p.value).replace(/chưa đo/g,'<span class="n bad">chưa đo</span>')));
+  return`<ul class="real">${[...rows,...notes].join("")}</ul>`;
+};
 const files=s=>s.split(", ").map(f=>`<code>${esc(f)}</code>`).join(" ");
-$("list").innerHTML=P.map(p=>`<section class="ph" data-p="${p[0]}"><div class="phd"><h2>Giai đoạn ${p[0]}: ${p[1]}<span></span></h2><p class="mute">${p[2]}</p><div class="chips">${chips(p[3])}</div><div class="meter"><i></i></div></div><table class="tasks"><thead><tr><th>Task</th><th>Trạng thái</th><th>Hiện tại (Quickshell)</th><th>Dự đoán (Rust)</th><th>Thực tế sau khi chuyển</th><th>Đánh giá</th></tr></thead><tbody>${p[3].map(t=>{const i=t[0],b=R[i],e=E[i];return`<tr class="task" id="${i}"><td><details><summary><b>${i}</b>${esc(t[1])}<span class="tag">${t[6]}</span>${t[7]==="Thấp"?"":`<span class="tag ${t[7]}">Rủi ro ${t[7].toLowerCase()}</span>`}</summary><div class="body"><ul>${t[3].map(x=>`<li>${esc(x)}</li>`).join("")}</ul><dl><dt>Xong khi</dt><dd>${esc(t[4])}</dd><dt>File nguồn</dt><dd>${files(t[2])}</dd><dt>Phụ thuộc</dt><dd>${t[5].map(d=>`<a href="#${d}">${d}</a>`).join(", ")||"Không"}</dd></dl></div></details></td><td data-l="Trạng thái"><select data-id="${i}" aria-label="Trạng thái ${i}">${Object.entries(N).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></td><td data-l="Hiện tại (Quickshell)">${list(b[1],gain(t)?"wait":"")}<span class="k ${b[0]}">${b[0]==="m"?"Đã đo":"Từ code"}</span></td><td data-l="Dự đoán (Rust)">${list(b[2],gain(t)?"plan":"")}</td><td data-l="Thực tế sau khi chuyển">${real(t)?`${realHtml(t)}`:`<span class="none"></span>`}</td><td class="ev" data-l="Đánh giá"><ul class="real"><li><span class="lb">Dự đoán:</span> <span class="v v${e[0]}">${VL[e[0]]}</span>${e[1]?`<span class="why">${esc(e[1])}</span>`:""}</li><li><span class="lb">Kết quả:</span> <span class="act"></span></li></ul></td></tr>`}).join("")}</tbody></table></section>`).join("");
+const selectOptions=Object.entries(N).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+const chips=ts=>VO.map(v=>[v,ts.filter(t=>E[t[0]][0]===v).length]).filter(([,n])=>n).map(([v,n])=>`<span class="v v${v}">${n} ${VL[v].toLowerCase()}</span>`).join("");
+
+function renderTask([id,title,src,steps,doneWhen,deps,size,risk]){
+  const[kind,current,predicted]=R[id],[ev,why]=E[id],hot=improves(id);
+  const riskTag=risk==="Thấp"?"":`<span class="tag ${risk}">Rủi ro ${risk.toLowerCase()}</span>`;
+  const depLinks=deps.map(d=>`<a href="#${esc(d)}">${esc(d)}</a>`).join(", ")||"Không";
+  return`<tr class="task" id="${id}"><td><details><summary><b>${id}</b>${esc(title)}<span class="tag">${size}</span>${riskTag}</summary><div class="body"><ul>${steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ul><dl><dt>Xong khi</dt><dd>${esc(doneWhen)}</dd><dt>File nguồn</dt><dd>${files(src)}</dd><dt>Phụ thuộc</dt><dd>${depLinks}</dd></dl></div></details></td><td data-l="Trạng thái"><select data-id="${id}" aria-label="Trạng thái ${id}">${selectOptions}</select></td><td data-l="Hiện tại (Quickshell)">${itemList(current,hot?"wait":"")}<span class="k ${kind}">${kind==="m"?"Đã đo":"Từ code"}</span></td><td data-l="Dự đoán (Rust)">${itemList(predicted,hot?"plan":"")}<ul class="real"><li><span class="lb">Dự đoán:</span> <span class="v v${ev}">${VL[ev]}</span>${why?`<span class="why">${esc(why)}</span>`:""}</li></ul></td><td data-l="Thực tế sau khi chuyển">${actualText(id)?actualHtml(id):'<span class="none"></span>'}</td><td class="ev" data-l="Đánh giá"><ul class="real"><li><span class="lb">Kết quả:</span> <span class="act"></span></li></ul></td></tr>`;
+}
+const renderPhase=([no,name,intro,tasks])=>`<section class="ph" data-p="${no}"><div class="phd"><h2>Giai đoạn ${no}: ${esc(name)}<span></span></h2><p class="mute">${esc(intro)}</p><div class="chips">${chips(tasks)}</div><div class="meter"><i></i></div></div><table class="tasks"><thead><tr>${HEAD.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${tasks.map(t=>renderTask(t)).join("")}</tbody></table></section>`;
+
+// Kiểm tra dữ liệu khi tải để lỗi khi sửa bảng dữ liệu hiện ra trong console.
+for(const t of ALL){
+  if(!R[t[0]]||!E[t[0]])console.warn(`Thiếu R hoặc E cho ${t[0]}`);
+  for(const d of t[5])if(!BY[d])console.warn(`${t[0]} phụ thuộc mã không có: ${d}`);
+}
+
+$("list").innerHTML=P.map(p=>renderPhase(p)).join("");
+// Lưu tham chiếu tới từng dòng một lần, để draw() không phải tìm lại trong DOM.
+const ROW=Object.fromEntries(ALL.map(t=>{const el=$(t[0]);return[t[0],{t,el,sel:el.querySelector("[data-id]"),act:el.querySelector(".act"),none:el.querySelector(".none")}]}));
+
+const matches=(t,f)=>(!f.q||[t[0],t[1],t[2],...t[3]].join(" ").toLowerCase().includes(f.q))
+  &&(!f.fs||(f.fs==="ready"?ready(t):f.fs==="need"?needsResult(t):stateOf(t)===f.fs))
+  &&(!f.fz||t[6]===f.fz)
+  &&(!f.fv||String(E[t[0]][0])===f.fv);
+
+const evRow=p=>{
+  const done=p[3].filter(isDone),count=k=>done.filter(t=>verdict(t[0])===k).length;
+  const badges=VERDICTS.filter(([k])=>count(k)).map(([k,label,cls])=>`<span class="v ${cls}">${count(k)} ${label}</span>`).join("");
+  return`<tr><td>${p[0]}. ${esc(p[1])}</td><td>${chips(p[3])}</td><td>${badges||'<span class="mute">Chưa có</span>'}</td><td>${C[p[0]]}</td></tr>`;
+};
+
 function draw(){
-  const q=$("q").value.trim().toLowerCase(),fs=$("fs").value,fz=$("fz").value,fv=$("fv").value;let shown=0;
-  for(const p of P){let vis=0;
-    for(const t of p[3]){const s=get(t),el=$(t[0]),sel=el.querySelector("[data-id]"),ac=el.querySelector(".act"),no=el.querySelector(".none"),dn=s==="done";sel.value=s;sel.className=s;ac.innerHTML=dn?`<span class="v v${VC[verdict(t)]}">${EN[verdict(t)]}</span>${E[t[0]][3]?`<span class="why">${esc(E[t[0]][3])}</span>`:""}`:'<span class="none">Chưa chuyển</span>';el.classList.toggle("is-done",dn);el.classList.toggle("need",need(t));if(no)no.textContent=dn?"Chưa có số đo":"Chưa chuyển";
-      const ok=(!q||(t.slice(0,3).join(" ")+t[3].join(" ")).toLowerCase().includes(q))&&(!fs||(fs==="ready"?ready(t):fs==="need"?need(t):s===fs))&&(!fz||t[6]===fz)&&(!fv||String(E[t[0]][0])===fv);
-      el.hidden=!ok;if(ok)vis++}
-    const sec=document.querySelector(`[data-p="${p[0]}"]`);sec.hidden=!vis;shown+=vis;
-    sec.querySelector("h2 span").textContent=`${p[3].filter(t=>get(t)==="done").length}/${p[3].length} xong`;sec.querySelector(".meter i").style.width=100*p[3].filter(t=>get(t)==="done").length/p[3].length+"%"}
-  $("ev").innerHTML=P.map(p=>{const d=p[3].filter(t=>get(t)==="done"),c=k=>d.filter(t=>verdict(t)===k).length,o=[["better","tối ưu hơn","v3"],["same","như cũ","v1"],["worse","kém hơn","v0"],["","chưa đánh giá","vq"]].filter(x=>c(x[0]));return`<tr><td>${p[0]}. ${p[1]}</td><td>${chips(p[3])}</td><td>${o.map(x=>`<span class="v ${x[2]}">${c(x[0])} ${x[1]}</span>`).join("")||'<span class="mute">Chưa có</span>'}</td><td>${C[p[0]]}</td></tr>`}).join("");
-  const d=all.filter(t=>get(t)==="done").length;
-  $("sum").textContent=`${d}/${all.length} task xong, ${all.filter(ready).length} task làm được ngay, ${all.filter(need).length} task xong nhưng thiếu kết quả, đang hiện ${shown}.`;
-  $("mt").style.width=100*d/all.length+"%"}
-$("list").addEventListener("change",e=>{if(e.target.dataset.id){st[e.target.dataset.id]=e.target.value;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(x){}draw()}});
-for(const i of["q","fs","fz","fv"])$(i).addEventListener("input",draw);
-$("ex").onclick=()=>{const d=[...document.querySelectorAll(".task:not([hidden]) details")],o=d.some(x=>!x.open);d.forEach(x=>x.open=o)};
-$("cp").onclick=async()=>{const md=P.map(p=>`## Giai đoạn ${p[0]}: ${p[1]}\n`+p[3].map(t=>`- [${get(t)==="done"?"x":" "}] ${t[0]} ${t[1]} (${N[get(t)]}, cỡ ${t[6]})\n  - Việc: ${t[3].join("; ")}\n  - Xong khi: ${t[4]}\n  - Hiện tại (Quickshell): ${R[t[0]][1]}\n  - Dự đoán (Rust): ${R[t[0]][2]}\n  - Thực tế: ${real(t)||"chưa có"}\n  - Đánh giá: dự đoán ${VL[E[t[0]][0]]}${E[t[0]][1]?" ("+E[t[0]][1]+")":""}; thật: ${EN[verdict(t)]}\n  - File: ${t[2]}\n  - Phụ thuộc: ${t[5].join(", ")||"không"}`).join("\n")).join("\n\n");
-  try{await navigator.clipboard.writeText(md);$("cp").textContent="Đã copy"}catch(e){$("cp").textContent="Không copy được"}setTimeout(()=>$("cp").textContent="Copy Markdown",1500)};
-function jump(){const el=$(location.hash.slice(1));if(!el||!el.classList.contains("task"))return;if(el.hidden){$("q").value=$("fs").value=$("fz").value=$("fv").value="";draw()}el.querySelector("details").open=true;el.scrollIntoView({block:"center"})}
-addEventListener("hashchange",jump);draw();jump();
+  const f={q:$("q").value.trim().toLowerCase(),fs:$("fs").value,fz:$("fz").value,fv:$("fv").value};
+  let shown=0;
+  for(const p of P){
+    const sec=document.querySelector(`[data-p="${p[0]}"]`);
+    let vis=0,done=0;
+    for(const t of p[3]){
+      const r=ROW[t[0]],id=t[0],s=stateOf(t),dn=s==="done",v=verdict(id),ok=matches(t,f);
+      r.sel.value=s;r.sel.className=s;
+      r.act.innerHTML=dn?evalHtml(id):'<span class="none">Chưa chuyển</span>';
+      r.el.classList.toggle("is-done",dn);
+      r.el.classList.toggle("need",needsResult(t));
+      if(r.none)r.none.textContent=dn?"Chưa có số đo":"Chưa chuyển";
+      r.el.hidden=!ok;
+      if(ok)vis++;
+      if(dn)done++;
+    }
+    sec.hidden=!vis;shown+=vis;
+    sec.querySelector("h2 span").textContent=`${done}/${p[3].length} xong`;
+    sec.querySelector(".meter i").style.width=100*done/p[3].length+"%";
+  }
+  const doneCount=ALL.filter(t=>isDone(t)).length;
+  $("ev").innerHTML=P.map(evRow).join("");
+  $("sum").textContent=`${doneCount}/${ALL.length} task xong, ${ALL.filter(t=>ready(t)).length} task làm được ngay, ${ALL.filter(t=>needsResult(t)).length} task xong nhưng thiếu kết quả, đang hiện ${shown}.`;
+  $("mt").style.width=100*doneCount/ALL.length+"%";
+}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+function toMarkdown(){
+  return P.map(p=>`## Giai đoạn ${p[0]}: ${p[1]}\n`+p[3].map(t=>{const id=t[0];return[
+    `- [${isDone(t)?"x":" "}] ${id} ${t[1]} (${N[stateOf(t)]}, cỡ ${t[6]})`,
+    `  - Việc: ${t[3].join("; ")}`,
+    `  - Xong khi: ${t[4]}`,
+    `  - Hiện tại (Quickshell): ${R[id][1]}`,
+    `  - Dự đoán (Rust): ${R[id][2]}`,
+    `  - Thực tế: ${actualText(id)||"chưa có"}`,
+    `  - Đánh giá: dự đoán ${VL[E[id][0]]}${E[id][1]?" ("+E[id][1]+")":""}; thật: ${EN[verdict(id)]}`,
+    `  - File: ${t[2]}`,
+    `  - Phụ thuộc: ${t[5].join(", ")||"không"}`].join("\n")}).join("\n")).join("\n\n");
+}
+
+function jump(){
+  const el=$(location.hash.slice(1));
+  if(!el||!el.classList.contains("task"))return;
+  if(el.hidden){for(const i of FILTERS)$(i).value="";draw()}
+  el.querySelector("details").open=true;
+  el.scrollIntoView({block:"center"});
+}
+
+$("list").addEventListener("change",e=>{
+  const id=e.target.dataset.id;
+  if(!id)return;
+  st[id]=e.target.value;save();draw();
+});
+for(const i of FILTERS)$(i).addEventListener("input",draw);
+$("ex").onclick=()=>{const d=[...document.querySelectorAll(".task:not([hidden]) details")],open=d.some(x=>!x.open);d.forEach(x=>x.open=open)};
+$("cp").onclick=async()=>{
+  const btn=$("cp");
+  try{await navigator.clipboard.writeText(toMarkdown());btn.textContent="Đã copy"}catch(e){btn.textContent="Không copy được"}
+  setTimeout(()=>btn.textContent="Copy Markdown",1500);
+};
+addEventListener("hashchange",jump);
+draw();jump();
 </script>
 </body>
 </html>
