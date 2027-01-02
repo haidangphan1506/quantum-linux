@@ -16,6 +16,7 @@ pub mod procs;
 pub mod record;
 pub mod search;
 pub mod sensors;
+pub mod store;
 pub mod sysconf;
 pub mod sysinfo;
 pub mod updates;

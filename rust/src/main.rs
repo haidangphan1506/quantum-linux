@@ -5,6 +5,7 @@ mod files;
 mod iwd;
 mod settings_pages;
 mod statusline;
+mod store;
 
 use quantum_claude::claude_usage;
 use quantum_core::Sink;
@@ -15,7 +16,7 @@ use std::os::unix::process::parent_id;
 use std::time::Duration;
 
 const USAGE: &str =
-    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | files | wallpapers | datetime | locale | privacy | keybinds | statusline";
+    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | files | wallpapers | datetime | locale | privacy | keybinds | statusline | store";
 
 /// Lectores residentes sin quantumd: una línea por cada cambio.
 struct Stdout {
@@ -63,6 +64,7 @@ fn main() {
         ["wallpapers" | "datetime" | "locale" | "privacy" | "keybinds", ..] => {
             std::process::exit(settings_pages::run(&args))
         }
+        ["store", ref rest @ ..] => std::process::exit(store::run(rest)),
         ["statusline"] => statusline::run(),
         _ => {
             eprintln!("{USAGE}");
