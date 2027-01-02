@@ -2,7 +2,7 @@
 # Quantum Learn (khoá học VPS Linux, Quickshell). Nếu đã mở: đưa cửa sổ lên trên (không mở thêm).
 #   quantum-learn              mở bài đang học dở
 #   quantum-learn <id bài>     mở thẳng một bài (vd: lb1, c3b)
-# Cần: quickshell, nodejs, và mã nguồn course-vps ($QUANTUM_LEARN_COURSE hoặc ~/Documents/tutor/course-vps).
+# Cần: quickshell, nodejs, và mã nguồn course-vps ($QUANTUM_LEARN_COURSE hoặc ~/Documents/course-vps).
 TITLE="Quantum Learn"
 APP="$(dirname "$(readlink -f "$0")")/shell.qml"
 addr=$(hyprctl clients -j 2>/dev/null | python3 -I -c "

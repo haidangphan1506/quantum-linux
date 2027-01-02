@@ -320,7 +320,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -780,7 +780,6 @@ dependencies = [
  "chrono",
  "indexmap",
  "quantum-core",
- "regex",
  "serde",
  "serde_json",
  "ureq",
@@ -805,8 +804,6 @@ dependencies = [
  "quantum-system",
  "serde",
  "serde_json",
- "wayland-client",
- "wayland-protocols",
  "zbus",
 ]
 
@@ -814,11 +811,16 @@ dependencies = [
 name = "quantum-system"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "libc",
  "quantum-core",
  "regex",
+ "roxmltree",
+ "serde",
  "serde_json",
  "ureq",
+ "wayland-client",
+ "wayland-protocols",
  "zbus",
 ]
 
@@ -839,6 +841,7 @@ dependencies = [
  "quantum-core",
  "quantum-system",
  "serde_json",
+ "zbus",
 ]
 
 [[package]]
@@ -909,6 +912,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rustix"
 version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -918,7 +930,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -1117,7 +1129,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

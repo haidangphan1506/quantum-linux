@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../desktop/widgets.js" as Widgets
 import qs.services
 import qs.components
 
@@ -200,10 +201,10 @@ ColumnLayout {
         { v: "screensaver", t: I18n.t("Salvapantallas") },
         { v: "screenoff", t: I18n.t("Apagar la pantalla") },
     ]
-    function toggleWidget(id: string, on: bool): void {
-        const list = Array.from(Settings.desktop.widgets ?? []).filter(x => x !== id);
-        if (on) list.push(id);
-        Settings.set("desktop", "widgets", list);
+    readonly property var widgetItems: Widgets.load(Settings.desktop.widgets, Settings.desktop.widgetPos)
+    // apagar quita todas las copias de ese tipo (en el escritorio puede haber varias)
+    function toggleWidget(type: string, on: bool): void {
+        Settings.set("desktop", "widgets", on ? Widgets.add(widgetItems, type) : widgetItems.filter(o => o.type !== type));
     }
 
     Group {
@@ -225,7 +226,7 @@ ColumnLayout {
                 required property var modelData
                 title: modelData.t
                 Toggle {
-                    checked: (Settings.desktop.widgets ?? []).includes(wr.modelData.id)
+                    checked: page.widgetItems.some(o => o.type === wr.modelData.id)
                     onToggled: c => page.toggleWidget(wr.modelData.id, c)
                 }
             }

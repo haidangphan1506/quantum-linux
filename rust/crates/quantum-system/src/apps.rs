@@ -3,8 +3,8 @@
 //! la lista de archivos de la base de pacman una sola vez, sin lanzar pacman.
 
 use quantum_core::paths;
-use serde_json::{Map, Value};
-use std::collections::HashMap;
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,15 +50,40 @@ pub fn packages() -> Value {
     packages_in(&app_dirs(), &paths::home(), Path::new("/var/lib/pacman/local"))
 }
 
+/// {paquete: [ids]} de los .desktop que instaló pacman. Un .desktop propio con el mismo id no le
+/// quita el suyo al paquete (a diferencia de `packages`).
+pub fn by_package() -> Value {
+    by_package_in(&app_dirs(), &paths::home(), &pacman_owners(Path::new("/var/lib/pacman/local")))
+}
+
+fn by_package_in(dirs: &[PathBuf], home: &Path, owners: &HashMap<String, String>) -> Value {
+    let mut out: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for dir in dirs.iter().filter(|d| !d.starts_with(home)) {
+        for f in desktop_files(dir) {
+            let (Some(pkg), Some(id)) = (owners.get(f.to_string_lossy().as_ref()), f.file_stem()) else { continue };
+            let ids = out.entry(pkg).or_default();
+            let id = id.to_string_lossy().into_owned();
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    json!(out)
+}
+
+fn desktop_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let mut files: Vec<PathBuf> =
+        entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "desktop")).collect();
+    files.sort();
+    files
+}
+
 fn packages_in(dirs: &[PathBuf], home: &Path, db: &Path) -> Value {
     let mut out = Map::new();
     let mut owners: Option<HashMap<String, String>> = None;
     for dir in dirs {
-        let Ok(entries) = fs::read_dir(dir) else { continue };
-        let mut files: Vec<PathBuf> =
-            entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "desktop")).collect();
-        files.sort();
-        for f in files {
+        for f in desktop_files(dir) {
             let Some(id) = f.file_stem().map(|s| s.to_string_lossy().into_owned()) else { continue };
             if out.contains_key(&id) {
                 continue;
@@ -91,6 +116,21 @@ mod tests {
         let owners = pacman_owners(&db);
         assert_eq!(owners.get("/usr/share/applications/firefox.desktop").map(String::as_str), Some("firefox"));
         let _ = fs::remove_dir_all(&db);
+    }
+
+    #[test]
+    fn own_override_keeps_the_package_entry() {
+        let root = std::env::temp_dir().join(format!("qu-bypkg-{}", std::process::id()));
+        let home = root.join("home");
+        let (own, sys) = (home.join("applications"), root.join("sys"));
+        for d in [&own, &sys] {
+            fs::create_dir_all(d).unwrap();
+            fs::write(d.join("vim.desktop"), "").unwrap();
+        }
+        fs::write(sys.join("loose.desktop"), "").unwrap();
+        let owners = HashMap::from([(sys.join("vim.desktop").to_string_lossy().into_owned(), "vim".to_string())]);
+        assert_eq!(by_package_in(&[own, sys], &home, &owners), json!({ "vim": ["vim"] }));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

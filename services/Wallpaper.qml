@@ -8,13 +8,17 @@ import Quickshell.Io
 // sonido; el resto (bloqueo, Mission Control, vistas previas) usa una imagen fija:
 //   <carpeta>/thumbs/<nombre>.jpg         miniatura 480 px (selectores)
 //   <carpeta>/thumbs/<nombre>.poster.jpg  fotograma a tamaño real
-// Si faltan, prepare() los crea con ffmpeg y avisa con thumbsReady().
+// Si faltan, prepare() los crea con ffmpeg (quantum-helper, varios a la vez) y avisa con thumbsReady().
 Singleton {
     id: root
 
     readonly property var videoExts: ["mp4", "webm", "mkv", "mov", "m4v"]
-    // para `find`: -iname '*.mp4' -o ...
-    readonly property string findExpr: ["png", "jpg", "jpeg", "webp"].concat(videoExts).map(e => `-iname '*.${e}'`).join(" -o ")
+    readonly property var helper: ["sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "wallpapers"]
+    // carpetas donde se buscan fondos, más las que pida cada selector
+    function listCommand(extra: var): var {
+        const home = Quickshell.env("HOME");
+        return helper.concat(["list", "/usr/share/backgrounds/quantum", home + "/Imágenes/Fondos", home + "/Pictures/Wallpapers"], extra);
+    }
 
     signal thumbsReady
 
@@ -40,11 +44,7 @@ Singleton {
     function prepare(paths: var): void {
         const vids = (paths ?? []).filter(p => isVideo(p));
         if (vids.length === 0 || gen.running) return;
-        gen.command = ["sh", "-c",
-            'for v in "$@"; do d=$(dirname "$v")/thumbs; n=$(basename "${v%.*}"); mkdir -p "$d"; ' +
-            '[ -f "$d/$n.jpg" ] || ffmpeg -v error -y -ss 3 -i "$v" -frames:v 1 -vf scale=480:-2 "$d/$n.jpg" </dev/null; ' +
-            '[ -f "$d/$n.poster.jpg" ] || ffmpeg -v error -y -ss 3 -i "$v" -frames:v 1 -q:v 2 "$d/$n.poster.jpg" </dev/null; done',
-            "sh"].concat(vids);
+        gen.command = helper.concat(["prepare"], vids);
         gen.running = true;
     }
     Process {

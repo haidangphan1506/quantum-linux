@@ -125,6 +125,8 @@ Scope {
     IpcHandler {
         target: "lock"
         function lock(): void { Shell.lock(); }
+        // true cuando el compositor confirma que todas las pantallas están tapadas (quantumd)
+        function isSecure(): bool { return lock.secure; }
         function preview(): void { root.previewOpen = true; Sounds.play("lock"); }
         // solo la vista previa: leave() con el bloqueo real lo abriría sin contraseña
         function closePreview(): void { if (root.previewOpen) root.leave(); }

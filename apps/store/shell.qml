@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "window"
 
 // Quantum Store: cửa hàng ứng dụng cho pacman (repo chính thức) + AUR (qua paru/yay).
 // App độc lập (tiến trình Quickshell riêng, giống Claude Agent HQ): mở bằng launcher `quantum-store`
 // (cùng thư mục), đóng cửa sổ là thoát. Không dùng qs.services của shell: chỉ ĐỌC
 // ~/.config/quantum/settings.json (ngôn ngữ, sáng/tối, màu nhấn) và colors.json của quantum-theme.
-// Dữ liệu: backend.py (pacman -Ss/-Qs, AppStream, AUR RPC) → JSON.
+// Dữ liệu: quantum-helper store (pacman -Ss/-Qs, AppStream, AUR RPC) → JSON. Code: rust/crates/quantum-system/src/store.rs
 // Cài/gỡ gói repo: pkexec pacman (hộp thoại polkit). Gói AUR: mở kitty chạy paru/yay.
 // Không bao giờ chạy `pacman -Sy <gói>` (partial upgrade): database cũ thì nhắc cập nhật.
 // Mở sẵn một trang: QS_STORE_OPEN="search:<từ khoá>" | "detail:<gói>" | "updates" | "installed"
@@ -16,7 +17,7 @@ ShellRoot {
     id: app
 
     readonly property string dir: Quickshell.shellDir
-    readonly property string backend: dir + "/backend.py"
+    readonly property var backend: ["sh", dir + "/../../scripts/rust-run.sh", "quantum-helper", "store"]
 
     // ------------------------------------------------------------------ ajustes del shell (solo lectura)
     property var settings: ({})
@@ -111,26 +112,15 @@ ShellRoot {
         "krita", "blender", "kdenlive", "obs-studio", "vlc", "mpv", "audacity", "steam", "discord", "telegram-desktop",
         "signal-desktop", "keepassxc", "qbittorrent", "obsidian", "code", "zed", "neovim", "btop"]
 
-    // gói → các .desktop của nó (cùng cách quét với services/Apps.qml của shell)
+    // gói → các .desktop của nó
     property var pkgDesktop: ({})
     function scanDesktop(): void { if (!desktopProc.running) desktopProc.running = true; }
     Process {
         id: desktopProc
-        command: ["sh", "-c",
-            "IFS=:; for d in ${XDG_DATA_HOME:-$HOME/.local/share} ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do " +
-            "for f in \"$d\"/applications/*.desktop; do [ -e \"$f\" ] || continue; " +
-            "case $f in */flatpak/*|$HOME/*) continue;; esac; " +
-            "id=${f##*/}; p=$(pacman -Qoq \"$f\" 2>/dev/null) && echo \"${id%.desktop}\t$p\"; done; done"]
+        command: app.backend.concat(["desktop"])
         stdout: StdioCollector {
             onStreamFinished: {
-                const m = {};
-                for (const line of text.split("\n")) {
-                    const [id, p] = line.split("\t");
-                    if (!id || !p) continue;
-                    if (!m[p]) m[p] = [];
-                    if (!m[p].includes(id)) m[p].push(id);
-                }
-                app.pkgDesktop = m;
+                try { app.pkgDesktop = JSON.parse(text); } catch (e) { console.warn("store: desktop", e); return; }
                 app.rev++;
             }
         }
@@ -412,14 +402,14 @@ ShellRoot {
         info = null;
         infoLoading = true;
         infoProc.want = name;
-        infoProc.command = ["python3", "-I", app.backend, "info", name];
+        infoProc.command = app.backend.concat(["info", name]);
         infoProc.running = false;
         infoProc.running = true;
     }
     function reload(): void {
         if (catProc.running) return;
         loading = true;
-        catProc.command = ["python3", "-I", app.backend, "catalog", app.lang];
+        catProc.command = app.backend.concat(["catalog", app.lang]);
         catProc.running = true;
     }
     function validName(n: string): bool { return /^[a-zA-Z0-9@_+][a-zA-Z0-9@._+-]*$/.test(n); }
@@ -566,7 +556,7 @@ ShellRoot {
             const q = app.query.trim();
             if (q.length < 2) { app.aurResults = []; app.aurLoading = false; return; }
             aurSearch.want = q;
-            aurSearch.command = ["python3", "-I", app.backend, "aur", app.qinfo?.aurQ || q];
+            aurSearch.command = app.backend.concat(["aur", app.qinfo?.aurQ || q]);
             aurSearch.running = false;
             aurSearch.running = true;
         }
@@ -595,7 +585,7 @@ ShellRoot {
     // độ phổ biến (pkgstats): tải ngầm nếu cache quá 7 ngày, xong thì nạp lại để xếp hạng theo nó
     Process {
         id: popProc
-        command: ["python3", "-I", app.backend, "popularity"]
+        command: app.backend.concat(["popularity"])
         stdout: StdioCollector {
             onStreamFinished: {
                 try { if (JSON.parse(text).fresh) app.reload(); } catch (e) {}
@@ -646,11 +636,19 @@ ShellRoot {
                 color: app.side
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: app.line }
 
+                WindowDrag { width: parent.width; height: 44 }
+
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 12
                     anchors.topMargin: 16
                     spacing: 2
+
+                    WindowButtons {
+                        Layout.leftMargin: 4
+                        Layout.bottomMargin: 14
+                        onCloseRequested: Qt.quit()
+                    }
 
                     // ô tìm kiếm
                     Rectangle {

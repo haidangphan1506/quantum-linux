@@ -3,8 +3,8 @@
    Thứ tự và bên trái/phải theo gsettings org.gnome.desktop.wm.preferences button-layout. */
 headerbar button.titlebutton,
 .titlebar button.titlebutton {
-  min-width: 12px;
-  min-height: 12px;
+  min-width: 16px;
+  min-height: 16px;
   margin: 0 3px;
   padding: 0;
   border: none;
@@ -15,15 +15,17 @@ headerbar button.titlebutton,
   -gtk-icon-shadow: none;
 }
 headerbar button.titlebutton image,
-.titlebar button.titlebutton image { opacity: 0; -gtk-icon-transform: scale(0.7); }
+.titlebar button.titlebutton image { opacity: 0; }
 
-headerbar button.titlebutton.close,    .titlebar button.titlebutton.close    { background-color: #ff5f57; }
-headerbar button.titlebutton.minimize, .titlebar button.titlebutton.minimize { background-color: #febc2e; }
-headerbar button.titlebutton.maximize, .titlebar button.titlebutton.maximize { background-color: #28c840; }
+headerbar button.titlebutton.close,    .titlebar button.titlebutton.close    { background-color: #fc5753; box-shadow: inset 0 0 0 1px #df4744; }
+headerbar button.titlebutton.minimize, .titlebar button.titlebutton.minimize { background-color: #fdbc40; box-shadow: inset 0 0 0 1px #de9f34; }
+headerbar button.titlebutton.maximize, .titlebar button.titlebutton.maximize { background-color: #34c749; box-shadow: inset 0 0 0 1px #27aa35; }
 
 /* al pasar el mouse por los botones aparece el símbolo, como en macOS */
-headerbar:hover button.titlebutton image,
-.titlebar:hover button.titlebutton image { opacity: 1; color: rgba(0, 0, 0, 0.55); }
+headerbar button.titlebutton, .titlebar button.titlebutton { background-size: 16px 16px; background-repeat: no-repeat; background-position: center; }
+headerbar:hover button.titlebutton.close,    .titlebar:hover button.titlebutton.close    { background-image: url("quantum-button-close.svg"); }
+headerbar:hover button.titlebutton.minimize, .titlebar:hover button.titlebutton.minimize { background-image: url("quantum-button-minimize.svg"); }
+headerbar:hover button.titlebutton.maximize, .titlebar:hover button.titlebutton.maximize { background-image: url("quantum-button-maximize.svg"); }
 
 headerbar button.titlebutton:active, .titlebar button.titlebutton:active { box-shadow: inset 0 0 0 20px rgba(0, 0, 0, 0.15); }
 

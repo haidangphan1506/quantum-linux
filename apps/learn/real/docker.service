@@ -1,0 +1,16 @@
+[Unit]
+Description=Docker Application Container Engine
+After=network.target
+
+[Service]
+Type=notify
+# socket thứ hai: backend Quantum Learn (trên máy) đọc trạng thái để chấm bài
+ExecStart=/usr/local/bin/dockerd -H unix:///run/docker.sock -H unix:///opt/ql-host/docker.sock
+ExecStartPost=/bin/chmod 666 /opt/ql-host/docker.sock
+Restart=always
+RestartSec=2
+Delegate=yes
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

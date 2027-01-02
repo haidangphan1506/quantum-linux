@@ -20,27 +20,16 @@ Singleton {
     // Las ventanas propias del shell (Personalizar) llegan como «org.quickshell», pero el
     // sistema trae su propio org.quickshell.desktop (icono de Quickshell): hay que preferir
     // el de Personalizar, si no, la ventana y la barra muestran el icono equivocado.
-    // Dentro de org.quickshell, la ventana «Claude Agents City» (apps/agentoffice) es de otra app:
-    // se distingue por el título y usa el .desktop claude-agentoffice.
-    readonly property string officeTitle: "Claude Agents City"
-    // «Claude Agent HQ» (apps/agenthq) también es org.quickshell: usa el .desktop claude-agenthq.
-    readonly property string hqTitle: "Claude Agent HQ"
 
     // title (opcional): título de la ventana; hace falta para distinguir las ventanas org.quickshell.
     function entryFor(appId: string, title): var {
         if (appId === "org.quickshell") {
-            if (title === root.officeTitle)
-                return DesktopEntries.byId("claude-agentoffice") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === "Activity Monitor")
                 return DesktopEntries.byId("quantum-activitymonitor") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === "Quantum Store")
                 return DesktopEntries.byId("quantum-store") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
-            if (title === "Quantum VPS")
-                return DesktopEntries.byId("quantum-vps") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             if (title === "Quantum Learn")
                 return DesktopEntries.byId("quantum-learn") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
-            if (title === root.hqTitle)
-                return DesktopEntries.byId("claude-agenthq") ?? DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
             return DesktopEntries.byId("quantum-personalize") ?? DesktopEntries.heuristicLookup(appId);
         }
         return DesktopEntries.heuristicLookup(appId);
@@ -202,7 +191,7 @@ Singleton {
     }
     function activate(win: Toplevel, warp = false): void {
         const a = root.hyprAddress(win);
-        if (a) Quickshell.execDetached(["hyprctl", "eval", `cael_activate('${a}', ${warp})`]);
+        if (a) Hypr.activate(a, warp);
         else win.activate();
     }
 
@@ -219,7 +208,7 @@ Singleton {
         const w = g.wins.find(x => x.activated && !root.isMinimized(x))
             ?? g.wins.find(x => !root.isMinimized(x)) ?? g.wins[0];
         const a = root.hyprAddress(w);
-        if (a) Quickshell.execDetached(["hyprctl", "eval", `cael_toggle_size('${a}')`]);
+        if (a) Hypr.toggleSize(a);
     }
 
     // Clic en el dock: si ya está activa se minimiza, si está minimizada vuelve, si no, se enfoca.

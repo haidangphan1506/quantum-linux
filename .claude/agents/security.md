@@ -10,7 +10,7 @@ color: red
 `quantum-linux` là desktop shell "Quantum Shell (Caelestia)" viết bằng **Quickshell (QML, Qt6)** cho **Hyprland** trên **Arch Linux**
 (bar kiểu macOS + dock, Spotlight, Launchpad, Mission Control, control center, màn hình khoá PAM, thông báo, OSD…).
 Cấu trúc: `components/` (QML dùng lại), `services/` (singleton: Audio, Bt, Apps, ClaudeUsage…), `modules/` (từng tính năng:
-bar, launcher, launchpad, controlcenter…), `apps/` (app phụ: activitymonitor, agenthq, agentviz…), `config/` (cấu hình mà `install.sh`
+bar, launcher, launchpad, controlcenter…), `apps/` (app phụ: activitymonitor…), `config/` (cấu hình mà `install.sh`
 chép vào `~/.config`: hypr Lua, fish, gtk, pipewire, Thunar), `scripts/` (bash/python), `pam/`, `shaders/`, `i18n/`, `tools/`.
 Repo được liên kết vào `~/.config/quickshell/caelestia` (và `quantum`) nên sửa trong repo là có hiệu lực ngay (hot-reload).
 

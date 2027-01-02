@@ -135,6 +135,13 @@ local function snap_to(w, x0, x1, y0, y1)
     after_half(w, x0, x1, y0, y1)
 end
 
+-- Menu nut xanh (zoommenu.lua): xep cua so `addr` vao nua trai / phai
+function cael_tile(addr, side)
+    local w, c = find_window(addr), CELLS[side]
+    if not w or not c or not w.floating or (w.fullscreen and w.fullscreen ~= 0) then return end
+    snap_to(w, c[1], c[2], c[3], c[4])
+end
+
 -- SUPER + mui ten
 function cael_snap(dirn)
     local w = find_window()

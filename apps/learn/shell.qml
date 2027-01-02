@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "window"
 
-// Quantum Learn: app học khoá VPS Linux (dữ liệu + shell mô phỏng lấy từ dự án course-vps).
+// Quantum Learn: app học khoá VPS Linux (dữ liệu + hàm chấm bài lấy từ dự án course-vps).
 // App độc lập (tiến trình Quickshell riêng, giống Quantum Store): mở bằng launcher `quantum-learn`.
 // Giao diện: nền giấy kem, font JetBrains Mono, viền mực + bóng đổ cứng, màu nhấn pastel.
 // Mỗi bài = chuỗi bước: các thẻ lý thuyết → Quiz → Thực hành (terminal) → Fix lỗi.
-// backend.mjs (Node) nạp engine của khoá học, chạy lệnh trong shell mô phỏng và chấm bài;
+// backend.mjs (Node) nạp engine của khoá học, mở bash thật của máy cho phần thực hành (real/hostterm.mjs) và chấm bài;
 // nói chuyện qua stdin/stdout (JSON từng dòng). Tiến độ: ~/.local/state/quantum/learn.json.
 // IPC: qs -p …/apps/learn/shell.qml ipc call learn open <lessonId> | step <n> | view <learn|results> | theme | state
 ShellRoot {
@@ -303,7 +304,7 @@ ShellRoot {
             return { kind: "theory", card: i, label: head.length > 18 ? head.slice(0, 17).trim() + "…" : head, title: t };
         });
         if (l.quiz.length) st.push({ kind: "quiz", card: -1, label: "Quiz", title: "Kiểm tra nhanh" });
-        if (l.lab.items.length) st.push({ kind: "lab", card: -1, label: "Thực hành", title: "Thực hành trên container Linux thật" });
+        if (l.lab.items.length) st.push({ kind: "lab", card: -1, label: "Thực hành", title: "Thực hành trong shell thật của máy" });
         if (l.debugs.length) st.push({ kind: "debug", card: -1, label: "Fix lỗi", title: "Tìm và sửa sự cố" });
         return st;
     }
@@ -390,7 +391,7 @@ ShellRoot {
         return n;
     }
 
-    // ------------------------------------------------------------------ terminal THẬT (container docker/kiri, ở backend)
+    // ------------------------------------------------------------------ terminal THẬT (bash của máy, ở backend)
     property string activeTerm: ""      // terminal đang hiện (để IPC run gửi lệnh vào)
     property var terms: ({})            // key → { status, error, note, snap, opts, rows, cols }
     property int termRev: 0
@@ -402,7 +403,7 @@ ShellRoot {
         call("ropen", { key: key, lesson: opts.lesson, debug: opts.debug || "", passed: prog.labs[opts.lesson] || [], rows: rows, cols: cols }, r => {
             const s = terms[key];
             if (!s) return;
-            if (r.ok) { if (s.status === "starting") s.status = "run"; s.note = ""; }
+            if (r.ok) { if (s.status === "starting") s.status = "run"; s.note = ""; s.place = r.place; s.sys = !!r.sys; }
             else { s.status = "error"; s.error = r.error; }
             termRev++;
         });
@@ -430,6 +431,8 @@ ShellRoot {
         else if (m.ev === "exit") { s.status = "exit"; s.exitCode = m.code; }
         else if (m.ev === "grade") {
             const o = s.opts;
+            // vừa sang câu mới: chưa tính các case trùng hợp đạt nhờ lệnh của câu trước
+            s.cases = m.newly && m.newly.length ? null : m.cases || null;
             if (m.newly && m.newly.length) {
                 const a = prog.labs[o.lesson] = prog.labs[o.lesson] || [];
                 for (const i of m.newly) a[i] = true;
@@ -545,7 +548,10 @@ ShellRoot {
                         anchors.rightMargin: 18
                         spacing: 18
 
-                        WinButtons {}
+                        WindowButtons {
+                            inactiveColor: app.dark ? "#4a443c" : "#d3c9bb"
+                            onCloseRequested: app.winAction("close")
+                        }
 
                         // logo
                         RowLayout {
@@ -794,42 +800,6 @@ ShellRoot {
         implicitWidth: kt.implicitWidth + 10; implicitHeight: 18; radius: 5
         color: app.cardHi; border.color: app.lineStrong
         Label { id: kt; anchors.centerIn: parent; font.pixelSize: Math.round(11 * app.fs); color: app.muted }
-    }
-    // nút cửa sổ kiểu macOS: đỏ đóng, vàng thu xuống dock, xanh phóng to / trả về 3/4
-    // (cùng màu và cách hiện ký hiệu khi rê chuột như quantum-window-buttons.css của app GTK)
-    component WinButtons: RowLayout {
-        id: wb
-        spacing: 8
-        readonly property bool focused: wb.Window.active
-        HoverHandler { id: wbHover }
-        Repeater {
-            model: [
-                { a: "close", c: "#ff5f57", f: "#4d0000", g: "×", tip: "Đóng" },
-                { a: "min", c: "#febc2e", f: "#5a3e00", g: "−", tip: "Thu nhỏ xuống dock" },
-                { a: "max", c: "#28c840", f: "#004d00", g: "+", tip: "Phóng to / trả về" }
-            ]
-            Rectangle {
-                id: wbtn
-                required property var modelData
-                implicitWidth: 13; implicitHeight: 13; radius: 6.5
-                color: wb.focused || wbHover.hovered ? modelData.c : app.dark ? "#4a443c" : "#d3c9bb"
-                border.color: Qt.rgba(0, 0, 0, 0.14)
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -0.5
-                    visible: wbHover.hovered
-                    text: wbtn.modelData.g
-                    font.pixelSize: Math.round(12 * app.fs); font.weight: Font.Black
-                    color: wbtn.modelData.f
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onPressed: wbtn.opacity = 0.75
-                    onReleased: wbtn.opacity = 1
-                    onClicked: app.winAction(wbtn.modelData.a)
-                }
-            }
-        }
     }
 
     // bóng đổ cứng lệch xuống phải (đặt làm con đầu tiên của khối cần bóng)
@@ -1572,173 +1542,219 @@ ShellRoot {
     }
 
     // ---------------------------------------------------------------- thực hành
-    component LabStage: RowLayout {
+    // Trên: đề bài của câu đang xem. Dưới: các case cần đạt (trái) | terminal (phải).
+    component LabStage: ColumnLayout {
         id: lab
         readonly property var l: app.lesson
+        readonly property int n: l.lab.items.length
         readonly property var passed: { void app.rev; return (app.prog.labs[l.id] || []).slice(); }
         readonly property int nPass: l.lab.items.filter((x, i) => passed[i]).length
         readonly property int curIdx: { void app.rev; return app.labCur(l); }
+        // câu đang xem: pass xong vẫn ở lại để thấy kết quả, bấm "Câu tiếp theo" mới chuyển
+        property int sel: 0
+        readonly property var q: l.lab.items[sel]
+        readonly property bool ok: !!passed[sel]
+        readonly property var live: { void app.termRev; const t = app.terms["lab:" + l.id]; return t && t.cases && t.cases.i === sel ? t.cases : null; }
+        function caseOk(i: int): bool { return ok || !!(live && live.ok[i]); }
         property var openHints: ({})
         property int hintTick: 0
+        readonly property bool showHint: { void hintTick; return !!openHints[sel]; }
+        function show(i: int): void { sel = i; labTerm.focusInput(); }
+        Component.onCompleted: sel = Math.min(curIdx, n - 1)
         spacing: 12
 
-        ColumnLayout {
-            Layout.fillHeight: true
-            Layout.fillWidth: false
-            Layout.preferredWidth: lab.width * 0.42
-            Layout.maximumWidth: Layout.preferredWidth
-            Layout.leftMargin: 14; Layout.bottomMargin: 14
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
-                Label {
+        // ---- đề bài
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: 14; Layout.rightMargin: 14
+            implicitHeight: askCol.implicitHeight + 24
+            radius: 10
+            color: lab.ok ? app.greenTile : app.cardHi
+            border.color: lab.ok ? app.greenTileLine : app.ink
+            border.width: lab.ok ? 1 : 2
+            ColumnLayout {
+                id: askCol
+                x: 14; y: 12; width: parent.width - 28
+                spacing: 10
+                RowLayout {
                     Layout.fillWidth: true
-                    text: "Đã pass " + lab.nPass + " / " + lab.l.lab.items.length + " câu"
-                    font.weight: Font.Bold
-                    color: lab.nPass === lab.l.lab.items.length ? app.greenInk : app.ink
-                }
-                Btn {
-                    small: true; icon: "restart_alt"; text: "Làm lại"
-                    onClicked: { app.prog.labs[lab.l.id] = []; app.touch(); app.termReset("lab:" + lab.l.id); }
-                }
-            }
-            Flickable {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                contentHeight: labCol.implicitHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout {
-                    id: labCol
-                    width: parent.width
-                    spacing: 6
-                    Repeater {
-                        model: lab.l.lab.items
-                        ColumnLayout {
-                            id: it
-                            required property var modelData
-                            required property int index
-                            readonly property int n: lab.l.lab.items.length
-                            readonly property int tier: app.labTier(index, n)
-                            readonly property bool ok: !!lab.passed[index]
-                            readonly property bool cur: index === lab.curIdx
-                            readonly property bool locked: !ok && !cur
-                            readonly property bool showHint: { void lab.hintTick; return !!lab.openHints[index]; }
-                            Layout.fillWidth: true
-                            spacing: 6
-                            // tiêu đề nhóm độ khó
-                            RowLayout {
-                                visible: app.labTierStart(it.index, it.n)
-                                Layout.fillWidth: true
-                                Layout.topMargin: it.index === 0 ? 0 : 8
-                                spacing: 8
-                                Tag { text: app.tierNames[it.tier]; tone: app.tierTones[it.tier] }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: { void app.rev; const c = app.labTierCount(lab.l, it.tier); return c.ok + " / " + c.tot + " câu"; }
-                                    font.pixelSize: Math.round(11 * app.fs); color: app.muted
-                                }
-                            }
+                    spacing: 10
+                    Tag { Layout.alignment: Qt.AlignTop; Layout.topMargin: 2; text: app.tierNames[app.labTier(lab.sel, lab.n)]; tone: app.tierTones[app.labTier(lab.sel, lab.n)] }
+                    Caps { Layout.alignment: Qt.AlignTop; Layout.topMargin: 6; text: "Câu " + (lab.sel + 1) + " / " + lab.n; color: app.ink }
+                    // chọn câu: xem lại câu đã pass, câu chưa mở thì khoá
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: 4
+                        Repeater {
+                            model: lab.n
                             Rectangle {
-                                Layout.fillWidth: true
-                                implicitHeight: itCol.implicitHeight + (it.cur ? 26 : 18)
-                                radius: 9
-                                opacity: it.locked ? 0.55 : 1
-                                color: it.ok ? app.greenTile : it.cur ? app.cardHi : app.paper2
-                                border.color: it.ok ? app.greenTileLine : it.cur ? app.ink : app.line
-                                border.width: it.cur ? 2 : 1
-                                ColumnLayout {
-                                    id: itCol
-                                    x: 10; y: it.cur ? 13 : 9; width: parent.width - 20
-                                    spacing: it.cur ? 9 : 6
-                                    RowLayout {
-                                        spacing: 9
-                                        Rectangle {
-                                            Layout.alignment: Qt.AlignTop
-                                            implicitWidth: 18; implicitHeight: 18; radius: 4
-                                            color: it.ok ? app.green3 : app.cardHi
-                                            border.color: it.ok ? app.greenInk : app.muted2
-                                            Sym { anchors.centerIn: parent; visible: it.ok; text: "check"; size: 14; color: "#10200c" }
-                                            Sym { anchors.centerIn: parent; visible: it.locked; text: "lock"; size: 12; color: app.muted2 }
-                                        }
-                                        Caps {
-                                            Layout.alignment: Qt.AlignTop
-                                            text: "Câu " + (it.index + 1) + " / " + it.n
-                                            color: it.ok ? app.greenInk : app.muted
-                                        }
-                                        Item { Layout.fillWidth: true }
-                                        Caps { visible: it.cur; text: "Đang làm"; color: app.rust }
-                                    }
-                                    // câu đã mở: đề bài đầy đủ; câu khoá: chỉ báo điều kiện mở
-                                    Rich {
-                                        visible: !it.locked
-                                        Layout.fillWidth: true
-                                        text: app.md(it.modelData.text)
-                                        font.pixelSize: Math.round((it.cur ? 14 : 12) * app.fs)
-                                        font.weight: it.cur ? Font.Bold : Font.Normal
-                                    }
-                                    Label {
-                                        visible: it.locked
-                                        Layout.fillWidth: true
-                                        text: "Pass câu " + it.index + " để mở khoá câu này."
-                                        font.pixelSize: Math.round(12 * app.fs); color: app.muted; wrapMode: Text.WordWrap
-                                    }
-                                    // hướng dẫn thao tác cho câu hiện tại
-                                    ColumnLayout {
-                                        visible: it.cur
-                                        Layout.fillWidth: true
-                                        spacing: 3
-                                        Label { text: "Cách làm"; font.pixelSize: Math.round(11 * app.fs); font.weight: Font.Bold; color: app.ink2 }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: "1. Đọc đề, gõ lệnh vào terminal bên phải.\n2. Mỗi lệnh xong, hệ thống tự chấm câu này.\n3. Chỉ cần ra đúng KẾT QUẢ: dùng lệnh/cờ khác (đã học) mà cùng đầu ra hoặc cùng trạng thái hệ thống vẫn pass."
-                                            font.pixelSize: Math.round(11 * app.fs); color: app.muted; wrapMode: Text.WordWrap; lineHeight: 1.25
-                                        }
-                                    }
-                                    Label {
-                                        visible: it.cur && !!it.modelData.hint
-                                        text: (it.showHint ? "▾ " : "▸ ") + "Gợi ý / lệnh mẫu"
-                                        font.pixelSize: Math.round(11 * app.fs); color: app.muted
-                                        MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: { lab.openHints[it.index] = !it.showHint; lab.hintTick++; }
-                                        }
-                                    }
-                                    Label {
-                                        visible: it.ok && !!it.modelData.hint
-                                        text: (it.showHint ? "▾ " : "▸ ") + "Xem lại lệnh mẫu"
-                                        font.pixelSize: Math.round(11 * app.fs); color: app.muted
-                                        MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: { lab.openHints[it.index] = !it.showHint; lab.hintTick++; }
-                                        }
-                                    }
-                                    Rectangle {
-                                        visible: it.showHint && !it.locked
-                                        Layout.fillWidth: true
-                                        implicitHeight: hintText.implicitHeight + 14; radius: 7
-                                        color: app.codeBg
-                                        Text {
-                                            id: hintText
-                                            x: 9; y: 7; width: parent.width - 18
-                                            text: it.modelData.hint || ""
-                                            font.family: app.mono; font.pixelSize: Math.round(12 * app.fs); color: app.codeInk
-                                            wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText
-                                        }
-                                    }
+                                id: chip
+                                required property int index
+                                readonly property bool ok: !!lab.passed[index]
+                                readonly property bool locked: !ok && index !== lab.curIdx
+                                width: 26; height: 26; radius: 7
+                                opacity: locked ? 0.5 : 1
+                                color: ok ? app.green3 : locked ? app.paper2 : app.card
+                                border.color: index === lab.sel ? app.ink : ok ? app.greenInk : app.lineStrong
+                                border.width: index === lab.sel ? 2 : 1
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: chip.index + 1
+                                    font.pixelSize: Math.round(11 * app.fs); font.weight: Font.Bold
+                                    color: chip.ok ? "#10200c" : chip.locked ? app.muted2 : app.ink
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !chip.locked
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: lab.show(chip.index)
                                 }
                             }
                         }
                     }
+                    Label {
+                        Layout.alignment: Qt.AlignTop; Layout.topMargin: 6
+                        text: "Đã pass " + lab.nPass + " / " + lab.n
+                        font.pixelSize: Math.round(11 * app.fs)
+                        color: lab.nPass === lab.n ? app.greenInk : app.muted
+                    }
+                    Btn {
+                        Layout.alignment: Qt.AlignTop
+                        small: true; icon: "restart_alt"; text: "Làm lại"
+                        onClicked: { app.prog.labs[lab.l.id] = []; app.touch(); app.termReset("lab:" + lab.l.id); lab.sel = 0; }
+                    }
+                }
+                Flickable {
+                    Layout.fillWidth: true
+                    implicitHeight: Math.min(askText.implicitHeight, Math.max(70, lab.height * 0.28))
+                    contentHeight: askText.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    Rich {
+                        id: askText
+                        width: parent.width
+                        text: app.md(lab.q.ask)
+                        font.pixelSize: Math.round(14 * app.fs); font.weight: Font.Bold
+                    }
                 }
             }
         }
-        Terminal {
+
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.rightMargin: 14; Layout.bottomMargin: 14
-            key: "lab:" + lab.l.id
-            opts: ({ lesson: lab.l.id, host: lab.l.lab.host, user: lab.l.lab.user })
+            Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.bottomMargin: 14
+            spacing: 12
+
+            // ---- các case cần đạt
+            Rectangle {
+                Layout.fillHeight: true
+                Layout.fillWidth: false
+                Layout.preferredWidth: (lab.width - 40) * 0.36
+                Layout.maximumWidth: Layout.preferredWidth
+                radius: 10
+                color: app.paper2
+                border.color: app.lineStrong
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Caps { Layout.fillWidth: true; text: "Case cần đạt"; color: app.ink }
+                        Label {
+                            text: lab.q.cases.filter((x, i) => lab.caseOk(i)).length + " / " + lab.q.cases.length
+                            font.pixelSize: Math.round(12 * app.fs); font.weight: Font.Bold
+                            color: lab.ok ? app.greenInk : app.muted
+                        }
+                    }
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentHeight: caseCol.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ColumnLayout {
+                            id: caseCol
+                            width: parent.width
+                            spacing: 6
+                            Repeater {
+                                model: lab.q.cases
+                                Rectangle {
+                                    id: cs
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool ok: lab.caseOk(index)
+                                    Layout.fillWidth: true
+                                    implicitHeight: csRow.implicitHeight + 16
+                                    radius: 8
+                                    color: ok ? app.greenTile : app.cardHi
+                                    border.color: ok ? app.greenTileLine : app.line
+                                    RowLayout {
+                                        id: csRow
+                                        x: 10; y: 8; width: parent.width - 20
+                                        spacing: 9
+                                        Rectangle {
+                                            Layout.alignment: Qt.AlignTop
+                                            implicitWidth: 18; implicitHeight: 18; radius: 4
+                                            color: cs.ok ? app.green3 : app.cardHi
+                                            border.color: cs.ok ? app.greenInk : app.muted2
+                                            Sym { anchors.centerIn: parent; visible: cs.ok; text: "check"; size: 14; color: "#10200c" }
+                                        }
+                                        Rich { Layout.fillWidth: true; text: app.md(cs.modelData); font.pixelSize: Math.round(12 * app.fs) }
+                                    }
+                                }
+                            }
+                            // lỗi khi chấm (vd. YAML sai cú pháp, nháy chưa đóng)
+                            Rich {
+                                visible: !lab.ok && !!lab.live && !!lab.live.err
+                                Layout.fillWidth: true
+                                text: lab.live ? app.md(lab.live.err) : ""
+                                font.pixelSize: Math.round(12 * app.fs); color: app.redInk
+                            }
+                            Label {
+                                visible: !!lab.q.hint
+                                Layout.topMargin: 6
+                                text: (lab.showHint ? "▾ " : "▸ ") + (lab.ok ? "Xem lại lệnh mẫu" : "Gợi ý / lệnh mẫu")
+                                font.pixelSize: Math.round(11 * app.fs); color: app.muted
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { lab.openHints[lab.sel] = !lab.showHint; lab.hintTick++; }
+                                }
+                            }
+                            Rectangle {
+                                visible: lab.showHint && !!lab.q.hint
+                                Layout.fillWidth: true
+                                implicitHeight: hintText.implicitHeight + 14; radius: 7
+                                color: app.codeBg
+                                Text {
+                                    id: hintText
+                                    x: 9; y: 7; width: parent.width - 18
+                                    text: lab.q.hint || ""
+                                    font.family: app.mono; font.pixelSize: Math.round(12 * app.fs); color: app.codeInk
+                                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+                    Btn {
+                        visible: lab.ok && lab.sel < lab.n - 1
+                        Layout.fillWidth: true
+                        primary: true
+                        trailing: "arrow_forward"
+                        text: "Câu tiếp theo"
+                        onClicked: lab.show(lab.sel + 1)
+                    }
+                }
+            }
+            Terminal {
+                id: labTerm
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                key: "lab:" + lab.l.id
+                opts: ({ lesson: lab.l.id, host: lab.l.lab.host, user: lab.l.lab.user })
+            }
         }
     }
 
@@ -1909,6 +1925,7 @@ ShellRoot {
             app.openTerm(key, opts, wantRows, wantCols);
             app.activeTerm = key;
         }
+        function focusInput(): void { input.forceActiveFocus(); }
         onKeyChanged: Qt.callLater(begin)
         Component.onCompleted: Qt.callLater(begin)
         onWantColsChanged: sizeTimer.restart()
@@ -1953,9 +1970,10 @@ ShellRoot {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: !term.sess ? "" : term.sess.status === "starting" ? (term.sess.note || "Đang khởi động container Linux…")
-                              : term.sess.status === "run" ? "container Linux thật · docker/kiri" : term.sess.status === "exit" ? "phiên đã kết thúc" : "lỗi"
-                        font.family: app.mono; font.pixelSize: Math.round(11 * app.fs); color: "#8a8174"; elide: Text.ElideRight
+                        text: !term.sess ? "" : term.sess.status === "starting" ? (term.sess.note || "Đang mở shell…")
+                              : term.sess.status === "run" ? (term.sess.place === "container" ? "máy Ubuntu riêng của sự cố: lỗi có thật, sửa thoải mái, không đụng máy bạn" : term.sess.place === "sim" ? "terminal mô phỏng: lỗi đã dựng sẵn, sửa bằng lệnh (không có nano/vim)" : term.sess.sys ? "⚠ bash của máy: sudo, kill, docker… tác động thật lên máy" : "bash của máy") : term.sess.status === "exit" ? "phiên đã kết thúc" : "lỗi"
+                        font.family: app.mono; font.pixelSize: Math.round(11 * app.fs); elide: Text.ElideRight
+                        color: { void app.termRev; return term.sess && term.sess.place === "host" && term.sess.sys ? "#e5c07b" : "#8a8174"; }
                     }
                     Rectangle {
                         implicitWidth: rsl.implicitWidth + 16; implicitHeight: 22; radius: 6
@@ -2005,7 +2023,7 @@ ShellRoot {
                     wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                     font.family: app.mono; font.pixelSize: Math.round(12 * app.fs)
                     color: term.sess && term.sess.status === "error" ? "#ff9b85" : "#8a8174"
-                    text: !term.sess ? "" : term.sess.status === "error" ? term.sess.error : (term.sess.note || "Đang dựng container Linux cho bài này…\n(lần đầu có thể mất 1–2 phút để dựng image)")
+                    text: !term.sess ? "" : term.sess.status === "error" ? term.sess.error : (term.sess.note || "Đang mở shell cho bài này…")
                 }
                 // bản nháp của bộ gõ (Unikey/fcitx gửi từng ký tự ở dạng preedit tới khi bấm Space): vẽ ngay tại con trỏ
                 Rectangle {

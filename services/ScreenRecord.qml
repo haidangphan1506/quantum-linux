@@ -5,7 +5,8 @@ import Quickshell
 import Quickshell.Io
 
 // Trạng thái quay màn hình (scripts/screen-record.sh, gpu-screen-recorder): hiện chấm đỏ + thời gian
-// trên thanh menu. Kiểm tra tiến trình mỗi 3 s (mỗi giây khi đang quay); thời điểm bắt đầu lấy từ mtime của file trạng thái.
+// trên thanh menu. quantumd (tema «record») báo ngay khi bắt đầu và khi trình quay thoát, không phải
+// hỏi định kỳ; chỉ khi không có daemon mới dò bằng pgrep.
 Singleton {
     id: root
 
@@ -23,13 +24,36 @@ Singleton {
     // bấm lại để dừng và lưu (cùng nút bật/tắt với phím tắt)
     function stop(): void { Quickshell.execDetached([root.script]); }
 
-    Timer {
-        interval: root.active ? 1000 : 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: {
-            if (!probe.running) probe.running = true;
-            if (root.active)
-                root.seconds = Math.max(0, Math.floor((Date.now() - root.startedAt) / 1000));
+    function apply(recording: bool, since: real): void {
+        if (recording) {
+            if (!active) startedAt = since > 0 ? since : Date.now();
+            active = true;
+            tick();
+        } else {
+            active = false;
+            seconds = 0;
         }
+    }
+    function tick(): void { seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000)); }
+
+    DaemonTopic {
+        id: daemon
+        topic: "record"
+        onReceived: d => root.apply(d.active, d.startedAt)
+    }
+
+    // đồng hồ chỉ chạy khi đang quay
+    Timer { interval: 1000; repeat: true; running: root.active; onTriggered: root.tick() }
+
+    // dự phòng khi không có daemon (hoặc bản cũ)
+    property bool waited: false
+    Timer { running: true; interval: 3000; onTriggered: root.waited = true }
+    Timer {
+        interval: root.active ? 1000 : 3000
+        running: root.waited && !daemon.live
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!probe.running) probe.running = true
     }
 
     Process {
@@ -37,15 +61,9 @@ Singleton {
         command: ["sh", "-c", `pgrep -f '^gpu-screen-recorder' >/dev/null && { stat -c %Y '${root.stateFile}' 2>/dev/null || echo 1; } || echo 0`]
         stdout: StdioCollector {
             onStreamFinished: {
+                // t === 1: đang quay nhưng chưa có file trạng thái → tính từ lúc thấy đầu tiên
                 const t = parseInt(text.trim()) || 0;
-                if (t <= 0) {
-                    root.active = false;
-                    root.seconds = 0;
-                } else {
-                    // t === 1: đang quay nhưng chưa có file trạng thái → tính từ lúc thấy đầu tiên
-                    if (!root.active) root.startedAt = t > 1 ? t * 1000 : Date.now();
-                    root.active = true;
-                }
+                root.apply(t > 0, t > 1 ? t * 1000 : 0);
             }
         }
     }

@@ -33,13 +33,14 @@ import "modules/stage"
 import "modules/buddy"
 // import "modules/assistant"   // TẠM TẮT trợ lý
 import "modules/desktop"
+import "modules/windowmenu"
 
 // Quantum Shell: el escritorio de Quantum Linux.
 // Primero aparece la pantalla de carga (liviana) y el resto se carga de fondo, sin
 // bloquear; cuando está todo listo, la pantalla se desvanece y aparece el escritorio.
 ShellRoot {
     // Ajustes del Sistema → Hyprland (mouse, trackpad, teclado, Night Shift, escala…)
-    readonly property bool hyprApply: HyprApply.inputLua !== ""
+    readonly property bool hyprApply: HyprApply.inputParams !== null
 
     // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
     Component.onCompleted: {
@@ -96,6 +97,8 @@ ShellRoot {
             // Mochi, linh vật nổi trên desktop
             Buddy {}
             HotCorners {}
+            // menú del botón verde (como macOS)
+            WindowMenu {}
             Desktop {}
             // Trợ lý giọng nói (Super+D)
             // AssistantPanel {}   // TẠM TẮT trợ lý

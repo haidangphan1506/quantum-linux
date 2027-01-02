@@ -1,7 +1,7 @@
 //! Temas que solo leen y publican: cada uno es una función que corre hasta que se le dice basta.
 
 use crate::hub::{Feed, Module};
-use quantum_claude::{agenthq, claude_usage};
+use quantum_claude::claude_usage;
 use quantum_core::proto::{Code, Error};
 use quantum_core::Sink;
 use quantum_system::activity::{self, Target};
@@ -9,12 +9,16 @@ use quantum_system::apps;
 use quantum_system::browser;
 use quantum_system::calc;
 use quantum_system::health;
+use quantum_system::hypr;
+use quantum_system::hyprcfg;
 use quantum_system::info;
+use quantum_system::record;
 use quantum_system::search;
 use quantum_system::sysinfo;
 use quantum_system::updates;
 use quantum_system::weather;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,8 +29,8 @@ pub struct Reader {
 }
 
 pub const ALL: [Reader; 4] = [
+    Reader { topic: "record", watch: record::watch },
     Reader { topic: "claude-usage", watch: claude_usage::watch },
-    Reader { topic: "agenthq", watch: |sink| agenthq::watch(sink, agenthq::INTERVAL) },
     Reader { topic: "sysinfo", watch: sysinfo::watch },
     Reader { topic: "sysinfo-detail", watch: sysinfo::watch_detail },
 ];
@@ -214,17 +218,18 @@ impl Module for Equipo {
     }
 }
 
-/// Clima (tema «weather»): solo llamadas, `get` {city}; city vacía = ubicación por IP. Un dato
+/// Clima (tema «weather»): solo llamadas, `get` {city, save}; city vacía = ubicación por IP;
+/// save = false no actualiza la ubicación de la luz nocturna (widgets de otra ciudad). Un dato
 /// vale 30 min por ciudad. Si la red falla, se devuelve el último dato bueno de esa ciudad.
 pub struct Clima {
-    ultimo: Mutex<Option<(String, Instant, Value)>>,
+    ultimos: Mutex<HashMap<String, (Instant, Value)>>,
 }
 
 const VIGENCIA_CLIMA: Duration = Duration::from_secs(30 * 60);
 
 impl Clima {
     pub fn new() -> Self {
-        Clima { ultimo: Mutex::new(None) }
+        Clima { ultimos: Mutex::default() }
     }
 }
 
@@ -242,23 +247,48 @@ impl Module for Clima {
             return Err(Error::new(Code::UnknownMethod, format!("no existe el método {method}")));
         }
         let city = params.get("city").and_then(Value::as_str).unwrap_or("").trim().to_string();
-        let mut last = self.ultimo.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((c, when, data)) = last.as_ref() {
-            if *c == city && when.elapsed() < VIGENCIA_CLIMA {
+        let save = params.get("save").and_then(Value::as_bool).unwrap_or(true);
+        let mut last = self.ultimos.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((when, data)) = last.get(&city) {
+            if when.elapsed() < VIGENCIA_CLIMA {
                 return Ok(data.clone());
             }
         }
-        match weather::fetch(&city) {
+        match weather::fetch(&city, save) {
             Ok(data) => {
-                *last = Some((city, Instant::now(), data.clone()));
+                last.insert(city, (Instant::now(), data.clone()));
                 Ok(data)
             }
             // sin red: el último dato bueno de esta ciudad, si lo hay
-            Err(why) => match last.as_ref() {
-                Some((c, _, data)) if *c == city => Ok(data.clone()),
-                _ => Err(Error::new(Code::Failed, why)),
+            Err(why) => match last.get(&city) {
+                Some((_, data)) => Ok(data.clone()),
+                None => Err(Error::new(Code::Failed, why)),
             },
         }
+    }
+}
+
+/// Órdenes a Hyprland (tema «hypr», solo llamadas); ver quantum_system::hypr.
+pub struct Hyprland;
+
+impl Module for Hyprland {
+    fn topic(&self) -> &'static str {
+        "hypr"
+    }
+
+    fn run(&self, feed: &Feed) {
+        while feed.wait(Duration::from_secs(3600)) {}
+    }
+
+    fn call(&self, method: &str, params: &Value) -> Result<Value, Error> {
+        if !hypr::METHODS.contains(&method) && !hyprcfg::METHODS.contains(&method) {
+            return Err(Error::new(Code::UnknownMethod, format!("no existe el método {method}")));
+        }
+        let socket = hypr::socket_path().ok_or_else(|| Error::new(Code::Failed, "no hay sesión de Hyprland"))?;
+        hypr::call(&socket, method, params).map_err(|e| match e {
+            hypr::Error::Params(why) => Error::new(Code::BadParams, why),
+            hypr::Error::Failed(why) => Error::new(Code::Failed, why),
+        })
     }
 }
 
@@ -286,7 +316,10 @@ mod tests {
         let mut ours: Vec<_> = ALL
             .iter()
             .map(|r| r.topic)
-            .chain(["daemon", "activity", "browser", "settings", "theme", "updates", "weather", "health", "info"])
+            .chain([
+                "daemon", "activity", "browser", "settings", "theme", "updates", "weather", "health", "info", "hypr",
+                "guard", "backup",
+            ])
             .collect();
         let mut listed = TOPICS.to_vec();
         ours.sort_unstable();

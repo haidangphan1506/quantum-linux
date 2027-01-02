@@ -15,8 +15,8 @@ ColumnLayout {
     Component.onCompleted: loc.running = true
     Process {
         id: loc
-        command: ["sh", "-c", "localectl status | sed -n 's/.*LANG=//p' | head -1"]
-        stdout: StdioCollector { onStreamFinished: page.sysLang = text.trim() }
+        command: ["sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "locale"]
+        stdout: StdioCollector { onStreamFinished: if (text) page.sysLang = JSON.parse(text).lang }
     }
     SystemClock { id: clock; precision: SystemClock.Minutes }
 

@@ -67,6 +67,9 @@ Singleton {
         changed = false;
     }
 
+    // true si hay algo visual distinto de como estaba al abrir Personalizar
+    readonly property bool canUndo: _snapshot !== null && JSON.stringify(visualState()) !== JSON.stringify(_snapshot)
+
     function undo(): void {
         if (!_snapshot)
             return;
@@ -79,6 +82,8 @@ Singleton {
         const out = {};
         for (const sec of visualSections)
             out[sec] = _read(adapter[sec], defaults[sec]);
+        delete out.dock.pinned;
+        delete out.dock.stacks;
         out.appearance.wallpaper = adapter.appearance.wallpaper;
         out.ui = { style: adapter.ui.style };
         return out;
@@ -126,15 +131,58 @@ Singleton {
         applyTimer.restart();
     }
 
-    // Manda una orden a quantumd. Si falla (p. ej. el daemon está caído) el cambio local se
-    // revierte con el siguiente estado que publique el daemon.
+    // Cola de órdenes para quantumd: sale una a una (así llegan en orden) y, si el daemon está
+    // caído o no puede guardar, se quedan aquí y se reintentan. Se pierden si el shell se reinicia.
+    property var _outbox: []
+    property bool _sending: false
+    property bool _failed: false
+    readonly property bool unsaved: _outbox.length > 0 && (!Daemon.connected || _failed)
+
     function _send(method: string, params: var, theme: bool): void {
-        Daemon.call("settings", method, params, (res, err) => {
-            if (err)
-                console.warn("Settings:", method, err.message);
-            else if (theme)
+        const item = { method: method, params: JSON.parse(JSON.stringify(params)), theme: theme,
+                       // dos órdenes seguidas sobre lo mismo: basta la última (setMany nunca se junta)
+                       key: method === "setMany" ? "" : method + " " + (params.section ?? "") + " " + (params.key ?? params.path ?? "") };
+        const q = _outbox.slice();
+        const last = q.length - 1;
+        if (item.key && last >= (_sending ? 1 : 0) && q[last].key === item.key) {
+            item.theme = item.theme || q[last].theme;
+            q[last] = item;
+        } else {
+            q.push(item);
+        }
+        _outbox = q;
+        _pump();
+    }
+
+    function _pump(): void {
+        if (_sending || _outbox.length === 0 || !Daemon.connected)
+            return;
+        _sending = true;
+        const item = _outbox[0];
+        Daemon.call("settings", item.method, item.params, (res, err) => {
+            root._sending = false;
+            if (err) {
+                console.warn("Settings:", item.method, err.code, err.message);
+                // pasajero: se queda en la cola
+                if (["disconnected", "busy", "failed", "stopped"].includes(err.code)) {
+                    root._failed = err.code !== "disconnected";
+                    retryTimer.restart();
+                    return;
+                }
+            }
+            root._failed = false;
+            root._outbox = root._outbox.slice(1);
+            if (!err && item.theme)
                 root.applyTheme();
+            root._pump();
         });
+    }
+
+    Timer { id: retryTimer; interval: 3000; onTriggered: root._pump() }
+    Connections {
+        target: Daemon
+        // callLater: dentro del saludo, Daemon todavía está reenviando sus llamadas
+        function onConnectedChanged(): void { if (Daemon.connected) Qt.callLater(root._pump); }
     }
 
     function set(section: string, key: string, value: var): void {
@@ -203,19 +251,26 @@ Singleton {
     Timer {
         interval: 60000
         repeat: true
-        running: root.appearance.mode === "auto"
+        running: root.appearance.mode === "auto" && root._hasTheme
         onTriggered: themeProc.running = true
     }
 
     Timer {
         id: applyTimer
         interval: 250
-        onTriggered: themeProc.running = true
+        onTriggered: if (root._hasTheme) themeProc.running = true
     }
 
     Process {
         id: themeProc
-        command: ["sh", "-c", "command -v quantum-theme >/dev/null && exec quantum-theme apply; exit 0"]
+        command: ["quantum-theme", "apply"]
+    }
+    // quantum-theme es opcional: se mira una vez (instalarlo después requiere reiniciar el shell)
+    property bool _hasTheme: false
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v quantum-theme >/dev/null"]
+        onExited: code => root._hasTheme = code === 0
     }
 
     // Quien prefiere editar archivos: ~/.config/quantum/wayfire-user.ini se aplica al guardarlo
@@ -406,8 +461,8 @@ Singleton {
         // Escritorio: iconos de la carpeta Escritorio y widgets
         property JsonObject desktop: JsonObject {
             property bool icons: true
-            property var widgets: []                 // calendar | weather | battery | media | stats
-            property var widgetPos: ({})             // { id: [x, y] } de los widgets movidos
+            property var widgets: []                 // [{ uid, type, size, x, y, … }] (modules/desktop/widgets.js)
+            property var widgetPos: ({})             // formato antiguo: ahora x/y van dentro de cada widget
             property var positions: ({})             // { nombre: [columna desde la derecha, fila] }
         }
         // Esquinas activas: "" | overview | launchpad | notifications | lock | screensaver | screenoff
@@ -417,7 +472,7 @@ Singleton {
             property string bottomLeft: ""
             property string bottomRight: ""
         }
-        // Copias de seguridad (scripts/backup.sh)
+        // Copias de seguridad (quantumd, tema «backup»)
         property JsonObject backup: JsonObject {
             property string dest: ""
             property bool auto: false                // una vez al día

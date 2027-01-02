@@ -87,7 +87,7 @@ Scope {
             pickMode = false;
             const p = addr(t);
             if (p !== "" && /^0x[0-9a-fA-F]+$/.test(pickAnchor) && /^(left|right|top|bottom)$/.test(pickSide))
-                Quickshell.execDetached(["hyprctl", "eval", `cael_snap_pair('${pickAnchor}','${p}','${pickSide}')`]);
+                Hypr.lua(`cael_snap_pair('${pickAnchor}','${p}','${pickSide}')`);
             return;
         }
         // Al cerrarse la capa (teclado Exclusive) Hyprland devuelve el foco a la ventana anterior:

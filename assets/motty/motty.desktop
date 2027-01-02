@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Motty
+Comment=SSH client with terminal, SFTP, port forwarding and an AI assistant
+# Chạy qua XWayland: bản Wayland native chỉ nhận click trong khoảng 1440x900 góc trên trái (0.5.24)
+Exec=env GDK_BACKEND=x11 GDK_SCALE=1 GDK_DPI_SCALE=1 @HOME@/.local/bin/motty %U
+Icon=@HOME@/.local/share/icons/hicolor/256x256/apps/motty.png
+Terminal=false
+Categories=System;
+Keywords=ssh;terminal;sftp;remote;
+StartupWMClass=motty
+MimeType=text/markdown;x-scheme-handler/ssh;x-scheme-handler/telnet;x-scheme-handler/sftp;x-scheme-handler/xshell;x-scheme-handler/xftp;x-scheme-handler/jms;

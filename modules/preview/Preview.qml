@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 import qs.components
+import qs.components.window
 
 // Vista previa tipo Quick Look: imagen o video en una ventana flotante con cabecera.
 // Thunar la abre con Space (acción «Quick Look» en ~/.config/Thunar/uca.xml),
@@ -124,52 +125,13 @@ Scope {
                 }
 
                 // ---- semáforo: rojo cerrar, amarillo mostrar en carpeta, verde pantalla completa
-                Row {
+                WindowButtons {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-
-                    Repeater {
-                        model: [
-                            { color: "#ff5f57", glyph: "×", tip: "Cerrar",
-                              act: () => root.close() },
-                            { color: "#febc2e", glyph: "−", tip: "Mostrar en carpeta",
-                              act: () => Quickshell.execDetached(["xdg-open", root.path.slice(0, root.path.lastIndexOf("/")) || "/"]) },
-                            { color: "#28c840", glyph: "+", tip: "Pantalla completa",
-                              act: () => root.full = !root.full },
-                        ]
-
-                        Rectangle {
-                            id: light
-                            required property var modelData
-                            width: 12
-                            height: 12
-                            radius: 6
-                            color: modelData.color
-                            border.width: 1
-                            border.color: Qt.rgba(0, 0, 0, 0.18)
-
-                            Text {
-                                textFormat: Text.PlainText
-                                anchors.centerIn: parent
-                                text: light.modelData.glyph
-                                color: Qt.rgba(0, 0, 0, 0.55)
-                                font.pixelSize: 10
-                                font.bold: true
-                                opacity: lightArea.containsMouse ? 1 : 0
-                            }
-
-                            MouseArea {
-                                id: lightArea
-                                anchors.fill: parent
-                                anchors.margins: -4
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: light.modelData.act()
-                            }
-                        }
-                    }
+                    onCloseRequested: root.close()
+                    minimizeAction: () => Quickshell.execDetached(["xdg-open", root.path.slice(0, root.path.lastIndexOf("/")) || "/"])
+                    zoomAction: () => root.full = !root.full
                 }
 
                 Row {

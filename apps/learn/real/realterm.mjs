@@ -1,22 +1,23 @@
-// Terminal THẬT cho Quantum Learn: mỗi lab / sự cố chạy trong một container Linux (docker hoặc kiri)
+// Terminal trong máy Ubuntu riêng: sự cố chạy trong một container Linux có systemd (cần docker trên máy)
 // với nhân Linux và các gói thật; bash chạy trong PTY thật, hiển thị qua bộ giả lập terminal (vt.mjs).
 // Trạng thái bài (file, user…) do shell mô phỏng của khoá học dựng; ta đẩy nó vào container, và sau mỗi lệnh
 // đọc ngược trạng thái thật (hệ file + lịch sử lệnh) vào shell mô phỏng để các hàm check() chấm như cũ.
 import { spawn, execFile } from "node:child_process";
+import { readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { VT } from "./vt.mjs";
-import { DockProxy, cleanupLab, cleanupAllLabs } from "./dockproxy.mjs";
-import { provisionDocker, bridgeDocker } from "./labdocker.mjs";
+import { LabEngine } from "./engine.mjs";
+import { needsDocker, provisionDocker, provisionDk, bridgeDocker, bridgeDk } from "./labdocker.mjs";
 import { homedir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const IMAGE = "quantum-learn:vps";
+const IMAGE = "quantum-learn:vps2";
 const LABEL = "quantum-learn=1";
+const SOCKS = join(process.env.XDG_RUNTIME_DIR || "/tmp", "quantum-learn");   // mỗi lab có Docker: một thư mục chứa socket
 const sessions = new Map(); // key → { name, vt, pty, offset, ... }
-const wanted = new Map();
+const wanted = new Map();   // key → [rows, cols] giao diện yêu cầu khi container còn đang dựng
 const pending = new Map();  // lab đang dựng (để dừng được giữa chừng)
-const GW_IP = "172.17.0.1";   // key → [rows, cols] pedido por la UI mientras el contenedor aún se prepara
 
 function sh(cmd, args, { input, timeout = 60000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -56,7 +57,7 @@ function provisionScript(simSh, user) {
   const after = [];
   // Binarios y unit files del sistema son los REALES de la imagen: los falsos del simulador ("ELF…") no se copian.
   const isSystem = (p) => /^\/(usr\/(bin|sbin|lib|lib64|share)|bin|sbin|lib|lib64)(\/|$)/.test(p);
-  const STUB = "const http=require('http');const fs=require('fs');let port=8888;try{const m=/^PORT=(\\d+)/m.exec(fs.readFileSync(__dirname+'/../.env','utf8'));if(m)port=+m[1];}catch(e){}\nif(process.env.PORT)port=+process.env.PORT;\nhttp.createServer((q,r)=>{r.end('ok from '+__filename+'\\n');}).listen(port,()=>console.log('listening on '+port));\n";
+  const STUB = "const http=require('http');const fs=require('fs');let port=9888;try{const m=/^PORT=(\\d+)/m.exec(fs.readFileSync(__dirname+'/../.env','utf8'));if(m)port=+m[1];}catch(e){}\nif(process.env.PORT)port=+process.env.PORT;\nhttp.createServer((q,r)=>{r.end('ok from '+__filename+'\\n');}).listen(port,()=>console.log('listening on '+port));\n";
   for (const p of paths) {
     const e = n[p];
     if (isSystem(p) && e.t !== "d") continue;
@@ -125,7 +126,7 @@ function provisionScript(simSh, user) {
     if (u.enabled === "enabled") out.push(`systemctl enable ${q(u.name)} 2>/dev/null`);
     if (["active", "activating", "failed"].includes(u.active)) out.push(`systemctl start ${q(u.name)} 2>/dev/null`);
   }
-  // ứng dụng upstream (cổng 3000, 8888…): máy chủ HTTP nhỏ thật, thay cho "node app" của mô phỏng
+  // ứng dụng upstream (cổng 3000, 9888…): máy chủ HTTP nhỏ thật, thay cho "node app" của mô phỏng
   const BACKEND = "const http=require('http');const port=+process.argv[2];\nhttp.createServer((q,r)=>{const slow=/slow|report|export|stats/.test(q.url);const ok=port===3000||port===3100||/^\\/(health|healthz)?$|^\\/api(\\/|$)|^\\/(socket\\.io|uploads|auth)\\//.test(q.url.split('?')[0]);\nconst go=()=>{r.writeHead(ok?200:404,{'Content-Type':'application/json','X-Upstream-Port':port});r.end(JSON.stringify({ok,port,path:q.url,host:q.headers.host}));};slow?setTimeout(go,2000):go();}).listen(port,'127.0.0.1');\n";
   const ups = [];
   for (const x of simSh.W?.extra ?? []) if (x?.port && x.proc === "node") ups.push({ port: x.port, pid: x.pid, user: "tutor" });
@@ -151,40 +152,33 @@ export async function start({ key, simSh, host, user, emit, rows = 28, cols = 10
   wanted.set(key, [rows, cols]);
   await ensureImage((m) => emit({ ev: "note", key, text: m }));
   const name = "ql-" + key.replace(/[^a-zA-Z0-9_.-]/g, "-") + "-" + Date.now().toString(36);
-  // Docker của lab = engine Kiri thật, qua proxy giới hạn theo nhãn (dockproxy.mjs); socket gắn vào /opt/ql-docker
-  const sockDir = join(process.env.XDG_RUNTIME_DIR || "/tmp", "quantum-learn", name);
-  const stage = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "quantum", "learn-labs", name);
-  const dnat = (rules) => sh("docker", ["exec", name, "bash", "-c", [
-    "iptables -t nat -N QL_DOCKER 2>/dev/null; iptables -t nat -F QL_DOCKER",
-    "iptables -t nat -C OUTPUT -o lo -j QL_DOCKER 2>/dev/null || iptables -t nat -A OUTPUT -o lo -j QL_DOCKER",
-    "iptables -t nat -C POSTROUTING -s 127.0.0.1 ! -o lo -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s 127.0.0.1 ! -o lo -j MASQUERADE",
-    ...rules.map((r) => `iptables -t nat -A QL_DOCKER -p ${r.proto} -d 127.0.0.1 --dport ${r.port} -j DNAT --to-destination ${r.ip}:${r.cport}`),
-    "true"].join("; ")]).catch(() => {});
-  const proxy = new DockProxy({ lab: name, sockDir, stage, labContainer: name, onPorts: dnat });
-  await proxy.start();
-  pending.set(key, { proxy, stage, name });
+  const withDocker = needsDocker(simSh);
+  const note = (text) => emit({ ev: "note", key, text });
+  const engine = withDocker ? new LabEngine({ name, dir: join(SOCKS, name) }) : null;
+  pending.set(key, { engine, name });
   await sh("docker", ["run", "-d", "--name", name, "--hostname", host || "vps", "--label", LABEL, "--label", `quantum-learn.owner=${process.pid}`,
-    "--privileged", "--memory", "1g", "--pids-limit", "1024", "-v", `${sockDir}:/opt/ql-docker`, IMAGE, "/sbin/init"]);
-  emit({ ev: "note", key, text: "Đang khởi động systemd trong container…" });
-  await sh("docker", ["exec", name, "systemctl", "is-system-running", "--wait"], { timeout: 60000 }).catch(() => {});
+    "--privileged", "--memory", withDocker ? "4g" : "1g", "--pids-limit", withDocker ? "4096" : "1024",
+    ...(withDocker ? ["-v", `${engine.dir}:/opt/ql-host`, "-v", "/var/lib/docker"] : []), IMAGE, "/sbin/init"]);
+  note("Đang khởi động máy Ubuntu của bài…");
+  // chờ systemd lên (hỏi quá sớm thì chưa có bus, nên hỏi lại thay vì `--wait`)
+  await sh("docker", ["exec", name, "bash", "-c", "for i in $(seq 150); do s=$(systemctl is-system-running 2>/dev/null); case $s in running|degraded) exit 0;; esac; sleep 0.1; done"], { timeout: 30000 }).catch(() => {});
   // script chấm luôn lấy bản mới nhất trong repo (không phụ thuộc image đã dựng)
-  for (const f of ["dump.sh", "dump_state.py", "bashrc"]) await sh("docker", ["cp", join(HERE, f), `${name}:/opt/ql/${f}`]);
+  await sh("docker", ["cp", join(HERE, "dump.sh"), `${name}:/opt/ql/dump.sh`]);
+  await Promise.all(["dump_state.py", "bashrc"].map((f) => sh("docker", ["cp", join(HERE, f), `${name}:/opt/ql/${f}`])));
   await sh("docker", ["exec", name, "chmod", "+x", "/opt/ql/dump.sh", "/opt/ql/dump_state.py"]);
   await sh("docker", ["exec", "-i", name, "bash", "-s"], { input: provisionScript(simSh, user), timeout: 120000 });
-  // docker trong lab: socket chỉ nhóm docker dùng được (như máy thật), localhost:<cổng publish> đi tới container
-  const inDocker = simSh.W?.dockerGroup !== false;
-  await sh("docker", ["exec", name, "bash", "-c", `groupadd -f docker; chgrp docker /opt/ql-docker; chmod 750 /opt/ql-docker; ln -sf /opt/ql-docker/docker.sock /var/run/docker.sock; sysctl -qw net.ipv4.conf.all.route_localnet=1; ${inDocker ? `usermod -aG docker ${user}` : `gpasswd -d ${user} docker >/dev/null 2>&1`}; true`]);
-  await setupBuilder(name, user).catch((e) => emit({ ev: "note", key, text: "Không dựng được builder: " + String(e.message).slice(0, 120) }));
-  if ((simSh.W?.containers ?? []).length) {
-    emit({ ev: "note", key, text: "Đang dựng các container Docker của bài (engine Kiri)…" });
-    await provisionDocker(simSh, { lab: name, proxy, note: (t) => emit({ ev: "note", key, text: t }) });
-    await proxy.syncPorts().catch(() => {});
+  if (withDocker) {
+    await sh("docker", ["exec", name, "bash", "-c", `groupadd -f docker; ${simSh.W?.dockerGroup !== false ? `usermod -aG docker ${user}` : `gpasswd -d ${user} docker >/dev/null 2>&1`}; true`]);
+    await engine.start();
+    note("Đang dựng lỗi của sự cố bằng Docker thật…");
+    if (simSh.W.dk) await provisionDk(simSh, { engine, name, user, note });
+    else await provisionDocker(simSh, { engine, note });
   }
 
   [rows, cols] = wanted.get(key) ?? [rows, cols];
   const vt = new VT(rows, cols);
   pending.delete(key);
-  const s = { key, name, vt, offset: 0, proxy, stage, simSh, user, emit, dead: false, timer: null, gradeTimer: null, grading: false, again: false, cmds: 0 };
+  const s = { key, name, vt, offset: 0, engine, simSh, user, emit, dead: false, timer: null, gradeTimer: null, grading: false, again: false, cmds: 0 };
   sessions.set(key, s);
   const cwd = simSh.cwd || simSh.home;
   const pty = spawn("python3", ["-I", join(HERE, "ptyhost.py"),
@@ -250,9 +244,8 @@ export async function stop(key) {
   sessions.delete(key); pending.delete(key); wanted.delete(key);
   clearTimeout(s.timer); clearTimeout(s.gradeTimer);
   try { s.pty?.kill(); } catch {}
-  await s.proxy?.stop();
-  await sh("docker", ["rm", "-f", s.name]).catch(() => {});
-  await cleanupLab(s.name, s.stage).catch(() => {});
+  await sh("docker", ["rm", "-f", "-v", s.name]).catch(() => {});
+  s.engine?.stop();
 }
 const alive = (pid) => { try { process.kill(+pid, 0); return true; } catch { return false; } };
 /** Dọn lab: chỉ của backend này (own) hoặc của backend đã chết (mồ côi). Không đụng lab của app khác đang chạy. */
@@ -263,11 +256,11 @@ async function sweep(ownOnly) {
       const owner = (await sh("docker", ["inspect", "-f", '{{index .Config.Labels "quantum-learn.owner"}}', id]).catch(() => "")).trim();
       const mine = owner === String(process.pid);
       if (mine || (!ownOnly && (!owner || !alive(owner)))) {
-        const nm = (await sh("docker", ["inspect", "-f", "{{.Name}}", id]).catch(() => "")).trim().replace(/^\//, "");
-        await sh("docker", ["rm", "-f", id]).catch(() => {});
-        if (nm) await cleanupLab(nm, null).catch(() => {});
+await sh("docker", ["rm", "-f", "-v", id]).catch(() => {});
       }
     }
+    const left = new Set((await sh("docker", ["ps", "-a", "--filter", `label=${LABEL}`, "--format", "{{.Names}}"])).split("\n"));
+    if (!ownOnly) for (const d of readdirSync(SOCKS)) if (!left.has(d)) rmSync(join(SOCKS, d), { recursive: true, force: true });
   } catch {}
 }
 export async function stopAll() {
@@ -336,7 +329,7 @@ async function runGrade(s) {
     bridgeWorld(s.simSh, procs, units, listens, nodes);
     bridgeNginx(s.simSh, procs, units);
     bridgeSecurity(s.simSh, procs, units, ufw, sshSig, nodes);
-    await bridgeDocker(s.simSh, s.proxy, nodes, s.user).catch(() => {});
+    if (s.engine) await (s.simSh.W.dk ? bridgeDk(s.simSh, s.engine) : bridgeDocker(s.simSh, s.engine, nodes, s.user)).catch((e) => { if (process.env.QL_DEBUG) console.error("bridge", e); });
     s.simSh.hist = hist;
     s.simSh.histLines = histLines;
     if (s.pwd) s.simSh.cwd = s.pwd;
@@ -456,30 +449,3 @@ function syncUsers(simSh, nodes) {
   S.nextUid = Math.max(S.nextUid || 1002, ...Object.values(next).map((u) => u.uid + 1));
 }
 
-/** Builder dùng chung cho `docker build`: buildkitd chạy trong một container riêng (builder tích hợp của Kiri đang hỏng). */
-let buildkit = null;
-async function ensureBuildkit() {
-  buildkit ??= (async () => {
-    const ip = async () => (await sh("docker", ["inspect", "-f", "{{.NetworkSettings.IPAddress}}", "ql-buildkitd"])).trim();
-    try { const st = (await sh("docker", ["inspect", "-f", "{{.State.Running}}", "ql-buildkitd"])).trim(); if (st === "true") return await ip(); } catch {}
-    await sh("docker", ["rm", "-f", "ql-buildkitd"]).catch(() => {});
-    await sh("docker", ["run", "-d", "--privileged", "--name", "ql-buildkitd", "--label", "quantum-learn-shared=1", "moby/buildkit:buildx-stable-1", "--addr", "tcp://0.0.0.0:1234"]);
-    await new Promise((r) => setTimeout(r, 3000));
-    return await ip();
-  })().catch((e) => { buildkit = null; throw e; });
-  return buildkit;
-}
-async function setupBuilder(name, user) {
-  const ip = await ensureBuildkit();
-  const wrapper = `#!/bin/sh
-# Quantum Learn: docker build → buildx với builder buildkitd chung, kết quả nạp vào engine của lab (--load)
-real=/usr/local/bin/docker
-case "$1" in
-  build) shift; exec $real buildx build --builder qlb --load "$@" ;;
-  buildx) if [ "$2" = build ]; then shift 2; exec $real buildx build --builder qlb --load "$@"; fi ;;
-esac
-exec $real "$@"
-`;
-  await sh("docker", ["exec", "-i", name, "bash", "-c", "mkdir -p /opt/ql/bin && cat > /opt/ql/bin/docker && chmod +x /opt/ql/bin/docker && echo 'export PATH=/opt/ql/bin:$PATH' >> /opt/ql/bashrc"], { input: wrapper });
-  await sh("docker", ["exec", "-u", user, name, "docker", "buildx", "create", "--name", "qlb", "--driver", "remote", `tcp://${ip}:1234`]);
-}

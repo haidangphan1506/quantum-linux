@@ -11,4 +11,3 @@ serde.workspace = true
 serde_json.workspace = true
 ureq = { version = "2", features = ["json"] }
 indexmap = { version = "2", features = ["serde"] }
-regex = "1"

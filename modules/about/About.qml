@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
 import qs.components
+import qs.components.window
 
 // Ventana «Acerca de este equipo» con la información del sistema.
 Scope {
@@ -17,7 +18,7 @@ Scope {
 
             title: "Acerca de este equipo"
             implicitWidth: 460
-            implicitHeight: 600
+            implicitHeight: 620
             minimumSize: Qt.size(400, 440)
             color: Theme.surface
             visible: true
@@ -57,9 +58,15 @@ Scope {
                 return "Quantum Linux" + (info.ver ? " " + info.ver : "") + "\n" + rows.map(r => r.k + ": " + r.v).join("\n");
             }
 
+            AppHeader {
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                onCloseRequested: Shell.aboutOpen = false
+            }
+
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 22
+                anchors.topMargin: 40
                 spacing: 0
 
                 Image {

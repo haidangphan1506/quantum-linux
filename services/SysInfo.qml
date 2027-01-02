@@ -7,7 +7,8 @@ import qs.services
 
 // Uso del sistema en tiempo real: CPU, RAM, disco, temperaturas (CPU/GPU/SSD),
 // red, carga y tiempo encendido. Solo mide mientras alguien lo usa:
-//  - `active`: el panel de rendimiento / tarjeta de bloqueo
+//  - `active`: «Acerca de» / panel de rendimiento
+//  - `cardUsers`: las tarjetas de uso (bloqueo y widgets; cada una suma 1)
 //  - `barUsers`: la barra superior (contador, cada monitor suma 1)
 //  - `detail`: el panel desplegable de la barra (añade la lista de procesos)
 Singleton {
@@ -15,8 +16,9 @@ Singleton {
 
     property bool active: false
     property int barUsers: 0
+    property int cardUsers: 0
     property bool detail: false
-    readonly property bool running: active || barUsers > 0 || detail
+    readonly property bool running: active || barUsers > 0 || cardUsers > 0 || detail
 
     property real cpu: 0            // 0..1
     property real cpuMhz: 0

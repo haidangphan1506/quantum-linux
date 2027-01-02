@@ -12,6 +12,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Se
 main{max-width:1360px;margin:auto;padding:32px 16px 80px}
 h1{font-size:28px;line-height:1.2;margin:0 0 8px}
 h2{font-size:19px;margin:36px 0 8px}
+h3{font-size:16px;margin:20px 0 8px}
 p{margin:8px 0;max-width:78ch}
 .mute{color:var(--mute)}
 code{background:var(--code);border-radius:4px;padding:1px 5px;font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
@@ -83,77 +84,61 @@ a{color:var(--acc)}
 </head>
 <body>
 <main>
-<h1>Chuyển Quantum Shell từ Quickshell sang Rust</h1>
-<p>Khảo sát ngày 31/12/2026 trên nhánh <code>develop</code>, gồm cả thay đổi chưa commit. Mỗi task đủ nhỏ để làm và kiểm tra riêng, và shell vẫn chạy được sau từng task.</p>
+<h1>Chuyển phần xử lý của Quantum Shell sang Rust</h1>
+<p>Khảo sát ngày 31/12/2026, review lại ngày 02/01/2027 trên nhánh <code>feat/lunar-calendar</code>. Danh sách chỉ giữ task đã xong và task còn có thể tối ưu bằng Rust. Shell phải chạy được sau từng task.</p>
 
-<h2>Đề xuất</h2>
-<p><strong>Chuyển phần xử lý trước, giao diện sau.</strong> Giai đoạn 0 đến 4 gom dữ liệu và lệnh hệ thống vào một daemon Rust (<code>quantumd</code>), QML chỉ còn hiển thị. Giai đoạn 5 làm thử giao diện Rust trên máy thật rồi mới quyết định có viết lại toàn bộ UI hay không. Giai đoạn 6 đến 8 chỉ làm nếu thử nghiệm đạt.</p>
+<h2>Kết luận</h2>
+<p><strong>Giữ giao diện QML, chỉ chuyển nốt phần xử lý.</strong> Các task còn lại bỏ những tiến trình con cuối cùng và shell chạy bằng quyền root. Viết lại giao diện bằng Rust bị bỏ khỏi kế hoạch vì không task nào có bằng chứng sẽ nhanh hơn hay nhẹ hơn.</p>
 <h2>Toàn bộ shell: trước và sau</h2>
 <div class="scroll"><table>
-<tr><th>Chỉ số</th><th>Hiện tại (Quickshell, đo 31/12/2026)</th><th>Dự đoán sau giai đoạn 4</th><th>Thực tế sau khi chuyển</th></tr>
-<tr><td>RAM của <code>qs</code></td><td><span class="n">932 MB RSS</span> <span class="n">612 MB PSS</span></td><td>Gần như không đổi nếu RAM nằm ở QML, texture và video nền. P0-1 sẽ xác nhận.</td><td class="mute">Chưa có, đo ở P8-7</td></tr>
-<tr><td>RAM của phần nền Rust</td><td><code>quantum-helper idle</code>: <span class="n">2,1 MB PSS</span></td><td><code>quantumd</code> <span class="n">khoảng 10–20 MB</span></td><td class="mute">Chưa có</td></tr>
-<tr><td>CPU của <code>qs</code></td><td><span class="n wait">1,5%</span> một nhân, đo 30 giây</td><td>Giảm nhẹ nhờ bớt parse text trong QML</td><td class="mute">Chưa có</td></tr>
-<tr><td>CPU của tiến trình con</td><td><span class="n wait">0,7%</span> một nhân, đo 30 giây</td><td><span class="n plan">Dưới 0,1%</span></td><td class="mute">Chưa có</td></tr>
+<tr><th>Chỉ số</th><th>Trước (31/12/2026)</th><th>Hiện tại (02/01/2027)</th><th>Còn có thể giảm bằng Rust</th></tr>
+<tr><td>RAM của <code>qs</code></td><td><span class="n">932 MB RSS</span> <span class="n">612 MB PSS</span></td><td><span class="n">956 MB RSS</span> <span class="n">581 MB PSS</span>, sau gần 8 giờ</td><td>Chưa thấy. Phần lớn là vùng ẩn danh của Qt và QML; P0-1 sẽ chỉ ra module nào.</td></tr>
+<tr><td>RAM của phần nền Rust</td><td><code>quantum-helper idle</code>: <span class="n">2,1 MB PSS</span></td><td><code>quantumd</code>: <span class="n">32 MB PSS</span>, <code>quantum-helper iwd</code>: <span class="n">5 MB PSS</span></td><td>Khoảng 3–4 MB (P3-18). <code>quantumd</code> cao hơn mức dự đoán 10–20 MB.</td></tr>
+<tr><td>CPU của <code>qs</code></td><td><span class="n">1,5%</span> một nhân, đo 30 giây</td><td><span class="n">6,2%</span> một nhân, đo 60 giây</td><td>Hai lần đo không cùng điều kiện sử dụng nên không so trực tiếp được. Cần đo lại ở P0-1.</td></tr>
+<tr><td>CPU của <code>quantumd</code></td><td class="mute">Chưa có</td><td><span class="n">0,17%</span> một nhân, đo 60 giây</td><td>Không đáng kể</td></tr>
+<tr><td>Tiến trình con khi rảnh</td><td>CPU <span class="n">0,7%</span> một nhân</td><td>Chỉ còn lệnh kiểm tra thùng rác, mỗi 5 giây</td><td>Về 0 (P3-16)</td></tr>
 </table></div>
-<p class="mute">CPU nền hiện đã thấp, nên lợi ích chính của giai đoạn 1–4 là ít lỗi parse, ít tiến trình con và code có test, không phải tiết kiệm CPU lớn.</p>
 
-<h2>Chuyển sang Rust có tối ưu hơn không?</h2>
-<p><strong>Có ở phần xử lý, chưa chắc ở giao diện.</strong> Các service trong giai đoạn 2 và 3 lợi rõ nhất, vì đang mở tiến trình con và tự cắt text. Giao diện (giai đoạn 6 và 7) dự đoán phần lớn như cũ mà tốn công nhất, nên không nên viết lại chỉ để tối ưu.</p>
+<h2>Đánh giá theo giai đoạn</h2>
 <div class="scroll"><table class="eval"><thead><tr><th>Giai đoạn</th><th>Dự đoán</th><th>Kết quả thật</th><th>Kết luận</th></tr></thead><tbody id="ev"></tbody></table></div>
 <p class="mute"><span class="v v3">Tối ưu rõ</span> nhanh hơn, nhẹ hơn hoặc an toàn hơn thấy được. <span class="v v2">Tối ưu nhẹ</span> có lợi nhưng nhỏ. <span class="v v1">Như cũ</span> khó thấy khác biệt. <span class="v v0">Có thể kém hơn</span> nhiều code hoặc rủi ro hơn. <span class="v vq">Chưa rõ</span> phải đo mới biết. <span class="v vn">Việc nền</span> không so hiệu năng được. Phần dự đoán là đánh giá của Claude.</p>
 
-<h2>Kết quả review</h2>
+<h2>Kết quả review ngày 02/01/2027</h2>
+<h3>Còn làm</h3>
 <div class="scroll"><table>
-<tr><th>Hạng mục</th><th>Hiện trạng</th><th>Việc cần làm</th></tr>
-<tr><td>Crate <code>rust/</code></td><td>2.506 dòng, 4 lệnh con: <code>claude-usage</code>, <code>agenthq</code>, <code>idle</code>, <code>activity</code>. Build được, clippy có 5 cảnh báo, <strong>0 test</strong>.</td><td>P0-2, P0-3</td></tr>
-<tr><td>Độ khớp với Python</td><td><code>agenthq</code> và <code>activity</code> có cùng cấu trúc JSON với bản Python; <code>activity</code> dùng 7,9 MB thay vì 16,9 MB (số đo ở P0-0). Mới so tên trường và kiểu, chưa so từng giá trị. <code>claude-usage</code> chưa so vì có thể gọi API.</td><td>P0-3</td></tr>
-<tr><td>Đường dẫn binary</td><td>QML gọi thẳng <code>rust/target/release/quantum-helper</code>. Chạy <code>cargo clean</code> là shell âm thầm quay về Python.</td><td>P0-4</td></tr>
-<tr><td><code>services/</code></td><td>4.637 dòng QML. Nhiều chỗ ghép <code>sh</code>, <code>awk</code>, <code>grep</code>, <code>curl</code> rồi parse text, ví dụ <code>SysInfo</code>, <code>Weather</code>, <code>Health</code>.</td><td>Giai đoạn 2, 3</td></tr>
-<tr><td>Khoá trước khi ngủ</td><td><code>sleep-lock.sh</code> chờ cố định 0,8 giây rồi cho máy ngủ, không kiểm tra màn hình đã khoá thật.</td><td>P3-6</td></tr>
-<tr><td>Giao diện</td><td>31 cửa sổ layer-shell, 11 cửa sổ thường, 5 chỗ chụp cửa sổ trực tiếp, 1 màn hình khoá, 3 bộ shader và 2 scene 3D. Đây là phần tốn công và rủi ro nhất.</td><td>Giai đoạn 5 đến 7</td></tr>
-<tr><td>IPC</td><td>28 target <code>qs ipc</code> (21 của shell, 7 của app). Hyprland Lua và script đang gọi trực tiếp nên phải giữ tương thích.</td><td>P1-5, P8-1</td></tr>
+<tr><th>Thứ tự</th><th>Task</th><th>Lý do giữ</th></tr>
+<tr><td>1</td><td><a href="#P3-16">P3-16</a> Thùng rác trên dock</td><td>Nguồn tiến trình con duy nhất thấy được khi shell rảnh.</td></tr>
+<tr><td>2</td><td><a href="#P3-17">P3-17</a> <code>hyprctl</code> còn lại</td><td>240 tiến trình mỗi phút khi chọn nhân vật Mướp.</td></tr>
+<tr><td>3</td><td><a href="#P3-12">P3-12</a> Thao tác quản trị</td><td>An toàn hơn, không phải nhanh hơn.</td></tr>
+<tr><td>4</td><td><a href="#P3-18">P3-18</a> Gộp iwd</td><td>Bớt một tiến trình thường trực, khoảng 3–4 MB.</td></tr>
+<tr><td>Kiểm tra nốt</td><td><a href="#P0-1">P0-1</a>, <a href="#P1-4">P1-4</a>, <a href="#P3-15">P3-15</a></td><td>Code đã xong, còn phần đo hoặc thử tay.</td></tr>
 </table></div>
-<p class="mute">Ngoài phạm vi: <code>quantum-theme</code> và <code>netprio</code> nằm ngoài repo; cấu hình Hyprland (Lua) và fish giữ nguyên, trừ các lệnh gọi IPC.</p>
+<h3>Đã bỏ: 53 task</h3>
+<div class="scroll"><table>
+<tr><th>Nhóm</th><th>Task</th><th>Lý do bỏ</th></tr>
+<tr><td>App không còn trong repo</td><td><code>P4-2</code> đến <code>P4-5</code>, <code>P8-3</code>, <code>P8-5</code></td><td>VPS dashboard, AgentHQ, Agent Office và AgentViz đã bị xoá ở commit <code>dc549ff</code>.</td></tr>
+<tr><td>Service đã đủ nhanh</td><td><code>P3-2</code>, <code>P3-4</code>, <code>P3-5</code>, <code>P3-8</code>, <code>P3-9</code></td><td>Nhóm cửa sổ và Bluetooth chạy theo sự kiện của Quickshell. <code>brightnessctl</code> 0,6 ms, <code>cliphist list</code> 5,1 ms, âm thanh chỉ mở một tiến trình khi phát.</td></tr>
+<tr><td>Quantum Learn</td><td><code>P4-6</code>, <code>P4-7</code></td><td>Engine bài học là JavaScript nằm ngoài repo nên vẫn phải giữ Node. Chỉ chạy khi mở app.</td></tr>
+<tr><td>Trợ lý và script phụ</td><td><code>P4-8</code>, <code>P4-9</code></td><td>Trợ lý đang tắt và RAM nằm ở model. Script phụ chạy bằng tay; riêng <code>install-progress.py</code> chuyển vào P3-12.</td></tr>
+<tr><td>Viết lại giao diện</td><td><code>P5-1</code> đến <code>P5-5</code>, toàn bộ <code>P6</code>, <code>P7</code> và phần còn lại của <code>P8</code></td><td>Hầu hết được đánh giá "Như cũ", "Có thể kém hơn" hoặc "Chưa rõ", trong khi phải viết lại hơn 20.000 dòng QML. Hai mục từng ghi có lợi cũng không cần Rust: giao thức khoá phiên vốn giữ màn hình khoá khi shell chết, và danh sách của Activity Monitor đã dùng <code>ListView</code>, chỉ tạo các dòng đang hiện.</td></tr>
+</table></div>
+<p class="mute">Chỉ xem lại việc viết giao diện bằng Rust nếu P0-1 cho thấy phần lớn RAM nằm ở chính engine QML, không phải ở ảnh, video hay một module cụ thể. Nội dung các task đã bỏ vẫn có trong lịch sử git của file này.</p>
+<p class="mute">Ngoài phạm vi: <code>quantum-theme</code> và <code>netprio</code> nằm ngoài repo. <code>netprio json</code> mất 43 ms mỗi 2 giây khi mở trang băng thông, nên có thể tối ưu ở dự án của nó. Cấu hình Hyprland (Lua) và fish giữ nguyên.</p>
 
 <h2>Kiến trúc đích</h2>
 <div class="scroll"><table>
 <tr><th>Crate</th><th>Vai trò</th></tr>
 <tr><td><code>quantum-core</code></td><td>Kiểu dữ liệu, settings, theme, i18n, đường dẫn XDG. Không phụ thuộc UI.</td></tr>
 <tr><td><code>quantumd</code></td><td>Daemon của phiên: thu thập dữ liệu, D-Bus, Hyprland, chạy lệnh. Phát JSON từng dòng qua Unix socket.</td></tr>
-<tr><td><code>quantumctl</code></td><td>CLI cho phím tắt và script, thay dần <code>qs ipc call</code>.</td></tr>
-<tr><td><code>quantum-helper</code></td><td>Giữ các lệnh con hiện có đến khi <code>quantumd</code> thay thế.</td></tr>
-<tr><td><code>quantum-ui</code></td><td>Chỉ tạo sau khi giai đoạn 5 đạt.</td></tr>
+<tr><td><code>quantumctl</code></td><td>CLI cho phím tắt và script, gọi thẳng daemon; target còn ở QML thì chuyển tiếp sang <code>qs ipc</code>.</td></tr>
+<tr><td><code>quantum-helper</code></td><td>Lệnh chạy một lần và đường lùi khi <code>quantumd</code> chưa chạy.</td></tr>
 </table></div>
-
-<h2>Phân loại để review</h2>
-<p class="mute">Gom các task theo dữ liệu đã có trong file. Không đổi số liệu hay đánh giá của từng task; mục đích là để review từng nhóm sau. Nhóm "Cần xem lại" có mâu thuẫn giữa số đo, trạng thái hoặc đánh giá.</p>
-<div class="scroll"><table>
-<tr><th>Nhóm</th><th>Task</th><th>Ý nghĩa khi chuyển sang Rust</th></tr>
-<tr><td><span class="v v3">Tối ưu rõ / nhẹ, đã đo</span></td><td><code>P0-0, P1-3, P1-4, P1-6, P1-9, P2-1, P2-2, P2-3, P2-4, P2-5, P2-6, P2-7, P2-8, P2-9, P2-10, P2-11, P3-6, P3-7, P3-12, P3-13</code></td><td>Có số đo hoặc kiểm chứng an toàn. Nên làm trước.</td></tr>
-<tr><td><span class="v v1">Như cũ, không hại</span></td><td><code>P1-8, P2-13, P3-2, P3-4, P3-5, P3-8, P3-9, P4-6, P4-8, P4-9, P6-3, P6-4, P6-5, P6-6, P6-7, P6-8, P7-3, P7-7, P7-9, P7-10, P7-12, P7-13, P7-14, P7-15, P7-16, P7-17, P7-20, P8-2, P8-3, P8-4</code></td><td>Không hại nhưng không lợi về hiệu năng. Chỉ làm nếu có lý do khác (gom code, bỏ Quickshell).</td></tr>
-<tr><td><span class="v v0">Có thể kém hơn</span></td><td><code>P6-2, P7-2, P7-4, P8-5</code></td><td>Nhiều code hơn, phải tự làm phần Quickshell đang lo, hoặc không có thư viện thay thế. Nên giữ QML.</td></tr>
-<tr><td><span class="v vq">Chưa đo</span></td><td><code>P4-3, P5-2, P5-3, P5-4, P6-1, P7-1, P7-5, P7-6, P7-8, P7-19, P8-6</code></td><td>Chưa đủ dữ liệu để kết luận. P5-2 đến P5-4 là cổng quyết định của giai đoạn 5.</td></tr>
-<tr><td><span class="v vn">Việc nền</span></td><td><code>P0-1, P0-5, P4-2, P5-1, P5-5, P8-7</code></td><td>Không so được hiệu năng; là chuẩn bị, đo hoặc quyết định.</td></tr>
-<tr><td><span class="v vq">Cần xem lại</span></td><td><code>P1-5, P1-7, P2-12, P8-1</code></td><td>Có mâu thuẫn; xem checklist bên dưới.</td></tr>
-</table></div>
-
-<h2>Checklist review</h2>
-<ul>
-<li>☐ <code>P2-12</code>: đánh giá "Tối ưu rõ" nhưng tìm kiếm app chậm hơn (0,04 → 1,76 ms) và calc chậm hơn. Cần chấm từng chỉ số.</li>
-<li>☐ <code>P1-7</code>: trạng thái "Xong" nhưng phần thực tế ghi "Shell thật: CHƯA ĐẠT". Cần đổi trạng thái hoặc bổ sung kết quả.</li>
-<li>☐ <code>P1-5</code> và <code>P8-1</code>: dự đoán "Tối ưu rõ" nhưng đánh giá "Như cũ". Cần sửa dự đoán hoặc ghi điều kiện.</li>
-<li>☐ 18 dòng dự đoán không có lý do (P6-3 đến P8-4): điền lý do hoặc ghi "Chưa dự đoán".</li>
-<li>☐ P6 đến P8: cột "Hiện tại" chỉ có số dòng code, chưa có RAM hay CPU.</li>
-<li>☐ <code>P0-0</code>: ghi "Port 4 collector" nhưng chỉ đo 3; claude-usage chưa đo.</li>
-<li>☐ Bộ lọc "Tối ưu rõ" và các chip đếm theo dự đoán, không theo đánh giá.</li>
-</ul>
 
 <div class="bar">
 <input id="q" type="search" placeholder="Tìm theo mã, tên hoặc file" aria-label="Tìm task">
 <select id="fs" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option><option value="todo">Chưa làm</option><option value="run">Đang làm</option><option value="block">Bị chặn</option><option value="done">Xong</option><option value="ready">Làm được ngay</option><option value="need">Xong, thiếu kết quả</option></select>
 <select id="fz" aria-label="Lọc cỡ"><option value="">Mọi cỡ</option><option>S</option><option>M</option><option>L</option></select>
-<select id="fv" aria-label="Lọc đánh giá"><option value="">Mọi đánh giá</option><option value="3">Tối ưu rõ</option><option value="2">Tối ưu nhẹ</option><option value="1">Như cũ</option><option value="0">Có thể kém hơn</option><option value="q">Chưa rõ</option><option value="n">Việc nền</option></select>
+<select id="fv" aria-label="Lọc dự đoán"><option value="">Mọi dự đoán</option><option value="3">Tối ưu rõ</option><option value="2">Tối ưu nhẹ</option><option value="1">Như cũ</option><option value="0">Có thể kém hơn</option><option value="q">Chưa rõ</option><option value="n">Việc nền</option></select>
 <button id="ex">Mở/đóng tất cả</button><button id="cp">Copy Markdown</button>
 </div>
 <p class="mute" id="sum" aria-live="polite"></p><div class="meter"><i id="mt"></i></div>
@@ -162,9 +147,6 @@ a{color:var(--acc)}
 <p class="mute"><strong>Cách đọc bảng:</strong> cột <em>Hiện tại</em> ghi "Đã đo" là số đo trên máy này, "Từ code" là đếm từ mã nguồn. Cột <em>Dự đoán</em> là ước lượng của Claude, chưa kiểm chứng. Cột <em>Thực tế</em> điền sau khi chuyển xong; cột <em>Dự đoán (Rust)</em> ghi mức dự đoán và lý do; cột <em>Đánh giá</em> chỉ ghi kết quả sau khi chuyển. Task đã xong mà thiếu số đo hoặc thiếu đánh giá sẽ được tô vàng.</p>
 <div id="list"></div>
 <noscript>Cần bật JavaScript để xem danh sách task.</noscript>
-
-<h2>Thứ tự nên bắt đầu</h2>
-<p>P0-0 đã xong (xem phần Kết quả). Tiếp theo: P0-1 → P0-2 → P0-3 → P0-4 → P1-1 → P1-2 → P1-3 → P1-4 → P2-1 → P2-2 → P2-3 → P2-4 → P2-5. Sau P2-1 đã có một luồng hoàn chỉnh từ <code>/proc</code> qua daemon đến QML; các service còn lại làm theo cùng mẫu.</p>
 
 <h2>Quy tắc cho mọi task</h2>
 <ul>
@@ -176,14 +158,6 @@ a{color:var(--acc)}
 <li><code>cargo clippy -- -D warnings</code> và <code>cargo test</code> phải qua.</li>
 </ul>
 
-<h2>Nguồn tham khảo cho phần UI</h2>
-<p class="mute">Phiên bản và mức hoàn thiện cần kiểm tra lại khi làm P5-1.</p>
-<ul>
-<li><a href="https://docs.rs/iced_sessionlock">iced_sessionlock</a>: màn hình khoá cho iced, cùng dự án với <code>iced_layershell</code></li>
-<li><a href="https://docs.rs/crate/layer-shika/latest">layer-shika</a>: layer-shell và session-lock cho Slint, còn mới</li>
-<li><a href="https://github.com/wmww/gtk4-layer-shell">gtk4-layer-shell</a>: thư viện C có binding Rust</li>
-<li><a href="https://github.com/KDAB/cxx-qt">CXX-Qt</a>: viết QObject bằng Rust và giữ giao diện QML</li>
-</ul>
 </main>
 <script>
 // [mã, tên, nguồn, [việc cần làm], tiêu chí xong, [phụ thuộc], cỡ, rủi ro, trạng thái ban đầu]
@@ -203,7 +177,7 @@ const P=[
 ["P1-4","Khởi động và giám sát daemon","install.sh, config/hypr/hyprlands/autostart.lua",["systemd user service, Restart=on-failure","Bảo đảm có WAYLAND_DISPLAY và HYPRLAND_INSTANCE_SIGNATURE"],"Đăng xuất rồi đăng nhập lại, daemon chạy đúng một bản",["P1-2","P0-4"],"S","Trung bình","run"],
 ["P1-5","quantumctl","config/hypr/variable.lua, scripts/sleep-lock.sh, config/hypr/scripts/screenshot-region.sh",["quantumctl call <target> <hàm> [tham số]","Giai đoạn này chuyển tiếp sang qs ipc cho target còn ở QML"],"21 target của shell gọi được qua quantumctl",["P1-2"],"M","Thấp","done"],
 ["P1-6","Settings trong Rust","services/Settings.qml, rust/src/idle.rs, config/hypr/hyprlands/minimize.lua",["Struct có giá trị mặc định khớp Settings.qml, giữ nguyên khoá lạ","Ghi nguyên tử, theo dõi thay đổi bằng inotify","Chuyển logic di trú dữ liệu dock cũ và undo","Thay vòng kiểm tra 2 giây trong idle.rs"],"Đọc rồi ghi settings.json thật không mất khoá nào",["P1-2"],"L","Cao","done"],
-["P1-7","Chuyển Settings.qml sang daemon","services/Settings.qml",["Giữ nguyên API set, setPath, setMany, undo, snapshot","Chỉ một bên được ghi file"],"Mọi trang cài đặt lưu và khôi phục đúng; sửa file bằng tay vẫn được nhận",["P1-3","P1-6"],"M","Cao","run"],
+["P1-7","Chuyển Settings.qml sang daemon","services/Settings.qml",["Giữ nguyên API set, setPath, setMany, undo, snapshot","Chỉ một bên được ghi file"],"Mọi trang cài đặt lưu và khôi phục đúng; sửa file bằng tay vẫn được nhận",["P1-3","P1-6"],"M","Cao","done"],
 ["P1-8","Theme và màu trong core","services/Theme.qml",["Đọc colors.json, tính màu theo sáng/tối","Theo dõi thay đổi từ quantum-theme"],"Màu tính ra trùng Theme.qml ở cả hai chế độ",["P1-6"],"S","Thấp","done"],
 ["P1-9","i18n dùng chung","i18n/strings.js, i18n/i18n_extract.py, services/I18n.qml",["Chuyển bảng dịch sang JSON để QML và Rust cùng đọc","Giữ khoá tiếng Tây Ban Nha hiện tại","Định dạng ngày theo ngôn ngữ"],"Số khoá trước và sau bằng nhau; test báo khoá thiếu",["P0-2"],"M","Thấp","done"]]],
 ["2","Service chỉ đọc","Rủi ro thấp, bỏ được nhiều tiến trình con. Mỗi task giữ nguyên API của singleton.",[
@@ -221,75 +195,22 @@ const P=[
 ["P2-12","Danh mục app và tìm kiếm","services/Apps.qml, services/Icons.qml, modules/launcher/Spotlight.qml",["Đọc .desktop, theo dõi thư mục, tra gói pacman","Port chuẩn hoá chuỗi và thứ hạng tìm kiếm","Port calc.js (tính và đổi đơn vị)","Icons: kiểm tra gói qua quantumd thay vì pacman -Q"],"Bộ truy vấn mẫu cho cùng thứ tự kết quả",["P1-6"],"M","Trung bình","done"],
 ["P2-13","Thông tin tĩnh cho trang cài đặt","modules/about/About.qml, modules/personalize/AboutPage.qml, modules/personalize/DiskPage.qml, modules/personalize/StoragePage.qml, modules/personalize/BatteryPage.qml, modules/personalize/UsersPage.qml",["os-release, lsblk JSON, pin, danh sách người dùng","Gộp phần trùng giữa About và AboutPage"],"Các trang này không còn sh -c để đọc dữ liệu",["P1-3"],"M","Thấp","done"]]],
 ["3","Service điều khiển hệ thống","Có tác dụng thật lên máy, cần thử kỹ từng cái.",[
-["P3-1","Client Hyprland","services/Wm.qml, services/HyprApply.qml, modules/bar/MacBar.qml, modules/overview/Overview.qml",["Nói chuyện thẳng với socket lệnh và socket sự kiện","Kiểm chứng eval của bản Lua chạy được qua socket","Hàm có kiểu cho cael_activate, cael_minimize, cael_toggle_size, cael_refit; kiểm tra địa chỉ cửa sổ trước khi ghép vào Lua"],"Không còn gọi hyprctl trong services/; tự nối lại khi Hyprland reload",["P1-2"],"L","Cao"],
-["P3-2","Wm: nhóm cửa sổ và dock","services/Wm.qml, services/DockTargets.qml",["Nhóm theo app, ghim, sắp xếp, thu nhỏ","Phần cần đối tượng Toplevel để chụp cửa sổ tạm giữ ở QML"],"Dock, Switcher và Overview hoạt động như cũ",["P3-1","P2-12"],"L","Cao"],
-["P3-3","HyprApply","services/HyprApply.qml",["Chuột, touchpad, phím, màn hình, night light, shader màu, thanh tiêu đề","Giữ khoảng chờ gom thay đổi và chờ settings nạp xong"],"Đổi từng tuỳ chọn có hiệu lực ngay và sau khi đăng nhập lại",["P3-1","P1-7"],"L","Trung bình"],
-["P3-4","Độ sáng và âm thanh","services/Brightness.qml, services/Audio.qml",["Độ sáng qua logind D-Bus hoặc brightnessctl","PipeWire: âm lượng, tắt tiếng, mic, thiết bị mặc định"],"Phím media và OSD phản hồi như cũ; rút tai nghe không lỗi",["P1-3"],"M","Trung bình"],
-["P3-5","Hiệu ứng âm thanh","services/Sounds.qml",["Phát file qua PipeWire hoặc pw-play","Giữ âm lượng và gói âm thanh"],"Các âm khoá, lỗi, khởi động phát đúng",["P1-6"],"S","Thấp"],
-["P3-6","Nguồn và khoá trước khi ngủ","services/Power.qml, scripts/sleep-lock.sh, modules/session/SessionMenu.qml",["Giữ inhibitor kiểu delay của logind bằng zbus","Chỉ nhả sau khi có xác nhận màn hình đã khoá, có thời hạn tối đa","Gộp idle.rs vào daemon"],"Ngủ rồi thức 20 lần, lần nào cũng thấy màn hình khoá trước desktop",["P1-5","P1-6"],"M","Cao"],
-["P3-7","Wi-Fi","services/Net.qml, modules/personalize/WifiPage.qml",["iwd qua D-Bus (đổi từ NetworkManager; quantum-helper iwd): quét, kết nối, quên, ngắt","Bỏ parse nmcli; không để mật khẩu lộ trong tham số tiến trình","Giữ chế độ demo"],"Mạng mở, WPA2, WPA3, sai mật khẩu và SSID có dấu đều đúng",["P1-3"],"L","Cao","run"],
-["P3-8","Bluetooth","services/Bt.qml, modules/personalize/BluetoothPage.qml",["BlueZ qua D-Bus, gồm agent ghép đôi","Giữ lọc thiết bị chỉ có MAC"],"Ghép đôi, kết nối, quên và quét chạy với thiết bị thật",["P1-3"],"M","Trung bình"],
-["P3-9","Clipboard","services/Clipboard.qml, modules/launcher/ClipboardHistory.qml",["Bước đầu bọc cliphist; sau đó cân nhắc tự theo dõi","Bỏ qua mục được đánh dấu nhạy cảm"],"Chữ, ảnh và nội dung nhiều dòng dán lại đúng",["P1-3"],"M","Trung bình"],
-["P3-10","Thao tác file trên desktop","scripts/desktop-files.sh, modules/desktop/Desktop.qml, modules/bar/StackPopup.qml, scripts/open-folder.sh, scripts/dock-stack.sh",["Tạo, đổi tên, sao chép, di chuyển, thùng rác","Không bao giờ ghi đè; giữ luật tin cậy của file .desktop"],"Test phủ trùng tên, symlink, thư mục vào chính nó, .desktop không tin cậy",["P1-2"],"M","Cao"],
-["P3-11","Sao lưu","services/Backup.qml, scripts/backup.sh",["Vẫn dùng rsync, daemon lo lịch, khoá và tiến độ"],"Ổ đích chưa mount thì báo lỗi, không tạo thư mục rỗng",["P1-6"],"S","Trung bình"],
-["P3-12","Thao tác cần quyền quản trị","services/Updates.qml, services/Icons.qml, services/NetPrio.qml, modules/personalize/SharingPage.qml, modules/personalize/BatteryPage.qml",["Danh sách lệnh cố định qua pkexec, kiểm tra tham số","quantumd không bao giờ chạy bằng root"],"Huỷ hộp thoại mật khẩu được báo rõ; có review bảo mật",["P1-2"],"M","Cao"],
-["P3-13","Quay màn hình, chụp màn hình, OCR","services/ScreenRecord.qml, config/hypr/scripts/screen-record.sh, config/hypr/scripts/screenshot-region.sh, config/hypr/scripts/ocr-region.sh",["Daemon giữ tiến trình quay thay vì hỏi pgrep","Giữ grim, slurp, tesseract"],"Đèn báo quay tắt đúng cả khi trình quay bị crash",["P1-5"],"S","Thấp"],
-["P3-14","Hình nền và thumbnail","services/Wallpaper.qml, modules/wallpapers/WallpaperPicker.qml, modules/personalize/WallpaperPage.qml",["Quét thư mục, tạo thumbnail bằng ffmpeg có giới hạn song song"],"Tên file có dấu cách và ký tự lạ vẫn chạy",["P1-6"],"S","Thấp"],
-["P3-15","Ngày giờ, ngôn ngữ, quyền riêng tư","modules/personalize/DateTimePage.qml, modules/personalize/LanguagePage.qml, modules/personalize/PrivacyPage.qml, modules/personalize/KeyboardPage.qml, scripts/keybinds.sh",["timedate1 và locale1 qua D-Bus","Đọc danh sách phím tắt từ Hyprland thay vì grep file Lua"],"Các trang không còn sh -c",["P3-1"],"M","Thấp"]]],
-["4","Backend của các app","Độc lập với nhau, có thể làm song song. Giao diện vẫn là QML.",[
-["P4-1","Quantum Store","apps/store/backend.py, apps/store/shell.qml",["Tìm kiếm, chi tiết, độ phổ biến, cập nhật"],"Kết quả trùng bản Python; cài và gỡ vẫn qua polkit",["P0-2","P1-9"],"M","Trung bình"],
-["P4-2","VPS: giao thức và cấu hình","apps/vpsdash/collector.py, apps/vpsdash/shell.qml",["Liệt kê lệnh và JSON hiện có, viết test mẫu","Xác định phần nào chạy trên VPS và phần nào chạy trên máy"],"Có tài liệu giao thức và dữ liệu mẫu đã ẩn danh",["P0-2"],"M","Trung bình"],
-["P4-3","VPS: collector","apps/vpsdash/collector.py",["Port theo từng nhóm số liệu","Nếu chạy từ xa: build tĩnh musl cho x86_64 và aarch64"],"Mọi trường khớp mẫu của P4-2",["P4-2"],"L","Cao"],
-["P4-4","VPS: terminal","apps/vpsdash/term.py",["PTY, đổi kích thước, UTF-8; cân nhắc crate terminal có sẵn"],"vim, htop và tiếng Việt hiển thị đúng",["P4-2"],"L","Trung bình"],
-["P4-5","AgentViz","apps/agentviz/collector.py, apps/agentviz/shell.qml",["Dùng lại bộ đọc phiên của agenthq"],"Dữ liệu trùng bản Python, bỏ collector.py",["P2-6"],"S","Thấp"],
-["P4-6","Quantum Learn: shell mô phỏng","apps/learn/backend.mjs, apps/learn/lenient.mjs",["Đánh giá trước: bài học có phụ thuộc thư viện Node không","Nếu có thì giữ Node"],"Có quyết định ghi lại; nếu port thì mọi bài học qua test",["P0-2"],"L","Trung bình"],
-["P4-7","Quantum Learn: terminal thật và Docker","apps/learn/real/dockproxy.mjs, apps/learn/real/realterm.mjs, apps/learn/real/labdocker.mjs, apps/learn/real/ptyhost.py, apps/learn/real/vt.mjs",["Port proxy Docker trước, giữ nguyên danh sách chặn","Dùng chung PTY với P4-4"],"Test bảo mật: container không mount được thư mục máy hay chạy privileged",["P4-4","P4-6"],"L","Cao"],
-["P4-8","Trợ lý giọng nói","apps/assistant/voiced.py, apps/assistant/speech.py, apps/assistant/actions.py, services/Assistant.qml, services/AssistantActions.qml",["Module đang tạm tắt trong shell.qml nên để cuối","Kiểm tra sherpa-onnx có binding Rust dùng được với bản 1.x"],"Quyết định giữ hay port; nếu port thì nghe, đọc và từ đánh thức chạy",["P1-3"],"L","Trung bình"],
-["P4-9","Script phụ","scripts/terminal-buddy.py, scripts/terminal-pet-3d.py, scripts/terminal-pet.py, scripts/install-progress.py, scripts/gen-macos-wallpaper.py",["Ưu tiên thấp: chạy tay hoặc chạy một lần","Chỉ port nếu muốn bỏ hẳn Python"],"Có danh sách giữ, port hoặc xoá",["P0-6"],"M","Thấp"]]],
-["5","Thử nghiệm giao diện Rust","Cổng quyết định. Không viết UI thật trước khi xong giai đoạn này.",[
-["P5-1","Chọn 2 ứng viên UI","modules/, components/",["So iced với iced_layershell, Slint với layer-shika, GTK4, và CXX-Qt giữ QML","Kiểm tra phiên bản, bảo trì, giấy phép, hỗ trợ popup và IME"],"Bảng so sánh theo yêu cầu thật của shell, chọn 2",["P0-1"],"S","Thấp"],
-["P5-2","Thử thanh bar","modules/bar/Bar.qml, modules/bar/MacBar.qml, modules/bar/MacMenu.qml",["Làm lại bar có đồng hồ, tray, một menu, nền mờ, trên 2 màn hình","Lấy dữ liệu từ quantumd"],"So được với QML về RAM, CPU, độ mượt và số dòng code",["P5-1","P2-1"],"L","Cao"],
-["P5-3","Thử chụp cửa sổ và shader","modules/effects/GenieFx.qml, shaders/genie.frag, shaders/genie.vert, modules/switcher/Switcher.qml",["Chụp cửa sổ trực tiếp bằng dma-buf","Chạy hiệu ứng genie trong toolkit đã chọn"],"Genie chạy mượt ở tần số quét của màn hình, không copy qua CPU",["P5-1"],"L","Cao"],
-["P5-4","Thử màn hình khoá và gõ tiếng Việt","modules/lock/Lock.qml, pam/password.conf",["ext-session-lock và PAM trên phiên thử","Ô nhập với fcitx5"],"Kill tiến trình khoá thì phiên vẫn khoá; gõ Telex đúng",["P5-1"],"M","Cao"],
-["P5-5","Quyết định","tasks.html",["Phương án A: dừng, giữ QML với backend Rust","Phương án B: CXX-Qt, vẫn QML nhưng bỏ Quickshell","Phương án C: UI thuần Rust, làm tiếp giai đoạn 6 đến 8"],"Có quyết định bằng số liệu; nếu chọn B thì viết lại giai đoạn 6 đến 8",["P5-2","P5-3","P5-4"],"S","Thấp"]]],
-["6","Nền UI và các màn hình đơn giản","Chỉ làm nếu P5-5 chọn phương án C. Mỗi màn hình có công tắc để quay lại bản QML.",[
-["P6-1","Khung quantum-ui","shell.qml, services/Shell.qml",["Port trạng thái chung của Shell.qml: panel nào mở, khoá, chế độ game","Đa màn hình, cắm rút màn hình, tải lười, công tắc theo module","Giữ namespace quantum-* cho luật của Hyprland"],"UI Rust và Quickshell chạy cùng lúc không tranh nhau",["P5-5"],"L","Cao","block"],
-["P6-2","Bộ component cơ bản","components/, modules/personalize/Slider.qml, modules/personalize/Toggle.qml, modules/personalize/Segmented.qml, modules/personalize/Choice.qml",["Chữ, icon, nút, kính mờ, tooltip, slider, toggle, danh sách","Hệ animation khớp đường cong hiện tại"],"Trang mẫu hiển thị đủ component ở sáng, tối và 2 mức scale",["P6-1","P1-8"],"L","Trung bình","block"],
-["P6-3","OSD","modules/osd/Osd.qml",["Âm lượng, độ sáng"],"Giống bản QML, không cướp focus",["P6-2","P3-4"],"S","Thấp","block"],
-["P6-4","Thông báo","services/Notifs.qml, modules/notifications/Popups.qml, modules/notifications/NotifCard.qml, modules/notifications/NotifCenter.qml",["Server org.freedesktop.Notifications: action, ảnh, thay thế, hết hạn","Chỉ một bên giữ tên D-Bus, chuyển trong một lần"],"notify-send, trình duyệt và Discord hiển thị đúng",["P6-2"],"L","Trung bình","block"],
-["P6-5","Menu nguồn và nhắc khởi động lại","modules/session/SessionMenu.qml, modules/updates/RebootPrompt.qml, modules/personalize/InstallPopup.qml",["Điều khiển bằng bàn phím"],"Mọi nút gọi đúng lệnh; Esc đóng",["P6-2","P3-6"],"S","Thấp","block"],
-["P6-6","Spotlight, danh sách app, clipboard","modules/launcher/Spotlight.qml, modules/launcher/AppsPopup.qml, modules/launcher/ClipboardHistory.qml",["Ô nhập có IME, danh sách ảo hoá, máy tính"],"Mở nhanh không kém bản QML; gõ tiếng Việt đúng",["P6-2","P2-12","P3-9"],"M","Trung bình","block"],
-["P6-7","Control Center","modules/controlcenter/ControlCenter.qml, modules/controlcenter/WifiView.qml, modules/controlcenter/BluetoothPopup.qml, modules/controlcenter/CcSoundModule.qml",["Wi-Fi, Bluetooth, âm thanh, độ sáng, media MPRIS"],"Đủ chức năng như QML",["P6-2","P3-4","P3-7","P3-8"],"L","Trung bình","block"],
-["P6-8","Splash, About, ảnh chụp","modules/Splash.qml, modules/about/About.qml, modules/screenshot/Screenshot.qml, modules/screenshot/Annotator.qml",["Annotator cần canvas vẽ và xuất ảnh"],"Ảnh chú thích xuất đúng độ phân giải gốc",["P6-2","P3-13"],"M","Thấp","block"]]],
-["7","Các màn hình phức tạp","Tiếp phương án C. Làm từng cái, chạy hằng ngày rồi mới làm cái kế.",[
-["P7-1","Bar và menu","modules/bar/Bar.qml, modules/bar/MacBar.qml, modules/bar/MacMenu.qml, modules/bar/Status.qml, modules/bar/SystemArea.qml, modules/bar/Clock.qml",["Hoàn thiện bản thử P5-2","Bốn cỡ, chế độ nổi, tự ẩn"],"Dùng hằng ngày không lỗi; cael_refit vẫn đúng",["P6-2","P3-1"],"L","Cao"],
-["P7-2","Tray","modules/bar/Tray.qml",["StatusNotifierItem và menu DBusMenu"],"fcitx5, blueman, Discord hiện icon và menu",["P7-1"],"M","Cao"],
-["P7-3","SysMonitor và đồng hồ Claude","modules/bar/SysMonitor.qml, modules/bar/ClaudeMeter.qml, modules/bar/ClaudeLimitCard.qml, modules/bar/ClaudePaceMeter.qml",["Biểu đồ và popup ghim được"],"Số liệu khớp daemon",["P7-1","P2-3","P2-6"],"M","Thấp"],
-["P7-4","Dock","modules/bar/Dock.qml, modules/bar/Taskbar.qml, modules/bar/DockButton.qml, modules/bar/StackPopup.qml, modules/bar/StackButton.qml, modules/bar/TrashButton.qml",["Phóng to khi rê chuột, kéo thả, xem trước cửa sổ, stack thư mục"],"Kéo file vào app và sắp xếp icon chạy đúng",["P7-1","P3-2","P5-3"],"L","Cao"],
-["P7-5","Hiệu ứng genie","modules/effects/GenieFx.qml, config/hypr/hyprlands/minimize.lua",["Hoàn thiện bản thử P5-3, đổi lệnh gọi trong Lua sang quantumctl"],"Thu nhỏ và khôi phục không chớp",["P7-4"],"M","Cao"],
-["P7-6","Switcher, Overview, Stage Manager","modules/switcher/Switcher.qml, modules/overview/Overview.qml, modules/stage/StageManager.qml",["Nhiều luồng chụp cửa sổ cùng lúc, kéo cửa sổ giữa workspace"],"10 cửa sổ vẫn mượt; đóng lại thì giải phóng bộ nhớ",["P5-3","P3-2","P6-2"],"L","Cao"],
-["P7-7","Launchpad","modules/launchpad/Launchpad.qml",["Trang, thư mục, kéo thả, tìm kiếm"],"Bố cục đã lưu được giữ nguyên",["P6-6"],"M","Trung bình"],
-["P7-8","Nền desktop và video","modules/Background.qml, components/LiveWallpaper.qml, shaders/liquid.frag",["Giải mã video bằng phần cứng","Dừng khi bị che hoặc dùng pin"],"CPU khi phát video không cao hơn bản QML",["P6-1","P3-14"],"L","Cao"],
-["P7-9","Desktop và widget","modules/desktop/Desktop.qml, modules/desktop/DesktopWidgets.qml, modules/desktop/CalendarWidget.qml, modules/desktop/WeatherWidget.qml, modules/desktop/BatteryCard.qml, modules/desktop/HotCorners.qml, modules/desktop/lunar.js",["Icon, chọn nhiều, kéo thả, đổi tên, lịch âm, góc nóng"],"Test lịch âm so với lunar.js; kéo thả với Thunar chạy hai chiều",["P7-8","P3-10","P2-8"],"L","Cao"],
-["P7-10","Xem trước file","modules/preview/Preview.qml",["Ảnh, video, văn bản"],"File hỏng hoặc rất lớn không làm treo UI",["P6-2","P7-8"],"M","Trung bình"],
-["P7-11","Màn hình khoá","modules/lock/Lock.qml, modules/lock/LockSurface.qml, modules/lock/cards/, pam/password.conf",["Tiến trình riêng để lỗi UI khác không ảnh hưởng","PAM ở thread riêng, xoá mật khẩu khỏi bộ nhớ sau khi dùng","Giữ luật closePreview không mở được khoá thật"],"Review bảo mật đạt; crash, rút màn hình, ngủ/thức đều vẫn khoá",["P5-4","P6-2","P3-6"],"L","Cao"],
-["P7-12","Screensaver","modules/screensaver/Screensaver.qml, shaders/matrix.frag",["Shader ma trận, không bật khi xem video hoặc toàn màn hình"],"Rê chuột thoát ngay; chuyển sang khoá không lộ desktop",["P7-11"],"M","Trung bình"],
-["P7-13","Cài đặt: khung","modules/personalize/Personalize.qml, modules/personalize/PersonalizeSidebar.qml, modules/personalize/PersonalizeHeader.qml, modules/personalize/WinButtons.qml",["Cửa sổ, thanh bên, tìm kiếm, mở thẳng trang bằng IPC"],"Mở được từng trang bằng quantumctl",["P6-2","P1-7"],"M","Thấp"],
-["P7-14","Cài đặt: giao diện","modules/personalize/AppearancePage.qml, modules/personalize/WallpaperPage.qml, modules/personalize/DesktopDockPage.qml, modules/personalize/DisplayPage.qml",["Xem trước trực tiếp; đổi màn hình có tự hoàn tác"],"Cấu hình màn hình sai tự quay lại",["P7-13","P3-3"],"L","Trung bình"],
-["P7-15","Cài đặt: mạng và thiết bị nhập","modules/personalize/WifiPage.qml, modules/personalize/BluetoothPage.qml, modules/personalize/BandwidthPage.qml, modules/personalize/SharingPage.qml, modules/personalize/TrackpadPage.qml, modules/personalize/KeyboardPage.qml, modules/personalize/MousePage.qml, modules/personalize/AccessibilityPage.qml",["Dùng lại phần hiển thị của P6-7"],"Mọi tuỳ chọn lưu và áp dụng",["P7-13","P6-7","P3-12"],"L","Trung bình"],
-["P7-16","Cài đặt: hệ thống","modules/personalize/GeneralPage.qml, modules/personalize/BatteryPage.qml, modules/personalize/DiskPage.qml, modules/personalize/StoragePage.qml, modules/personalize/AboutPage.qml, modules/personalize/DateTimePage.qml, modules/personalize/LanguagePage.qml, modules/personalize/UsersPage.qml, modules/personalize/SoftwareUpdatePage.qml, modules/personalize/BackupPage.qml",["Dữ liệu đã có từ P2-13 và P3-15"],"Đủ trang, không gọi shell",["P7-13","P2-13","P3-15","P3-11"],"L","Thấp"],
-["P7-17","Cài đặt: app và quyền riêng tư","modules/personalize/LockPage.qml, modules/personalize/PrivacyPage.qml, modules/personalize/ScreenTimePage.qml, modules/personalize/NotificationsPage.qml, modules/personalize/SoundsPage.qml, modules/personalize/LoginItemsPage.qml, modules/personalize/AppsPage.qml, modules/personalize/PetPage.qml, modules/personalize/AssistantPage.qml",["Biểu đồ thời gian dùng máy"],"Đủ trang, lưu đúng settings",["P7-13","P2-11","P3-5"],"L","Thấp"],
-["P7-18","Activity Monitor","modules/activitymonitor/ActivityMonitor.qml",["Bảng lớn ảo hoá, sắp xếp, biểu đồ, xác nhận khi kill"],"500 tiến trình cuộn mượt",["P6-2","P2-4","P2-5"],"L","Thấp"],
-["P7-19","Mochi","modules/buddy/Buddy.qml, modules/buddy/BuddyPet.qml, modules/buddy/draw.js, services/BuddyState.qml",["Port hàm vẽ canvas, vùng nhận chuột theo hình"],"Đi quanh màn hình, không chặn click",["P6-1"],"M","Thấp"],
-["P7-20","Giao diện trợ lý","modules/assistant/AssistantPanel.qml, modules/assistant/AssistantView.qml",["Đang tạm tắt trong shell.qml; chỉ làm nếu P4-8 quyết định giữ"],"Hỏi bằng chữ và bằng giọng đều hiện câu trả lời",["P6-2","P4-8"],"M","Thấp"]]],
-["8","App và gỡ Quickshell","Chỉ gỡ khi mọi thứ ở trên đã chạy ổn định.",[
-["P8-1","Chuyển toàn bộ lệnh IPC","config/hypr/variable.lua, config/hypr/hyprlands/snap.lua, config/hypr/hyprlands/minimize.lua, config/hypr/scripts/screenshot-region.sh, apps/store/shell.qml",["Thay qs -c caelestia ipc call bằng quantumctl"],"Tìm trong repo không còn qs ipc ngoài app QML",["P7-5","P7-6","P7-11"],"S","Trung bình"],
-["P8-2","UI Store","apps/store/shell.qml",["Danh sách, chi tiết, ảnh, tiến độ cài"],"Đủ chức năng như QML",["P6-2","P4-1"],"L","Trung bình"],
-["P8-3","UI VPS dashboard","apps/vpsdash/shell.qml",["App lớn nhất: 3.797 dòng. Tách theo từng tab khi bắt đầu"],"Từng tab so với bản QML",["P6-2","P4-3","P4-4"],"L","Cao"],
-["P8-4","UI Quantum Learn","apps/learn/shell.qml, apps/learn/Fig.qml",["Bài học, terminal, hình minh hoạ canvas"],"Tiến độ học cũ được giữ",["P6-2","P4-6"],"L","Trung bình"],
-["P8-5","App 3D: AgentHQ, Agent Office, AgentViz","apps/agenthq/shell.qml, apps/agentoffice/shell.qml, apps/agentviz/shell.qml, apps/agentviz3d/shell.qml",["QtQuick3D không có bản tương đương trực tiếp; thử wgpu hoặc Bevy trên một scene","Có thể giữ 4 app này bằng Quickshell"],"Có quyết định riêng dựa trên bản thử",["P5-5","P4-5"],"L","Cao"],
-["P8-6","Dọn repo và installer","install.sh, README.md, scripts/rebuild-quickshell.sh, shell.qml",["Bỏ quickshell và Qt khỏi danh sách gói nếu không app nào còn dùng","Cập nhật README, giữ tag của bản QML cuối"],"Cài mới trên máy ảo Arch sạch chạy được",["P8-1","P8-2","P8-3","P8-4","P8-5","P7-1","P7-2","P7-3","P7-4","P7-7","P7-9","P7-10","P7-12","P7-14","P7-15","P7-16","P7-17","P7-18","P7-19","P6-3","P6-4","P6-5","P6-8"],"M","Cao"],
-["P8-7","Đo lại và so với gốc","scripts/qs-profile",["Đo theo đúng kịch bản P0-1"],"Bảng trước và sau: RAM, CPU, thời gian khởi động",["P8-6","P0-1"],"S","Thấp"]]]
+["P3-1","Client Hyprland","services/Wm.qml, services/HyprApply.qml, modules/bar/MacBar.qml, modules/overview/Overview.qml",["Nói chuyện thẳng với socket lệnh và socket sự kiện","Kiểm chứng eval của bản Lua chạy được qua socket","Hàm có kiểu cho cael_activate, cael_minimize, cael_toggle_size, cael_refit; kiểm tra địa chỉ cửa sổ trước khi ghép vào Lua"],"Không còn gọi hyprctl trong services/; tự nối lại khi Hyprland reload",["P1-2"],"L","Cao","done"],
+["P3-3","HyprApply","services/HyprApply.qml",["Chuột, touchpad, phím, màn hình, night light, shader màu, thanh tiêu đề","Giữ khoảng chờ gom thay đổi và chờ settings nạp xong"],"Đổi từng tuỳ chọn có hiệu lực ngay và sau khi đăng nhập lại",["P3-1","P1-7"],"L","Trung bình","done"],
+["P3-6","Nguồn và khoá trước khi ngủ","services/Power.qml, scripts/sleep-lock.sh, modules/session/SessionMenu.qml",["Giữ inhibitor kiểu delay của logind bằng zbus","Chỉ nhả sau khi có xác nhận màn hình đã khoá, có thời hạn tối đa","Gộp idle.rs vào daemon"],"Ngủ rồi thức 20 lần, lần nào cũng thấy màn hình khoá trước desktop",["P1-5","P1-6"],"M","Cao","done"],
+["P3-7","Wi-Fi","services/Net.qml, modules/personalize/WifiPage.qml",["iwd qua D-Bus (đổi từ NetworkManager; quantum-helper iwd): quét, kết nối, quên, ngắt","Bỏ parse nmcli; không để mật khẩu lộ trong tham số tiến trình","Giữ chế độ demo"],"Mạng mở, WPA2, WPA3, sai mật khẩu và SSID có dấu đều đúng",["P1-3"],"L","Cao","done"],
+["P3-10","Thao tác file trên desktop","scripts/desktop-files.sh, modules/desktop/Desktop.qml, modules/bar/StackPopup.qml, scripts/open-folder.sh, scripts/dock-stack.sh",["Tạo, đổi tên, sao chép, di chuyển, thùng rác","Không bao giờ ghi đè; giữ luật tin cậy của file .desktop"],"Test phủ trùng tên, symlink, thư mục vào chính nó, .desktop không tin cậy",["P1-2"],"M","Cao","done"],
+["P3-11","Sao lưu","services/Backup.qml, scripts/backup.sh",["Vẫn dùng rsync, daemon lo lịch, khoá và tiến độ"],"Ổ đích chưa mount thì báo lỗi, không tạo thư mục rỗng",["P1-6"],"S","Trung bình","done"],
+["P3-12","Thao tác cần quyền quản trị","modules/personalize/BatteryPage.qml, services/Updates.qml, services/NetPrio.qml, scripts/install-progress.py, scripts/quantum-install",["BatteryPage: bỏ pkexec sh -c ghép đường dẫn, đây là chỗ duy nhất còn mở shell bằng quyền root","Updates: thay bash -c, script và install-progress.py bằng một lệnh con Rust, truyền tên gói bằng tham số","NetPrio: gọi pkexec trực tiếp, đọc mã thoát thay vì cắt __rc= từ text","Không chạy binary trong ~/.local bằng root: file người dùng ghi được thì không an toàn. Phần cần root phải nằm ở thư mục của root","Icons và SharingPage đã truyền tham số cố định, không cần sửa"],"Không còn pkexec sh -c; huỷ hộp thoại mật khẩu được báo rõ; có review bảo mật",["P1-2"],"M","Cao"],
+["P3-13","Quay màn hình, chụp màn hình, OCR","services/ScreenRecord.qml, config/hypr/scripts/screen-record.sh, config/hypr/scripts/screenshot-region.sh, config/hypr/scripts/ocr-region.sh",["Daemon giữ tiến trình quay thay vì hỏi pgrep","Giữ grim, slurp, tesseract"],"Đèn báo quay tắt đúng cả khi trình quay bị crash",["P1-5"],"S","Thấp","done"],
+["P3-14","Hình nền và thumbnail","services/Wallpaper.qml, modules/wallpapers/WallpaperPicker.qml, modules/personalize/WallpaperPage.qml",["Quét thư mục, tạo thumbnail bằng ffmpeg có giới hạn song song"],"Tên file có dấu cách và ký tự lạ vẫn chạy",["P1-6"],"S","Thấp","done"],
+["P3-15","Ngày giờ, ngôn ngữ, quyền riêng tư","modules/personalize/DateTimePage.qml, modules/personalize/LanguagePage.qml, modules/personalize/PrivacyPage.qml, modules/personalize/KeyboardPage.qml, scripts/keybinds.sh",["timedate1 và locale1 qua D-Bus","Đọc danh sách phím tắt từ Hyprland thay vì grep file Lua","Còn lại: thử đổi múi giờ và bật tắt giờ tự động"],"Các trang không còn sh -c",["P3-1"],"M","Thấp","run"],
+["P3-16","Thùng rác trên dock: bỏ vòng kiểm tra 5 giây","modules/bar/TrashButton.qml, rust/crates/quantum-core/src/watch.rs, rust/crates/quantumd/src/modules.rs",["Thêm topic trash vào quantumd, theo dõi thư mục Trash/files bằng inotify (đã có watch.rs)","Thư mục chưa tồn tại thì theo dõi thư mục cha","TrashButton dùng DaemonTopic, bỏ Process và Timer"],"Xoá file thì icon đầy ngay, dọn sạch thì icon rỗng ngay; 0 tiến trình sh trong 60 giây",["P1-3"],"S","Thấp"],
+["P3-17","Các lời gọi hyprctl còn lại","modules/buddy/Buddy.qml, components/window/WindowButtons.qml, components/window/WindowDrag.qml, modules/personalize/DisplayPage.qml, modules/personalize/AboutPage.qml, services/Hypr.qml, rust/crates/quantum-system/src/hypr.rs",["Thêm cursorpos và monitors vào topic hypr","Mướp: hỏi vị trí con trỏ qua Hypr thay vì mở hyprctl 4 lần mỗi giây","Nút cửa sổ dùng Hypr.minimize, Hypr.toggleSize; kiểm tra app Store và Learn có dùng chung component này không"],"Khi chọn nhân vật Mướp, không còn tiến trình hyprctl nào; nút cửa sổ vẫn chạy khi daemon tắt",["P3-1"],"S","Thấp"],
+["P3-18","Gộp iwd vào quantumd","services/Net.qml, rust/src/iwd.rs, rust/crates/quantumd/src/modules.rs",["Chuyển iwd.rs thành module của quantumd, phát sự kiện qua topic net","Mật khẩu chỉ đi qua socket 0600, không ghi log","Giữ chế độ demo và quantum-helper iwd làm đường lùi"],"Không còn tiến trình quantum-helper iwd; thử lại mạng mở, WPA2, WPA3 và sai mật khẩu như P3-7",["P3-7"],"M","Trung bình"]]],
+["4","Backend của Quantum Store","Thay phần Python chạy mỗi khi mở Store. Giao diện vẫn là QML.",[
+["P4-1","Store: catalog, info, AUR, độ phổ biến","rust/crates/quantum-system/src/store.rs, rust/src/store.rs, apps/store/shell.qml",["Giữ nguyên cấu trúc JSON của 4 lệnh catalog, info, aur, popularity","catalog: chạy các lệnh pacman song song, đọc cache AppStream bằng serde","info: pacman -Si chiếm phần lớn thời gian; thử đọc thẳng database đồng bộ","Giữ cache 7 ngày và đổi icon .jxl bằng djxl"],"Kết quả trùng bản Python trên cùng dữ liệu; cài và gỡ vẫn qua polkit; bỏ backend.py",["P0-2"],"M","Trung bình","done"],
+["P4-10","Store: tra gói của file .desktop","apps/store/shell.qml, rust/crates/quantum-system/src/apps.rs",["Thay vòng sh và pacman -Qoq cho từng file bằng quantum-helper store desktop, dùng chung bộ đọc danh sách file của pacman với P2-12","Bỏ các mục flatpak và local như bản cũ; một gói có thể có nhiều file .desktop"],"Bảng gói → .desktop trùng bản cũ; mở Store không còn sinh một pacman cho mỗi file",["P2-12"],"S","Thấp","done"]]]
 ];
 // Kết quả: mã:[loại (m = đã đo, c = từ code), hiện tại, dự đoán, thực tế]. Claude hoặc bạn cập nhật ô thứ 4 khi chuyển xong.
 const R={
@@ -306,7 +227,7 @@ const R={
 "P1-4":["c","Khởi động: autostart.lua và Screensaver.qml; Khi chết: không tự bật lại","Khởi động: systemd; Khi chết: tự bật lại sau vài giây","Sau kill -9: sống lại sau khoảng 1 giây; Biến môi trường: đủ, khớp phiên; Khởi động lại máy rồi đăng nhập: tự chạy đúng 1 bản; Đăng xuất rồi đăng nhập lại: chưa thử"],
 "P1-5":["m","Thời gian mỗi lần gọi: 15,8 ms; RAM mỗi lần gọi: 62 MB","Thời gian mỗi lần gọi: 1–3 ms; RAM mỗi lần gọi: dưới 5 MB","Gọi daemon, thời gian: 0,5 ms; Gọi daemon, RAM (RSS): 2,5 MB; Chuyển tiếp sang qs ipc, thời gian: 15,7–16,8 ms (qs trực tiếp: 16,2–17,4 ms); Phím tắt và script: vẫn gọi qs ipc"],
 "P1-6":["c","Code: 446 dòng QML; idle.rs đọc lại file: mỗi 2 giây","Code: có kiểu và test; Nhận thay đổi: ngay, bằng inotify","Rust: settings.rs và watch.rs, có test so giá trị mặc định với Settings.qml; idle khi không đổi gì: thức dậy 0 lần trong 20 giây; idle khi file đổi: nhận trong 1 giây; Đọc và ghi bản sao settings.json thật: 198 khoá giữ nguyên; QML vẫn là bên ghi file: P1-7 sẽ chuyển"],
-"P1-7":["c","Bên ghi settings.json: QML","Bên ghi settings.json: chỉ daemon; API QML: giữ nguyên","Bên ghi settings.json: chỉ daemon (QML không còn FileView ghi file); API giữ nguyên. Phía daemon (phiên thử, quantumd build 16:38): set, setPath, setMany, setPinned, setUsage, get ghi và đọc đúng; sửa tay lockAfter 42 → 77 được daemon nhận gần như ngay. Shell thật: CHƯA ĐẠT. quantumd đang cài (~/.local/lib/quantum, 17:18) chưa có topic settings: shell báo «no existe el tema settings», QML dùng mặc định (khoá sau 15 phút) trong khi file lưu 60 phút. Cần cài bản build mới rồi bấm thử lại; undo và các trang Cài đặt chưa bấm thử"],
+"P1-7":["c","Bên ghi settings.json: QML","Bên ghi settings.json: chỉ daemon; API QML: giữ nguyên","Bên ghi settings.json: chỉ daemon (QML không còn FileView ghi file); API giữ nguyên. Phía daemon (phiên thử, quantumd build 16:38): set, setPath, setMany, setPinned, setUsage, get ghi và đọc đúng; sửa tay lockAfter 42 → 77 được daemon nhận gần như ngay. Shell thật (02/01/2027, bản build mới): shell ghi qua daemon, file đổi đúng; sửa tay (ghi đè và rename) tới Hyprland sau khoảng 0,23 giây; set, setPath, setMany, setUi, setStacks ghi đúng, giữ khoá lạ; khởi động lại quantumd không đổi file và shell nối lại được; 119 đường dẫn set/setPath trong QML đều có giá trị mặc định. Người dùng đã thử các trang Cài đặt: giá trị được giữ đúng; đã thêm nút «Deshacer cambios» gọi undo(), thử qua qs ipc: trả lại đúng, không đụng tới app ghim"],
 "P1-8":["c","Code: 126 dòng QML","Màu: dùng chung cho QML và Rust","Màu: Rust (quantum-core/theme.rs) trùng từng giá trị của Theme.qml ở 6 kịch bản (sáng/tối, có/không colors.json, có/không vidrio, acento khác); đối chiếu với Qt trong tools/theme-ref; daemon phát topic theme; Theme.qml chưa đổi"],
 "P1-9":["c","Bảng dịch: 3.029 dòng JS; Đọc được từ: chỉ QML","Bảng dịch: 1 file JSON; Đọc được từ: QML và Rust; Khoá thiếu: test báo","Bảng dịch: i18n/strings.json, 1.511 khoá mỗi ngôn ngữ, khớp nhau; QML đọc qua FileView (đã chạy trong shell thật), Rust qua quantum-core/i18n.rs; test báo khoá thiếu: qua"],
 "P2-1":["c","Chu kỳ đọc /proc: 1,5 giây; Nơi parse: luồng UI, bằng JS","Nơi parse: Rust; QML: chỉ nhận số","Nơi parse: quantumd; FileView đã bỏ: 6; Số liệu: khớp bản cũ khi chạy song song"],
@@ -322,73 +243,30 @@ const R={
 "P2-11":["m", "Chu kỳ đếm: 10 giây (6 lần mỗi phút); Chu kỳ ghi file: 60 giây", "Cách đếm: theo sự kiện; Sai số: khoảng 1 giây", "ScreenTime.qml thật (QML headless, Toplevel và khoá giả): đếm đúng tới 1 giây; tắt Privacy không đếm; tramo trước khoá được tính, khoá không đếm; mutant bỏ tramo trước khoá bị bắt"],
 "P2-12":["m", "Tra gói .desktop: 1 sh + 1 pacman cho mỗi file: 1.264 ms, 175 tiến trình; kiểm tra icon: 7 pacman -Q + sh: 82 ms, 8 tiến trình", "Nơi tìm: ngoài luồng UI; Thời gian tìm: dưới 5 ms", "Tra gói: 8 ms, 0 tiến trình con. Icon: 0,5 ms, 0 tiến trình. Tìm kiếm qua socket: 1,76 ms (JS cũ trong QML 0,04 ms). Calc qua socket: 0,06 ms (JS cũ 0,001 ms)"],
 "P2-13":["m", "Ổ đĩa: 2 tiến trình, 17,6 ms; Giới thiệu: 34 tiến trình, 104 ms; Pin: 16 tiến trình, 13 ms; Người dùng: 6 tiến trình, 4 ms; Dung lượng: 54 tiến trình, 417 ms", "Trang dùng sh: 0", "Gọi daemon: Giới thiệu 82 ms, 1 tiến trình; Ổ đĩa 2,8 ms, 1 tiến trình; Pin 6,9 ms, 0; Người dùng 0,1 ms, 0; Ứng dụng 8 ms, 0; Dung lượng 425 ms, 8 tiến trình (du, tương đương)"],
-"P3-1":["m","Thời gian mỗi lệnh: 2,4–3,2 ms; Tiến trình mỗi lệnh: 1","Thời gian mỗi lệnh: dưới 1 ms; Tiến trình mỗi lệnh: 0"],
-"P3-2":["c","Code: 275 dòng QML","Logic nhóm: có test; Hình xem trước: vẫn ở QML"],
-"P3-3":["c","Code: 318 dòng QML; Chỗ gọi tiến trình: 8","Giá trị gửi đi: có kiểu và được kiểm tra"],
-"P3-4":["m","brightnessctl: 0,8 ms mỗi lần","Tốc độ: gần như cũ; Mục đích: gom về daemon"],
-"P3-5":["c","Tiến trình mỗi âm: 1","Tiến trình mỗi âm: 0–1; Khác biệt: khó nhận ra"],
-"P3-6":["c","Chờ trước khi ngủ: cố định 0,8 giây; Xác nhận đã khoá: không; RAM: 0,7 MB","Chờ trước khi ngủ: tới khi đã khoá; Xác nhận đã khoá: có"],
-"P3-7":["m","Chu kỳ gọi nmcli: 10 giây khi mở; Thời gian mỗi lần: 10,4 ms; Mật khẩu: có thể nằm trong tham số lệnh","Cập nhật: theo sự kiện D-Bus; Mật khẩu: không nằm trong tham số"],
-"P3-8":["c","Nguồn: Quickshell.Bluetooth; Quét lại: sau 300 ms","Tốc độ: như cũ; Mục đích: để bỏ Quickshell"],
-"P3-9":["m","cliphist list: 5,9 ms","Tốc độ: như cũ khi còn dùng cliphist"],
-"P3-10":["c","Code: 60 dòng Bash; Test: không có","Test: trùng tên và symlink"],
-"P3-11":["c","Lịch kiểm tra: mỗi giờ; Tiến độ: không có","Thời gian sao lưu: như cũ; Tiến độ: có"],
-"P3-12":["c","Lệnh quản trị: ghép trong QML","Lệnh quản trị: danh sách cố định; Tham số: được kiểm tra"],
-"P3-13":["m","Chu kỳ pgrep: 3 giây, 1 giây khi quay; Thời gian mỗi lần: 8 ms; CPU nền: khoảng 0,27%","Tiến trình con: 0; CPU nền: gần 0"],
-"P3-14":["c","Tìm ảnh và tạo thumbnail: lần lượt","Tạo thumbnail: song song"],
-"P3-15":["m","timedatectl: 4,7 ms; keybinds.sh: 3,1 ms; Phím tắt lấy từ: cắt text file Lua","Ngày giờ: qua D-Bus; Phím tắt lấy từ: Hyprland"],
-"P4-1":["c","Code: 423 dòng Python","Mở app: nhanh hơn; Cài gói: như cũ"],
-"P4-2":["c","Tài liệu giao thức: chưa có","Tài liệu giao thức: có, kèm dữ liệu mẫu"],
-"P4-3":["c","Code: 2.588 dòng Python; RAM: chưa đo","RAM: ít hơn, mức cụ thể đo sau"],
-"P4-4":["c","Code: 872 dòng Python","In nhiều chữ: mượt hơn"],
-"P4-5":["c","Code riêng: 213 dòng Python","Code riêng: 0 dòng, dùng chung bộ đọc agenthq"],
-"P4-6":["c","Code: 546 dòng Node","Lợi ích: thấp; Lựa chọn: có thể giữ Node"],
-"P4-7":["c","Code: 1.265 dòng Node và Python","Node: bỏ được; Bảo mật: có test"],
-"P4-8":["c","Code: 1.345 dòng Python; Trạng thái: đang tắt","RAM: giảm ít, vì chủ yếu do model"],
-"P4-9":["c","Code: 1.347 dòng Python; Cách dùng: chạy tay","Lợi ích: thấp"],
-"P5-1":["c","Code UI: 22.768 dòng","Kết quả: bảng so sánh, còn 2 ứng viên"],
-"P5-2":["c","Code: 585 dòng QML; RAM riêng của bar: chưa đo","RAM của bar: 40–100 MB; Độ chắc chắn: thấp, cần đo"],
-"P5-3":["c","Cách làm: ShaderEffect và ScreencopyView","Độ mượt: có thể kém QML"],
-"P5-4":["c","Cách làm: WlSessionLock và PamContext","Khả năng làm được: có; Rủi ro chính: bộ gõ"],
-"P5-5":["c","Số liệu: chưa có","Kết quả: chọn A, B hoặc C"],
-"P6-1":["c","Code: 336 dòng QML","Dự kiến: mức RAM nền chốt sau P5-2"],
-"P6-2":["c","Code: 941 dòng QML","Dự kiến: nhiều dòng hơn QML"],
-"P6-3":["c","Code: 137 dòng QML","Hiệu năng: tương đương"],
-"P6-4":["c","Code: 393 dòng QML","Dự kiến: tương đương; tự viết server thông báo"],
-"P6-5":["c","Code: 389 dòng QML","Hiệu năng: tương đương"],
-"P6-6":["c","Code: 870 dòng QML","Dự kiến: mở nhanh tương đương hoặc hơn"],
-"P6-7":["c","Code: 1.144 dòng QML","Hiệu năng: tương đương"],
-"P6-8":["c","Code: 742 dòng QML","Hiệu năng: tương đương"],
-"P7-1":["c","Code: 934 dòng QML","Dự kiến: theo số đo của P5-2"],
-"P7-2":["c","Code: 71 dòng QML; Giao thức tray: Quickshell lo","Code: nhiều hơn hẳn; Giao thức tray: phải tự làm"],
-"P7-3":["c","Code: 981 dòng QML","Hiệu năng: tương đương"],
-"P7-4":["c","Code: 1.574 dòng QML","Hiệu năng: tương đương; Rủi ro: kéo thả dễ lỗi"],
-"P7-5":["c","Code: 235 dòng QML; Shader: 2","Shader: dùng lại được, cần chuyển định dạng"],
-"P7-6":["c","Code: 1.124 dòng QML","RAM texture tương đương"],
-"P7-7":["c","Code: 764 dòng QML","Hiệu năng: tương đương"],
-"P7-8":["c","Code: 425 dòng QML và shader","CPU: tương đương nếu giải mã phần cứng chạy được"],
-"P7-9":["c","Code: 927 dòng QML/JS","Hiệu năng: tương đương"],
-"P7-10":["c","Code: 286 dòng QML","Hiệu năng: tương đương"],
-"P7-11":["c","Code: 1.076 dòng; Tiến trình: chung với cả shell","Tiến trình: riêng; Khi shell crash: vẫn khoá"],
-"P7-12":["c","Code: 283 dòng QML và shader","Hiệu năng: tương đương"],
-"P7-13":["c","Code: 485 dòng QML","Hiệu năng: tương đương"],
-"P7-14":["c","Code: 932 dòng QML","Hiệu năng: tương đương"],
-"P7-15":["c","Code: 1.281 dòng QML","Hiệu năng: tương đương"],
-"P7-16":["c","Code: 1.289 dòng QML","Hiệu năng: tương đương"],
-"P7-17":["c","Code: 1.063 dòng QML","Hiệu năng: tương đương"],
-"P7-18":["c","Code: 1.081 dòng QML","Dự kiến: cuộn bảng lớn mượt hơn"],
-"P7-19":["c","Code: 1.258 dòng QML/JS","Dự kiến: vẽ ít tốn CPU hơn; chưa đo"],
-"P7-20":["c","Code: 352 dòng QML; Trạng thái: đang tắt","Hiệu năng: tương đương"],
-"P8-1":["m","Thời gian mỗi phím tắt: 15,8 ms","Thời gian mỗi phím tắt: 1–3 ms"],
-"P8-2":["c","Code: 1.602 dòng QML","Hiệu năng: tương đương"],
-"P8-3":["c","Code: 3.797 dòng QML","Dự kiến: tương đương; tốn công nhất"],
-"P8-4":["c","Code: 2.846 dòng QML","Hiệu năng: tương đương"],
-"P8-5":["c","Code: 5.496 dòng QML; Scene View3D: 2","Độ khó: cao; Lựa chọn: có thể giữ Quickshell"],
-"P8-6":["c","Gói cần có: quickshell và Qt","Gói cần có: bỏ được nếu không giữ app QML nào"],
-"P8-7":["m","RAM (PSS): 612 MB; CPU của qs: 1,5%; CPU tiến trình con: 0,7%","Dự đoán: làm lại sau P5-2"]
+"P3-1":["m","Thời gian mỗi lệnh: 2,4–3,2 ms; Tiến trình mỗi lệnh: 1","Thời gian mỗi lệnh: dưới 1 ms; Tiến trình mỗi lệnh: 0","Đo bằng quantumd build mới trên socket thử, 100 lệnh: trung vị 0,04 ms, p95 0,12 ms (hyprctl cùng lần đo: 3,1 ms, p95 3,8 ms); 0 tiến trình. Đã cài bản build mới (13:33 ngày 02/01/2027), quantumd đang chạy trả lời được topic hypr; shell thật: người dùng đã thử menu thanh bar, dock, Night Light, cỡ con trỏ và hyprctl reload, tất cả bình thường. Socket sự kiện vẫn do Quickshell.Hyprland nghe"],
+"P3-3":["c","Code: 318 dòng QML; Chỗ gọi tiến trình: 8","Giá trị gửi đi: có kiểu và được kiểm tra","quantumd dựng Lua và shader từ giá trị có kiểu, HyprApply.qml không còn Lua. Đã thử trên shell thật: tốc độ chuột, tốc độ lặp phím, độ sáng (shader), viền cửa sổ đổi và trả lại đúng. Người dùng đã thử trackpad, tỉ lệ màn hình, thanh tiêu đề và đăng nhập lại: đạt"],
+"P3-6":["c","Chờ trước khi ngủ: cố định 0,8 giây; Xác nhận đã khoá: không; RAM: 0,7 MB","Chờ trước khi ngủ: tới khi đã khoá; Xác nhận đã khoá: có","quantumd giữ inhibitor delay, chỉ nhả khi lock isSecure trả true (tối đa 4 giây); idle.rs chạy trong quantumd. Người dùng đã thử suspend rồi thức: đạt"],
+"P3-7":["m","Chu kỳ gọi nmcli: 10 giây khi mở; Thời gian mỗi lần: 10,4 ms; Mật khẩu: có thể nằm trong tham số lệnh","Cập nhật: theo sự kiện D-Bus; Mật khẩu: không nằm trong tham số","Đã dùng iwd qua D-Bus, không còn nmcli, mật khẩu đi qua stdin; đọc trạng thái và danh sách mạng chạy đúng. Người dùng đã thử mạng mở, WPA2, WPA3, sai mật khẩu và SSID có dấu: đạt"],
+"P3-10":["c","Code: 60 dòng Bash; Test: không có","Test: trùng tên và symlink","quantum-helper files thay desktop-files.sh; so với bản Bash trên cùng dữ liệu mẫu: cây file, stdout, mã thoát và stderr giống nhau; có test trùng tên, symlink, thư mục vào chính nó, copy lỗi, .desktop không tin cậy. Thùng rác vẫn dùng gio trash. Thử trên thư mục Desktop thật (chạy đúng lệnh mà desktop gọi, không bấm chuột): 10/10 đạt, gồm di chuyển từ ổ khác"],
+"P3-11":["c","Lịch kiểm tra: mỗi giờ; Tiến độ: không có","Thời gian sao lưu: như cũ; Tiến độ: có","quantumd chạy rsync, giữ khoá, lịch mỗi giờ và báo phần trăm; đích không tồn tại hoặc mount point trong fstab chưa mount thì báo lỗi, không tạo thư mục. Thử bằng quantumd riêng với thư mục giả: đạt; sao lưu thật thư mục nhà 20 GB: không lỗi; lần hai chỉ tốn thêm 201 MB nhờ hard link (thử trên cùng ổ, chưa thử ổ ngoài); chưa nhìn thấy phần trăm giữa chừng trên giao diện"],
+"P3-12":["c","Chỗ mở shell bằng quyền root: 1 (BatteryPage); Cập nhật gói: bash, script và 179 dòng Python","Chỗ mở shell bằng quyền root: 0; Cập nhật gói: một lệnh con Rust, tham số được kiểm tra"],
+"P3-13":["m","Chu kỳ pgrep: 3 giây, 1 giây khi quay; Thời gian mỗi lần: 8 ms; CPU nền: khoảng 0,27%","Tiến trình con: 0; CPU nền: gần 0","quantumd theo dõi pid của trình quay bằng inotify và pidfd; khi daemon chạy không còn pgrep định kỳ. Thử bằng trình quay giả: đèn bật sau khoảng 1 ms, tắt sau khoảng 1 ms khi bị kill -9. Quay thật: đèn hiện trên thanh bar, video 1920x1200 có tiếng, dừng sau 93 ms; kill -9 thì tắt sau 15 ms. CPU dò trạng thái khi rảnh: 0,22% → 0,003% một lõi"],
+"P3-14":["c","Tìm ảnh và tạo thumbnail: lần lượt","Tạo thumbnail: song song","quantum-helper quét thư mục và chạy ffmpeg song song (tối đa 4); test tên có dấu cách, dấu nháy, %, xuống dòng và video ngắn hơn 3 giây (bản cũ không ra ảnh). Trang Hình nền đã kiểm tra bằng ảnh chụp"],
+"P3-15":["m","timedatectl: 4,7 ms; keybinds.sh: 3,1 ms; Phím tắt lấy từ: cắt text file Lua","Ngày giờ: qua D-Bus; Phím tắt lấy từ: Hyprland","timedate1/locale1 qua D-Bus, quyền riêng tư và phím tắt qua quantum-helper; không còn sh -c. Đã thêm mô tả cho phím tắt trong variable.lua; 5 trang đã kiểm tra bằng ảnh chụp. Chưa thử đổi múi giờ và bật tắt giờ tự động (cần nhập mật khẩu)"],
+"P3-16":["m","Tiến trình sh: 12 mỗi phút, chạy suốt phiên; Thời gian mỗi lần: 1,1 ms; Độ trễ: tới 5 giây","Tiến trình con: 0; Độ trễ: gần như ngay"],
+"P3-17":["m","hyprctl cursorpos: 240 tiến trình mỗi phút khi chọn Mướp; Mỗi lần: 2,9 ms, CPU 2,6 ms (khoảng 1% một nhân)","Tiến trình con: 0; Mỗi lần: dưới 0,2 ms"],
+"P3-18":["m","Tiến trình riêng: 1, chạy suốt phiên; RAM (PSS): 5,0 MB","Tiến trình riêng: 0; RAM: giảm khoảng 3–4 MB"],
+"P4-1":["m","catalog, có cache: 307 ms, RAM 62 MB; catalog, chưa có cache: 2,5 giây; info: 207 ms (riêng pacman -Si 136 ms, Python khoảng 46 ms); Code: 423 dòng Python","catalog, có cache: khoảng 150–200 ms; info: khoảng 140 ms, thấp hơn nếu đọc thẳng database; catalog, chưa có cache: gần như cũ, chủ yếu là djxl","Đã xoá backend.py (423 dòng); So với bản Python: catalog trùng ở 3 ngôn ngữ (15.704 gói, 1.269 app), info trùng 70/71 gói, gói còn lại do AUR hết giờ ở cả hai bản, tìm AUR trùng 4/4 truy vấn; RAM khi phải đọc lại AppStream: 152 MB, chỉ xảy ra sau khi dữ liệu AppStream hoặc ngôn ngữ đổi; Giao diện Store chạy thử không hiện cửa sổ: nạp danh sách, xem chi tiết và tìm AUR đúng; Cài và gỡ gói: không đổi code, chưa thử lại"],
+"P4-10":["m","Thời gian: 1.131 ms mỗi lần mở Store và sau mỗi lần cài hoặc gỡ; Tiến trình: 1 pacman cho mỗi file","Thời gian: khoảng 12 ms (đã đo quantumctl call info apps); Tiến trình: 1","Tiến trình pacman: 0; Kết quả: trùng bản cũ (39 gói); File .desktop ghi đè trong thư mục nhà không làm mất liên kết với gói, có test"]
 };
 // Số đo trước và sau: mã:[[tên, trước, sau, đơn vị]]. Càng thấp càng tốt; chênh dưới 5% coi là như cũ. Thêm true ở cuối nếu càng cao càng tốt.
 const M={
+"P4-1":[["catalog, có cache",337,166,"ms"],["catalog, sau khi đổi ngôn ngữ",1122,194,"ms"],["catalog, chưa có cache và icon",2234,1257,"ms"],["info một gói đã cài",203,132,"ms"],["catalog, có cache, RAM",56,15,"MB"]],
+"P4-10":[["tra gói của các file .desktop",1291,11.9,"ms"]],
+"P3-14":[["Tạo thumbnail 8 video 1080p",1.96,1,"s"]],
+"P3-15":[["Đọc ngày giờ",2.7,2.3,"ms"],["Đọc phím tắt",2.7,1.3,"ms"]],
+"P3-13":[["CPU dò trạng thái khi rảnh (một lõi)",0.22,0.003,"%"]],
+"P3-1":[["thời gian mỗi lệnh (trung vị, socket thử)",3.1,0.04,"ms"]],
 "P2-1":[["CPU của qs trong 24 giây",30.3,21.6,"ms"]],
 "P2-7":[["statusline, thời gian mỗi lần",14.7,0.5,"ms"]],
 "P2-8":[["weather, lần có cache",1357,0.3,"ms"]],
@@ -415,16 +293,12 @@ const V={
 const E={
 "P0-0":[3,"Nhanh hơn, ít RAM hơn","better","agenthq nhanh gấp 2,2 lần, bớt 77% RAM; activity bớt 53% RAM"],
 "P0-1":["n","Đo để biết nên tối ưu chỗ nào"],"P0-2":["n","Dễ mở rộng","better","Code dùng chung nằm ở quantum-core, clippy sạch"],"P0-3":[3,"Bắt lỗi trước khi chạy","better","Đã bắt được 1 lỗi panic trong activity và 1 chỗ xếp model khác Python"],"P0-4":[3,"Hết cảnh âm thầm chạy bản dự phòng","better","Mọi chỗ gọi qua scripts/rust-run.sh; phải lùi về Python thì có ghi journal"],"P0-5":["n","Giữ chất lượng","same","Hiệu năng không đổi (đây là việc nền). CI pass trên PR #24; chưa có lỗi nào được CI bắt được"],"P0-6":[2,"Bớt code trùng","better","Bớt 1.370 dòng Python; RAM/CPU chưa đo"],
-"P1-1":["n","Nền cho các service","better","Một định dạng có phiên bản và test"],"P1-2":["n","Tốn thêm 10–20 MB, đổi lấy lợi ích ở giai đoạn 2 và 3","better","Nhẹ hơn dự đoán; RAM sẽ tăng khi thêm module"],"P1-3":[2,"Bớt code lặp trong QML","better","Đo: kill -9 không làm khựng UI, nối lại sau 5 s; ClaudeUsage, SysInfo, AgentHQ đã dùng chung. Daemon tắt quá 10 giây thì có thông báo; khởi động lại nhanh thì không báo"],"P1-4":[3,"Tự sống lại khi chết"],"P1-5":[3,"Phím tắt phản hồi nhanh hơn khoảng 5–15 lần","same","Target còn ở QML vẫn đi qua qs ipc nên không nhanh hơn; chỉ lời gọi tới daemon nhanh. Lợi ích đến khi các target chuyển vào daemon"],"P1-6":[2,"An toàn dữ liệu, bỏ vòng đọc 2 giây","better","Hết vòng đọc 2 giây; giữ nguyên khoá lạ; phần ghi từ Rust chưa được dùng cho tới P1-7"],"P1-7":[1,"Người dùng không thấy khác; rủi ro cao","same","Người dùng không thấy khác. Rủi ro: khi quantumd chết, đổi ajuste không lưu được (chỉ có cảnh báo trong log) và HyprApply/Apps/Desktop chờ Settings.loaded"],"P1-8":[1,"Chỉ cần cho UI Rust","same","Chưa có UI Rust nào dùng palette; QML vẫn tính màu như cũ"],"P1-9":[2,"Bắt được khoá dịch thiếu","better","Test báo khoá thiếu. Phát hiện: «Escritorio» trùng khoá trong JS: đã chọn «Màn hình» cho workspace, tách «PC de escritorio» → «Máy để bàn» cho loại máy; «Hay » đã dịch: «Có » / «There are »"],
+"P1-1":["n","Nền cho các service","better","Một định dạng có phiên bản và test"],"P1-2":["n","Tốn thêm 10–20 MB, đổi lấy lợi ích ở giai đoạn 2 và 3","better","Nhẹ hơn dự đoán; RAM sẽ tăng khi thêm module"],"P1-3":[2,"Bớt code lặp trong QML","better","Đo: kill -9 không làm khựng UI, nối lại sau 5 s; ClaudeUsage, SysInfo, AgentHQ đã dùng chung. Daemon tắt quá 10 giây thì có thông báo; khởi động lại nhanh thì không báo"],"P1-4":[3,"Tự sống lại khi chết"],"P1-5":[3,"Phím tắt phản hồi nhanh hơn khoảng 5–15 lần","same","Target còn ở QML vẫn đi qua qs ipc nên không nhanh hơn; chỉ lời gọi tới daemon nhanh. Lợi ích đến khi các target chuyển vào daemon"],"P1-6":[2,"An toàn dữ liệu, bỏ vòng đọc 2 giây","better","Hết vòng đọc 2 giây; giữ nguyên khoá lạ; phần ghi từ Rust chưa được dùng cho tới P1-7"],"P1-7":[1,"Người dùng không thấy khác; rủi ro cao","same","Người dùng không thấy khác. Khi quantumd chết, thay đổi được giữ trong hàng đợi và ghi khi nối lại (mất nếu shell khởi động lại trong lúc đó); HyprApply/Apps/Desktop vẫn chờ Settings.loaded"],"P1-8":[1,"Chỉ cần cho UI Rust","same","Chưa có UI Rust nào dùng palette; QML vẫn tính màu như cũ"],"P1-9":[2,"Bắt được khoá dịch thiếu","better","Test báo khoá thiếu. Phát hiện: «Escritorio» trùng khoá trong JS: đã chọn «Màn hình» cho workspace, tách «PC de escritorio» → «Máy để bàn» cho loại máy; «Hay » đã dịch: «Có » / «There are »"],
 "P2-1":[2,"Bớt việc cho luồng UI","better","CPU của qs cho phần này giảm khoảng 29%, đo một lần"],"P2-2":[3,"Bỏ 40 tiến trình mỗi phút khi mở panel","better","Shell thật: 0 tiến trình sh cho cảm biến và GPU trong 25 giây; trước đây 1 mỗi 1,5 giây"],"P2-3":[3,"CPU mỗi lần giảm khoảng 3–8 lần","better","Shell thật: không còn tiến trình top hay df; danh sách tiến trình và app lấy từ daemon, khớp top"],"P2-4":[2,"Bớt một tiến trình","better","Không còn tiến trình riêng; daemon thêm 4,3 MB RAM khi mở, CPU quantumd khoảng 0,6%"],"P2-5":[2,"Bỏ Python chạy mỗi 15 giây","better","Không còn tiến trình Python; kết quả list và map trùng bản Python"],"P2-6":[3,"Chỉ đọc phần mới thay vì đọc lại hết","better","Không còn tiến trình riêng; mỗi lần xem lại khoảng 4 ms"],"P2-7":[3,"Nhanh hơn khoảng 4 lần mỗi lần gọi","better","Nhanh hơn khoảng 30 lần (14,7 ms → 0,5 ms, bản release); output trùng bản Python"],"P2-8":[2,"Ít lỗi hơn; tốc độ do mạng","better","Lần có cache: 0,3 ms thay vì 1,36 s và khoảng 76 tiến trình; lần đầu vẫn do mạng"],"P2-9":[3,"Báo lỗi ngay thay vì chờ tới 30 giây","better","Không còn tiến trình mỗi 30 giây; khi restart, sự kiện đến sau khoảng 0,5 s; Health.qml thật báo đúng 2 thông báo"],"P2-10":[2,"Bỏ kiểm tra mỗi phút","better","Bỏ tiến trình cat mỗi 60 giây (0 tiến trình con trong 60 giây); thời gian checkupdates như cũ"],"P2-11":[2,"Số liệu chính xác hơn","better","Đếm đúng tới 1 giây; đánh thức timer từ 6 lần mỗi phút xuống 1 lần mỗi phút; ghi file khi đang bật Privacy"],"P2-12":[2,"Tra gói không còn tốn 175 tiến trình","better","Tra gói 1.264 ms → 8 ms, 0 tiến trình con; icon 82 ms → 0,5 ms, 0 tiến trình. Tìm kiếm và calc đã chuyển sang Rust nhưng không nhanh hơn: đi qua socket chậm hơn JS chạy trong QML (1,76 ms so với 0,04 ms). Thứ tự kết quả khớp bản JS trên 25 truy vấn; kết quả calc khớp 78/78 biểu thức"],"P2-13":[1,"Chỉ chạy khi mở trang","better","Ít tiến trình hơn khi mở trang (Giới thiệu 34 → 1, Pin 16 → 0, Người dùng 6 → 0, Ổ đĩa 2 → 1); Dung lượng về thời gian vẫn như cũ"],
-"P3-1":[3,"Mỗi lệnh nhanh hơn, không mở tiến trình"],"P3-2":[1,"Rủi ro cao, lợi ích nhỏ"],"P3-3":[2,"Kiểm tra giá trị trước khi gửi"],"P3-4":[1,"brightnessctl đã đủ nhanh"],"P3-5":[1,"Không nghe ra khác biệt"],"P3-6":[3,"An toàn: khoá xong mới ngủ"],"P3-7":[3,"Mật khẩu không lộ, bỏ cắt text nmcli"],"P3-8":[1,"Chỉ cần khi bỏ Quickshell"],"P3-9":[1,"Vẫn dùng cliphist"],"P3-10":[2,"Có test, khó mất file"],"P3-11":[2,"Có tiến độ; thời gian như cũ"],"P3-12":[3,"An toàn hơn khi chạy quyền quản trị"],"P3-13":[3,"Bỏ khoảng 0,27% CPU chạy nền liên tục"],"P3-14":[2,"Tạo ảnh thu nhỏ song song"],"P3-15":[2,"Bớt cắt text dễ sai"],
-"P4-1":[2,"Mở nhanh hơn; cài gói như cũ"],"P4-2":["n","Chuẩn bị cho P4-3"],"P4-3":["q","Chưa đo collector hiện tại"],"P4-4":[2,"In nhiều chữ mượt hơn"],"P4-5":[2,"Dùng chung bộ đọc"],"P4-6":[1,"Node đang đủ tốt"],"P4-7":[2,"Test bảo mật rõ hơn"],"P4-8":[1,"RAM nằm ở model"],"P4-9":[1,"Ít khi chạy"],
-"P5-1":["n","Chọn ứng viên"],"P5-2":["q","Quyết định cả giai đoạn 6 đến 8"],"P5-3":["q","Có thể kém mượt hơn QML"],"P5-4":["q","Phụ thuộc hỗ trợ bộ gõ"],"P5-5":["n","Ra quyết định"],
-"P6-1":["q","RAM nền chờ P5-2"],"P6-2":[0,"Nhiều code hơn QML"],"P6-3":[1,""],"P6-4":[1,"Phải tự viết server thông báo"],"P6-5":[1,""],"P6-6":[1,""],"P6-7":[1,""],"P6-8":[1,""],
-"P7-1":["q","Chờ số đo P5-2"],"P7-2":[0,"Phải tự làm phần Quickshell đang lo"],"P7-3":[1,""],"P7-4":[0,"Kéo thả dễ phát sinh lỗi"],"P7-5":["q","Chờ P5-3"],"P7-6":["q","Phụ thuộc cách chụp cửa sổ"],"P7-7":[1,""],"P7-8":["q","Phụ thuộc giải mã phần cứng"],"P7-9":[1,""],"P7-10":[1,""],"P7-11":[3,"An toàn: shell crash vẫn khoá"],"P7-12":[1,""],"P7-13":[1,""],"P7-14":[1,""],"P7-15":[1,""],"P7-16":[1,""],"P7-17":[1,""],"P7-18":[2,"Bảng nhiều dòng mượt hơn"],"P7-19":["q","Chưa đo mức vẽ hiện tại"],"P7-20":[1,""],
-"P8-1":[3,"Như P1-5"],"P8-2":[1,""],"P8-3":[1,"Tốn công nhất"],"P8-4":[1,""],"P8-5":[0,"Không có bản thay QtQuick3D trực tiếp"],"P8-6":["q","Chỉ lợi nếu bỏ hẳn được Qt"],"P8-7":["n","Đo để kết luận"]
+"P3-1":[3,"Mỗi lệnh nhanh hơn, không mở tiến trình","better","Trên socket thử: 3,1 → 0,04 ms mỗi lệnh, không mở tiến trình; thao tác trên shell thật bình thường"],"P3-3":[2,"Kiểm tra giá trị trước khi gửi","better","Giá trị có kiểu và được kiểm tra; các tuỳ chọn có hiệu lực như cũ"],"P3-6":[3,"An toàn: khoá xong mới ngủ","better","Chỉ ngủ sau khi màn hình xác nhận đã khoá (tối đa 4 giây)"],"P3-7":[3,"Mật khẩu không lộ, bỏ cắt text nmcli","better","Mật khẩu không nằm trong tham số lệnh, cập nhật theo sự kiện D-Bus"],"P3-10":[2,"Có test, khó mất file","better","Có test; không ghi đè, không để bản copy dở"],"P3-11":[2,"Có tiến độ; thời gian như cũ","better","Có tiến độ; ổ trong fstab chưa mount thì báo lỗi. Không đo so sánh thời gian"],"P3-12":[2,"Bỏ shell chạy bằng root; không nhanh hơn"],"P3-13":[3,"Bỏ khoảng 0,27% CPU chạy nền liên tục","better","Không còn dò định kỳ; đèn bật tắt gần như ngay, tắt đúng khi trình quay bị kill"],"P3-14":[2,"Tạo ảnh thu nhỏ song song","better","Nhanh gấp đôi, chịu được video ngắn và tên file lạ"],"P3-15":[2,"Bớt cắt text dễ sai"],"P3-16":[2,"Vòng kiểm tra duy nhất còn mở tiến trình khi shell rảnh"],"P3-17":[3,"Bỏ 4 tiến trình mỗi giây khi dùng Mướp"],"P3-18":[2,"Bớt một tiến trình thường trực"],
+"P4-1":[2,"Bỏ thời gian khởi động Python; pacman vẫn chiếm phần lớn","better","Nhanh hơn khoảng 1,5–2 lần khi có cache; phần còn lại là thời gian của chính pacman"],"P4-10":[3,"Nhanh hơn khoảng 90 lần, phần Rust đã có sẵn","better","Nhanh hơn khoảng 100 lần, không còn mở pacman cho từng file"]
 };
-const C={0:"Nên làm trước, chi phí thấp",1:"Cần làm để có giai đoạn 2 và 3; tự nó ít lợi ngay",2:"Nên làm, lợi rõ và rủi ro thấp",3:"Nên làm chọn lọc: ưu tiên các mục Tối ưu rõ",4:"Chỉ làm khi cần; lợi ích nhỏ",5:"Phải làm trước khi đụng tới UI",6:"Không nên làm chỉ vì hiệu năng",7:"Chỉ màn hình khoá có lợi rõ",8:"Phụ thuộc kết quả giai đoạn 5"};
+const C={0:"Chỉ còn P0-1: đo RAM theo module",1:"Chỉ còn thử đăng xuất rồi đăng nhập lại",2:"Xong",3:"Nên làm P3-16 và P3-17 trước: nhỏ, rủi ro thấp",4:"Xong"};
 const VL={3:"Tối ưu rõ",2:"Tối ưu nhẹ",1:"Như cũ",0:"Có thể kém hơn",q:"Chưa rõ",n:"Việc nền"},VO=[3,2,1,0,"q","n"],EN={"":"Chưa đánh giá",better:"Tối ưu hơn",cant:"Chưa thể tối ưu"};
 const N={todo:"Chưa làm",run:"Đang làm",block:"Bị chặn",done:"Xong"},KEY="quantum-rust-tasks";
 const HEAD=["Task","Trạng thái","Hiện tại (Quickshell)","Dự đoán (Rust)","Thực tế sau khi chuyển","Đánh giá"];

@@ -15,24 +15,16 @@ ColumnLayout {
     Component.onCompleted: probe.running = true
     Process {
         id: probe
-        command: ["sh", "-c",
-            "lsblk -rno FSTYPE | grep -qx crypto_LUKS && echo 'luks 1' || echo 'luks 0'\n"
-            + "f=$(ls /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | head -1); [ -n \"$f\" ] && echo \"secure $(od -An -tu1 -j4 -N1 \"$f\" | tr -d ' ')\"\n"
-            + "echo \"mic $(pactl list short source-outputs 2>/dev/null | wc -l)\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const o = {};
-                for (const l of text.split("\n")) {
-                    const p = l.split(" ");
-                    if (p.length === 2) o[p[0]] = Number(p[1]);
-                }
-                page.state = o;
-            }
-        }
+        command: ["sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "privacy"]
+        stdout: StdioCollector { onStreamFinished: if (text) page.state = JSON.parse(text) }
     }
-    function done(msg: string, cmd: string): void {
-        Quickshell.execDetached(["sh", "-c", cmd + " && notify-send -a Quantum \"$1\"", "sh", msg]);
+    readonly property string recentFile: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/recently-used.xbel"
+    // el aviso solo sale si la orden terminó bien
+    Process {
+        id: clearer
+        onExited: code => { if (code === 0) Quickshell.execDetached(["notify-send", "-a", "Quantum", I18n.t("Historial borrado")]); }
     }
+    function clear(command: var): void { clearer.command = command; clearer.running = true; }
 
     Group {
         title: I18n.t("Seguridad")
@@ -71,11 +63,11 @@ ColumnLayout {
         title: I18n.t("Historial")
         OptionRow {
             title: I18n.t("Historial del portapapeles")
-            PillButton { text: I18n.t("Borrar"); implicitHeight: 28; onClicked: page.done(I18n.t("Historial borrado"), "cliphist wipe") }
+            PillButton { text: I18n.t("Borrar"); implicitHeight: 28; onClicked: page.clear(["cliphist", "wipe"]) }
         }
         OptionRow {
             title: I18n.t("Archivos recientes")
-            PillButton { text: I18n.t("Borrar"); implicitHeight: 28; onClicked: page.done(I18n.t("Historial borrado"), "rm -f \"${XDG_DATA_HOME:-$HOME/.local/share}/recently-used.xbel\"") }
+            PillButton { text: I18n.t("Borrar"); implicitHeight: 28; onClicked: page.clear(["rm", "-f", "--", page.recentFile]) }
         }
         OptionRow {
             title: I18n.t("Registrar el tiempo de uso")

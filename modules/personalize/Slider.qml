@@ -23,11 +23,17 @@ Item {
     signal moved(real value)
 
     property real _shown: value
+    property real _sent: value          // último valor avisado mientras se arrastra
     onValueChanged: if (!drag.pressed) _shown = value
 
     implicitWidth: 260
     implicitHeight: minText || maxText ? 40 : 28
 
+    // mientras se arrastra solo avisa cuando cambia el paso, no con cada movimiento del puntero
+    function drag_(x: real): void {
+        _shown = snap(x);
+        if (live && _shown !== _sent) { _sent = _shown; moved(_shown); }
+    }
     function snap(x) {
         const raw = from + Math.max(0, Math.min(1, x / track.width)) * (to - from);
         return Math.min(to, Math.max(from, Math.round(raw / step) * step));
@@ -128,8 +134,8 @@ Item {
         anchors.leftMargin: -9
         anchors.rightMargin: -9
         cursorShape: Qt.PointingHandCursor
-        onPressed: e => { root._shown = root.snap(e.x - 9); if (root.live) root.moved(root._shown); }
-        onPositionChanged: e => { if (pressed) { root._shown = root.snap(e.x - 9); if (root.live) root.moved(root._shown); } }
+        onPressed: e => { root._sent = NaN; root.drag_(e.x - 9); }
+        onPositionChanged: e => { if (pressed) root.drag_(e.x - 9); }
         onReleased: root.moved(root._shown)
     }
 }

@@ -8,6 +8,16 @@ function color256(n) {
   n -= 16; const l = [0, 95, 135, 175, 215, 255];
   return `rgb(${l[Math.floor(n / 36)]},${l[Math.floor(n / 6) % 6]},${l[n % 6]})`;
 }
+const FG = "rgb:e9e9/e1e1/d3d3", BG = "rgb:1616/1515/1313";      // màu chữ và nền khung terminal trong shell.qml
+/** Tham số SGR, kể cả dạng dấu hai chấm: 38:2::r:g:b → 38;2;r;g;b, 4:3 → 4, 4:0 → 24. */
+function sgrParams(s) {
+  return s.split(";").flatMap((x) => {
+    const a = x.split(":").map((v) => parseInt(v, 10) || 0);
+    if (a.length === 1) return a;
+    if (a[0] === 4) return [a[1] ? 4 : 24];
+    return a[1] === 2 ? [a[0], 2, ...a.slice(-3)] : a.slice(0, 3);
+  });
+}
 export class VT {
   constructor(rows = 28, cols = 100) {
     this.dec = new TextDecoder("utf-8");
@@ -62,6 +72,7 @@ export class VT {
     if (this.state === 1) {
       if (ch === "[") { this.state = 2; this.buf = ""; }
       else if (ch === "]") { this.state = 3; this.buf = ""; }
+      else if (ch === "P" || ch === "X" || ch === "^" || ch === "_") { this.state = 6; this.buf = ch; }
       else if (ch === "(" || ch === ")" || ch === "#") { this.state = 4; }
       else {
         this.state = 0;
@@ -82,16 +93,37 @@ export class VT {
       return;
     }
     if (this.state === 5) { this.osc(this.buf); this.state = ch === "\\" ? 0 : 0; return; }
+    // DCS, SOS, PM, APC: không bao giờ hiện ra màn hình, nuốt tới ESC \\
+    if (this.state === 6) { if (ch === "\x1b") this.state = 7; else if (code === 24 || code === 26) this.state = 0; else if (this.buf.length < 4096) this.buf += ch; return; }
+    if (this.state === 7) { if (ch === "\\") { this.state = 0; if (this.buf[0] === "P") this.dcs(this.buf.slice(1)); } else { this.state = 1; this.feed(ch); } return; }
     // CSI
     if (code >= 0x40 && code <= 0x7e) { this.state = 0; this.csi(this.buf, ch); }
     else this.buf += ch;
   }
-  osc(s) { if (this.onOsc) this.onOsc(s); }
+  osc(s) {
+    // hỏi màu chữ / nền / con trỏ (nvim dùng để chọn giao diện sáng hay tối)
+    const m = /^(1[012]);\?$/.exec(s);
+    if (m) this.reply?.(`\x1b]${m[1]};${m[1] === "11" ? BG : FG}\x1b\\`);
+    else this.onOsc?.(s);
+  }
+  /** Chương trình hỏi khả năng của terminal: trả lời "không có" để nó khỏi chờ. */
+  dcs(s) {
+    if (s.startsWith("+q")) for (const k of s.slice(2).split(";")) this.reply?.(`\x1bP0+r${k}\x1b\\`);      // XTGETTCAP
+    else if (s.startsWith("$q")) this.reply?.("\x1bP0$r\x1b\\");                                            // DECRQSS
+  }
   csi(params, fin) {
     const priv = params[0] === "?" || params[0] === ">" || params[0] === "=";
     const p = params.replace(/^[?>=]/, "").split(";").map((x) => (x === "" ? 0 : parseInt(x, 10) || 0));
     const n = (d = 1) => (p[0] > 0 ? p[0] : d);
     const clampY = () => { this.y = Math.max(0, Math.min(this.rows - 1, this.y)); };
+    if (priv && !/[JKhl]/.test(fin)) {      // các lệnh riêng (?, >, =) trùng chữ cuối với lệnh thường nhưng nghĩa khác hẳn
+      if (params === "?6" && fin === "n") this.reply?.(`\x1b[?${this.y + 1};${this.x + 1}R`);
+      else if (params === "?996" && fin === "n") this.reply?.("\x1b[?997;1n");      // giao diện tối
+      else if (params[0] === ">" && fin === "c") this.reply?.("\x1b[>0;0;0c");
+      else if (params.endsWith("$") && fin === "p") this.reply?.(`\x1b[?${p[0]};0$y`);      // DECRQM: không hỗ trợ
+      return;
+    }
+    if (/[ !"$']$/.test(params)) return;      // dạng có ký tự phụ (vd. đổi hình con trỏ)
     this.wrapNext = false;
     switch (fin) {
       case "A": this.y -= n(); clampY(); break;
@@ -121,7 +153,7 @@ export class VT {
       case "r": this.top = Math.max(0, (p[0] || 1) - 1); this.bot = Math.min(this.rows - 1, (p[1] || this.rows) - 1); this.x = 0; this.y = this.top; break;
       case "s": this.saved = { x: this.x, y: this.y, pen: { ...this.pen } }; break;
       case "u": if (this.saved) { this.x = this.saved.x; this.y = this.saved.y; } break;
-      case "m": this.sgr(p); break;
+      case "m": this.sgr(sgrParams(params)); break;
       case "h": case "l": {
         if (!priv) break;
         const on = fin === "h";
@@ -131,8 +163,8 @@ export class VT {
         }
         break;
       }
-      case "n": if (p[0] === 6 && this.reply) this.reply(`\x1b[${this.y + 1};${this.x + 1}R`); break;
-      case "c": if (this.reply && !priv) this.reply("\x1b[?1;2c"); break;
+      case "n": if (p[0] === 5) this.reply?.("\x1b[0n"); else if (p[0] === 6 && this.reply) this.reply(`\x1b[${this.y + 1};${this.x + 1}R`); break;
+      case "c": this.reply?.("\x1b[?1;2c"); break;
     }
   }
   clearRow(r, from, to) { const row = this.grid[r]; for (let i = from; i < to; i++) row[i] = this.blank(); }
@@ -158,8 +190,8 @@ export class VT {
       else if (v >= 100 && v <= 107) this.pen.b = PAL[v - 100 + 8];
       else if (v === 39) this.pen.f = null;
       else if (v === 49) this.pen.b = null;
-      else if (v === 38 || v === 48) {
-        const key = v === 38 ? "f" : "b";
+      else if (v === 38 || v === 48 || v === 58) {
+        const key = v === 38 ? "f" : v === 48 ? "b" : "u";      // 58 = màu gạch chân: đọc qua, không vẽ
         if (p[i + 1] === 5) { this.pen[key] = color256(p[i + 2] || 0); i += 2; }
         else if (p[i + 1] === 2) { this.pen[key] = `rgb(${p[i + 2] || 0},${p[i + 3] || 0},${p[i + 4] || 0})`; i += 4; }
       }

@@ -1,19 +1,22 @@
 //! Backend en Rust de Quantum Shell. La interfaz sigue en QML; cada subcomando
 //! sustituye a un script y escribe su resultado como JSON en stdout.
 
-mod idle;
+mod files;
 mod iwd;
+mod settings_pages;
 mod statusline;
+mod store;
 
-use quantum_claude::{agenthq, claude_usage};
+use quantum_claude::claude_usage;
 use quantum_core::Sink;
-use quantum_system::{activity, sysinfo};
+use quantum_system::{activity, idle, sysinfo};
 use serde_json::Value;
 use std::io::Write;
 use std::os::unix::process::parent_id;
 use std::time::Duration;
 
-const USAGE: &str = "uso: quantum-helper claude-usage [--watch] | agenthq [--watch|--pretty] | sysinfo [detail] | idle | activity | iwd | statusline";
+const USAGE: &str =
+    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | files | wallpapers | datetime | locale | privacy | keybinds | statusline | store";
 
 /// Lectores residentes sin quantumd: una línea por cada cambio.
 struct Stdout {
@@ -52,14 +55,16 @@ fn main() {
     match args[..] {
         ["claude-usage"] => println!("{}", claude_usage::once()),
         ["claude-usage", "--watch"] => claude_usage::watch(&mut Stdout::new()),
-        ["agenthq"] => println!("{}", agenthq::once()),
-        ["agenthq", "--pretty"] => println!("{:#}", agenthq::once()),
-        ["agenthq", "--watch"] => agenthq::watch(&mut Stdout::new(), agenthq::INTERVAL),
         ["sysinfo"] => sysinfo::watch(&mut Stdout::new()),
         ["sysinfo", "detail"] => sysinfo::watch_detail(&mut Stdout::new()),
         ["idle"] => std::process::exit(idle::run()),
         ["activity"] => activity::watch(&mut Stdout::new()),
         ["iwd"] => std::process::exit(iwd::run()),
+        ["files", ref rest @ ..] => std::process::exit(files::run(rest)),
+        ["wallpapers" | "datetime" | "locale" | "privacy" | "keybinds", ..] => {
+            std::process::exit(settings_pages::run(&args))
+        }
+        ["store", ref rest @ ..] => std::process::exit(store::run(rest)),
         ["statusline"] => statusline::run(),
         _ => {
             eprintln!("{USAGE}");

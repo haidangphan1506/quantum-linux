@@ -42,3 +42,31 @@ alias ctheme-light '~/.config/scripts/caelestia-themes.sh light'
 alias ctheme-dark '~/.config/scripts/caelestia-themes.sh dark'
 alias ctheme-toggle '~/.config/scripts/caelestia-themes.sh toggle'
 alias ctheme-status '~/.config/scripts/caelestia-themes.sh status'
+
+# Pacman (tên alias = cờ của lệnh, phân biệt hoa/thường)
+# Cài / cập nhật
+alias Syu 'sudo pacman -Syu'
+alias Syyu 'sudo pacman -Syyu'
+alias S 'sudo pacman -S --needed'
+alias Ss 'pacman -Ss'
+alias Si 'pacman -Si'
+alias U 'sudo pacman -U'
+# Truy vấn
+alias Q 'pacman -Q'
+alias Qe 'pacman -Qe'
+alias Qs 'pacman -Qs'
+alias Qi 'pacman -Qi'
+alias Ql 'pacman -Ql'
+alias Qo 'pacman -Qo'
+alias Qk 'pacman -Qk'
+alias Qm 'pacman -Qm'
+alias Qdt 'pacman -Qdt'
+# Gỡ / dọn cache
+alias R 'sudo pacman -R'
+alias Rs 'sudo pacman -Rs'
+alias Rns 'sudo pacman -Rns'
+alias Sc 'sudo pacman -Sc'
+alias Scc 'sudo pacman -Scc'
+
+# Nạp lại cấu hình fish và Hyprland
+alias source-reload 'source $__fish_config_dir/config.fish; hyprctl reload'

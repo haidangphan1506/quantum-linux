@@ -50,11 +50,13 @@ fn by_ip() -> Option<(String, f64, f64)> {
 
 /// Pronóstico actual y del día. Error si no hay ubicación o la red falla; el llamador conserva
 /// entonces el último dato bueno.
-pub fn fetch(city: &str) -> Result<Value, String> {
+pub fn fetch(city: &str, save_location: bool) -> Result<Value, String> {
     let city = city.trim();
     let (name, lat, lon) = if city.is_empty() { by_ip() } else { geocode(city) }.ok_or("sin ubicación")?;
-    let _ = fs::create_dir_all(state_dir())
-        .and_then(|()| fs::write(state_dir().join("location"), format!("{lat} {lon}\n")));
+    if save_location {
+        let _ = fs::create_dir_all(state_dir())
+            .and_then(|()| fs::write(state_dir().join("location"), format!("{lat} {lon}\n")));
+    }
 
     let lat_s = lat.to_string();
     let lon_s = lon.to_string();

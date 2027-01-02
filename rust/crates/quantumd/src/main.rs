@@ -1,8 +1,10 @@
 //! Daemon de datos de Quantum Shell. Un proceso por sesión de usuario (nunca root) que escucha
 //! en $XDG_RUNTIME_DIR/quantumd.sock. Protocolo: rust/PROTOCOL.md.
 
+mod backup;
 mod hub;
 mod modules;
+mod power;
 mod server;
 mod settings;
 mod theme;
@@ -87,9 +89,19 @@ fn run() -> io::Result<()> {
     hub.add(Box::new(modules::Clima::new()));
     hub.add(Box::new(modules::Salud));
     hub.add(Box::new(modules::Equipo));
+    hub.add(Box::new(modules::Hyprland));
+    let vigilancia = Arc::new(power::Status::default());
+    hub.add(Box::new(power::Energia(vigilancia.clone())));
     hub.add(Box::new(theme::Tema::new()));
     hub.add(Box::new(settings::Ajustes::new(paths::config_home().join("quantum").join("settings.json"))));
+    let copias = backup::Backups::new(paths::config_home().join("quantum").join("settings.json"));
+    hub.add(Box::new(backup::Copias(copias.clone())));
     let hub = Arc::new(hub);
+    // con un socket de pruebas no se tocan la suspensión ni la inactividad de la sesión real
+    if std::env::var_os("QUANTUMD_SOCKET").is_none() {
+        power::start(vigilancia, paths::config_home().join("quantum").join("settings.json"));
+        copias.schedule();
+    }
     let shared = hub.clone();
     thread::spawn(move || server::serve(&listener, &shared));
 

@@ -41,10 +41,9 @@ PanelWindow {
     // fondos del sistema + ~/Imágenes/Fondos (si existe)
     Process {
         id: lister
-        command: ["sh", "-c", "for d in \"$1\" /usr/share/backgrounds/quantum \"$HOME/Imágenes/Fondos\" \"$HOME/Pictures/Wallpapers\"; do " +
-                  "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( " + Wallpaper.findExpr + " \\); done | sort -u", "sh", win.sysDir]
+        command: Wallpaper.listCommand([win.sysDir])
         stdout: StdioCollector {
-            onStreamFinished: { win.walls = text.trim().split("\n").filter(s => s.length); Wallpaper.prepare(win.walls); }
+            onStreamFinished: { win.walls = JSON.parse(text || "[]"); Wallpaper.prepare(win.walls); }
         }
     }
 

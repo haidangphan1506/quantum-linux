@@ -27,6 +27,8 @@ CAEL_OWN_HEADER_LIST = {
     { name = "vivaldi",     re = "vivaldi-stable",  lua = "^vivaldi%-stable$", kind = "own"  },
     { name = "gnome",       re = "org\\.gnome\\..+", lua = "^org%.gnome%.",  kind = "adw"  },
     { name = "herdr",       re = "herdr-app",       lua = "^herdr%-app$",      kind = "own"  },  -- layout my-layout: titlebar none, nut do/vang/xanh ve trong brand block
+    { name = "plugged",     re = "io\\.github\\.TriptoAfsin\\.Plugged", lua = "^io%.github%.TriptoAfsin%.Plugged$", kind = "own" },
+    { name = "motty",       re = "motty",           lua = "^motty$",        kind = "own"  },
     { name = "xfce4-about", re = "xfce4-about",     lua = "^xfce4%-about$",    kind = "gtk3" },
 }
 -- Muc trong danh sach cho class nay (nil = cua so co thanh hyprbars)
@@ -84,8 +86,8 @@ hl.config({
             bar_part_of_window    = true,
             bar_precedence_over_border = true,
             bar_buttons_alignment = "left",
-            bar_padding           = 12,
-            bar_button_padding    = 8,
+            bar_padding           = 9,
+            bar_button_padding    = 12,
             icon_on_hover         = true,      -- nhu macOS: ky hieu chi hien khi re chuot
             inactive_button_color = IDLE, -- cua so khong focus: nut xam
             -- Bam dup thanh tieu de: phong to / tra lai (van giu thanh tieu de)
@@ -94,33 +96,37 @@ hl.config({
     },
 })
 
+-- Ky hieu U+F8F1..F8F3 nam trong assets/fonts/quantum-traffic.ttf (install.sh cai vao ~/.local/share/fonts).
+-- Re chuot lau tren nut xanh: menu toan man hinh / xep nua man hinh (zoommenu.lua).
 -- Nut can trai: nut them truoc nam ngoai cung ben trai
 hl.plugin.hyprbars.add_button({   -- do: dong
-    bg_color = "rgb(ff5f57)", fg_color = "rgb(4d0000)", size = 13, icon = "×",
+    bg_color = "rgb(fc5753)", fg_color = "rgb(7f0508)", size = 16, icon = "\u{F8F1}",
     action = "hyprctl dispatch 'hl.dsp.window.close()'",
 })
 hl.plugin.hyprbars.add_button({   -- vang: thu nho xuong dock
-    bg_color = "rgb(febc2e)", fg_color = "rgb(5a3e00)", size = 13, icon = "−",
+    bg_color = "rgb(fdbc40)", fg_color = "rgb(985712)", size = 16, icon = "\u{F8F2}",
     action = "hyprctl eval 'cael_minimize()'",
 })
 hl.plugin.hyprbars.add_button({   -- xanh: zoom 3/4 man hinh <-> full (giong bam dup thanh tieu de)
-    bg_color = "rgb(28c840)", fg_color = "rgb(004d00)", size = 13, icon = "+",
+    bg_color = "rgb(34c749)", fg_color = "rgb(0b650d)", size = 16, icon = "\u{F8F3}",
     action = "hyprctl eval 'cael_toggle_size()'",
 })
 
 CAEL_BAR_HEIGHT = 30                  -- = bar_height ben duoi
 
--- Quantum Learn tu ve header co nut cua so -> khong them thanh hyprbars (size/move: rules.lua)
+-- Chi khi hyprbars nap duoc moi chua 30px phia tren cho thanh tieu de (rules.lua mac dinh khong chua).
+-- Dat truoc rule cua app co header rieng ben duoi de cac rule do van de len.
 hl.window_rule({
-    name  = "own-header-quantum-learn",
-    match = { class = "^org\\.quickshell$", title = "^Quantum Learn$" },
-    ["hyprbars:no_bar"] = true,
+    name  = "size-full-with-bar",
+    match = { class = "negative:^org\\.quickshell$", modal = false, title = "negative:Picture(-| )in(-| )[Pp]icture" },
+    size  = "(monitor_w-24) (monitor_h-84)",
+    move  = "12 72",
 })
 
--- Quantum VPS (apps/vpsdash): tự vẽ header có nút đỏ/vàng/xanh -> không thêm thanh hyprbars
+-- Moi cua so Quickshell tu ve nut do/vang/xanh (components/window) -> khong them thanh hyprbars
 hl.window_rule({
-    name  = "own-header-quantum-vps",
-    match = { class = "^org\\.quickshell$", title = "^Quantum VPS$" },
+    name  = "own-header-quickshell",
+    match = { class = "^org\\.quickshell$" },
     ["hyprbars:no_bar"] = true,
 })
 
