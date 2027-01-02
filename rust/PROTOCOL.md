@@ -42,7 +42,6 @@ Vừa đăng ký xong, client nhận một `event` ngay khi có dữ liệu. Sau
 |---|---|---|
 | `daemon` | `version`, `pid` | `uptime` (giây) |
 | `claude-usage` | Phiên, giới hạn và token cho đồng hồ Claude; xem lại mỗi 20 giây | |
-| `agenthq` | Dự án, phiên và agent cho Claude Agent HQ; xem lại mỗi 2 giây | |
 | `sysinfo` | CPU, RAM, swap (byte), tốc độ mạng (byte/giây), ổ đĩa `/` (`disk`: total, used) và lịch sử 30 mẫu; đọc mỗi 1,5 giây. `cpu` và `net` là `null` ở lần đầu | |
 | `sysinfo-detail` | `uptime` (giây), `load`, `cpuMhz`, `procs` (5 tiến trình con CPU cao nhất) và `apps` (5 chương trình); đọc mỗi 1,5 giây | |
 | `activity` | CPU por núcleo y total, memoria, red, disco, batería y la lista de procesos (pid, nombre, usuario, CPU %, memoria, E/S, app, `start` = hora de inicio); cada 2 s mientras alguien escucha | `term`, `kill` {procs: [{pid, start, name}]}: envía SIGTERM o SIGKILL. Solo toca procesos que siguen siendo los mismos (pid, hora de inicio y nombre) y nunca a quantumd ni a qs. Devuelve `sent` |
@@ -55,6 +54,19 @@ Vừa đăng ký xong, client nhận một `event` ngay khi có dữ liệu. Sau
 | `info` | `calc` {q} → texto del resultado (conversión o cálculo) o `null` |
 | `info` | `icon_packs` {packs: [{pkg, dir}]} → nombres de paquete de iconos instalados |
 | `theme` | Paleta de la interfaz (`dark` y `colors`, con los nombres de services/Theme.qml). Sale de `colors.json` de quantum-theme y del modo y acento de los ajustes; se recalcula al cambiar cualquiera de los dos | |
+
+### `hypr`
+
+Chỉ có lời gọi, gửi thẳng vào socket lệnh của Hyprland (không mở `hyprctl`). `address` là `0x…` (thập lục phân); chỗ ghi `address?` thì bỏ trống nghĩa là cửa sổ đang hoạt động. Lỗi của Hyprland trả về `failed` kèm nguyên văn.
+
+| Hàm | `params` |
+|---|---|
+| `activate` | `{address, warp?}` |
+| `minimize`, `toggle_size`, `close`, `hide_others` | `{address?}` |
+| `show_all`, `devices` | — (`devices` trả JSON của `hyprctl devices -j`) |
+| `refit` | `{side: top\|bottom\|left\|right, delta}` |
+| `set_cursor` | `{theme, size}` |
+| `eval`, `dispatch` | `{code}` — Lua nguyên văn, cho phần chưa có hàm riêng |
 
 ## Vòng đời module
 

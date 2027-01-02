@@ -89,12 +89,6 @@ fn claude_topics_and_shutdown() {
     let usage = event(&mut c, "claude-usage");
     assert!(usage["week"]["tokens"].is_u64() && usage.get("updated").is_none() && usage["cache"].get("left").is_none());
 
-    c.get_mut().write_all(proto::encode(&Request::Subscribe { topic: "agenthq".into() }).as_bytes()).unwrap();
-    assert_eq!(event(&mut c, "agenthq")["totals"]["tokens"]["total"], 11);
-    let mut f = fs::OpenOptions::new().append(true).open(&log).unwrap();
-    f.write_all(message("b", 20).as_bytes()).unwrap();
-    assert_eq!(event(&mut c, "agenthq")["totals"]["tokens"]["total"], 32); // solo lo añadido, al cabo de 2 s
-
     let kill = Command::new("kill").arg(d.child.id().to_string()).status().unwrap();
     assert!(kill.success() && d.child.wait().unwrap().success());
     assert!(!dir.join("d.sock").exists());

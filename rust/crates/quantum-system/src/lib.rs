@@ -5,6 +5,7 @@ pub mod apps;
 pub mod browser;
 pub mod calc;
 pub mod health;
+pub mod hypr;
 pub mod info;
 pub mod proc;
 pub mod procs;

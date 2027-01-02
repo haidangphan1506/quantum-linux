@@ -4,7 +4,7 @@ Desktop shell viết bằng [Quickshell](https://quickshell.org) (QML) cho **Hyp
 thanh menu kiểu macOS + dock, Spotlight, Launchpad, Mission Control (overview), control center,
 màn hình khoá (PAM), thông báo, OSD, screensaver, bộ chuyển cửa sổ Alt+Tab, hiệu ứng genie, trang
 *Personalize* (màu, bar, dock, âm thanh, ngôn ngữ…), cùng các app phụ
-(Task Manager, Claude Agents City/Viz).
+(Task Manager, Store, Learn).
 
 ## Cài đặt nhanh
 
@@ -59,6 +59,7 @@ Mọi thứ đều đi qua IPC: `qs -c caelestia ipc call <target> <hàm>` (xem 
 | Bảng emoji · nhận chữ trong ảnh · thu phóng | `Super+Ctrl+Space` · `Super+Shift+T` · `Super+Alt+=` / `-` |
 | File trên desktop, widget, góc nóng | Cài đặt → Màn hình nền & Dock |
 | Desktop: kéo thả (vào thư mục), khoanh chọn nhiều file, kéo widget, menu chuột phải (thư mục mới, dán, đổi hình nền) | trực tiếp trên desktop |
+| Tiện ích (widget) như macOS: thêm từ gallery (bấm hoặc kéo ra), kéo để xếp theo lưới; chuột phải để sửa, đổi cỡ, xoá | chuột phải trên desktop → Sửa tiện ích |
 | Desktop, bàn phím: đổi tên · thùng rác · xem nhanh · sao chép/cắt/dán | `Enter` · `Delete` · `Space` · `Ctrl+C/X/V` |
 | Độ phân giải, tần số quét, vị trí màn hình | Cài đặt → Màn hình |
 | Thời gian sử dụng (mặc định tắt), Trợ năng, Quyền riêng tư | thanh bên Cài đặt |
@@ -141,6 +142,13 @@ Một linh vật nổi trên desktop (`modules/buddy/`): kéo để đổi chỗ
 Lựa chọn và vị trí lưu ở `~/.config/quantum/buddy.json`. IPC: `qs -c caelestia ipc call buddy toggle`,
 `... buddy character muop`. Bản Mochi chạy trong terminal: `python3 scripts/terminal-buddy.py`.
 
+## Motty (SSH client)
+
+`scripts/motty-setup.sh` build Motty từ source kèm patch nút cửa sổ bên trái và launcher chạy qua
+XWayland (bản Wayland native không nhận click ngoài vùng 1440×900). Chạy sau `install.sh`; xem trước
+bằng `--dry-run`. Host và mật khẩu không nằm trong repo: xuất file `.mottybak` ở
+**Settings → Backup & sync** và cất riêng trước khi cài lại máy.
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
@@ -149,7 +157,7 @@ Lựa chọn và vị trí lưu ở `~/.config/quantum/buddy.json`. IPC: `qs -c 
 | `modules/` | từng thành phần giao diện (bar, dock, lock, launcher [clipboard + Spotlight], launchpad, overview, personalize…) |
 | `services/` | singleton: Settings, Theme, Audio, Net, Bt, Wm (cửa sổ), Updates, Weather, I18n… |
 | `components/` | widget dùng chung |
-| `apps/` | app Quickshell độc lập (`agentoffice`, `agentviz`, `agentviz3d`, `agenthq` — văn phòng 3D quản lý agent/task/token, chạy `claude-agenthq`) |
+| `apps/` | app Quickshell độc lập (`activitymonitor`, `store`, `learn`) và trợ lý giọng nói `assistant` |
 | `config/` | cấu hình chép vào `~/.config`: `hypr/` (Lua + hàm `cael_*` trong `hyprlands/minimize.lua`), `fish/`, `Thunar/`, `pavucontrol.ini` |
 | `pam/` | cấu hình PAM cho màn hình khoá |
 | `scripts/`, `rust/`, `tools/idle` | thu thập mức dùng Claude Code, phát hiện idle → screensaver, cầu nối Wi-Fi với iwd |
@@ -187,7 +195,6 @@ Không đưa vào repo: `herdr-app/` (có telemetry id cá nhân), `mimeapps.lis
 - Code gọi `qs -c caelestia` nhưng một số comment ghi `qs -c quantum` và "Wayfire" (di sản từ bản trước). Installer tạo cả hai tên cấu hình để không lệch.
 - `shell.qml` ghim icon theme `MacTahoe` (AUR `mactahoe-icon-theme`, `install.sh` đã tự cài) → icon app trên dock giống macOS; nếu chưa cài sẽ dùng fallback Adwaita.
 - Các chuỗi giao diện trộn Tây Ban Nha/Việt (`i18n/strings.json` là từ điển chung) — chủ ý, không phải lỗi.
-- `apps/agentviz/__pycache__/*.pyc` từng bị commit → đã gỡ khỏi git và thêm `.gitignore`.
 - Weather gọi `ipapi.co` / `open-meteo.com` (xác định vị trí theo IP khi chưa chọn thành phố) — lưu ý riêng tư.
 - Python (`scripts/*.py`, `collector.py`) và `keybinds.sh` qua kiểm tra cú pháp; chưa có test tự động nào trong repo.
 - `scripts/keybinds.sh` đọc `~/.config/hypr/variable.lua` — nay đã khớp vì installer chép file này.

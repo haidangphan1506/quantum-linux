@@ -33,6 +33,7 @@ import "modules/stage"
 import "modules/buddy"
 // import "modules/assistant"   // TẠM TẮT trợ lý
 import "modules/desktop"
+import "modules/windowmenu"
 
 // Quantum Shell: el escritorio de Quantum Linux.
 // Primero aparece la pantalla de carga (liviana) y el resto se carga de fondo, sin
@@ -96,6 +97,8 @@ ShellRoot {
             // Mochi, linh vật nổi trên desktop
             Buddy {}
             HotCorners {}
+            // menú del botón verde (como macOS)
+            WindowMenu {}
             Desktop {}
             // Trợ lý giọng nói (Super+D)
             // AssistantPanel {}   // TẠM TẮT trợ lý

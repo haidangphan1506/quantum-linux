@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "window"
 
 // Quantum Learn: app học khoá VPS Linux (dữ liệu + shell mô phỏng lấy từ dự án course-vps).
 // App độc lập (tiến trình Quickshell riêng, giống Quantum Store): mở bằng launcher `quantum-learn`.
@@ -545,7 +546,10 @@ ShellRoot {
                         anchors.rightMargin: 18
                         spacing: 18
 
-                        WinButtons {}
+                        WindowButtons {
+                            inactiveColor: app.dark ? "#4a443c" : "#d3c9bb"
+                            onCloseRequested: app.winAction("close")
+                        }
 
                         // logo
                         RowLayout {
@@ -794,42 +798,6 @@ ShellRoot {
         implicitWidth: kt.implicitWidth + 10; implicitHeight: 18; radius: 5
         color: app.cardHi; border.color: app.lineStrong
         Label { id: kt; anchors.centerIn: parent; font.pixelSize: Math.round(11 * app.fs); color: app.muted }
-    }
-    // nút cửa sổ kiểu macOS: đỏ đóng, vàng thu xuống dock, xanh phóng to / trả về 3/4
-    // (cùng màu và cách hiện ký hiệu khi rê chuột như quantum-window-buttons.css của app GTK)
-    component WinButtons: RowLayout {
-        id: wb
-        spacing: 8
-        readonly property bool focused: wb.Window.active
-        HoverHandler { id: wbHover }
-        Repeater {
-            model: [
-                { a: "close", c: "#ff5f57", f: "#4d0000", g: "×", tip: "Đóng" },
-                { a: "min", c: "#febc2e", f: "#5a3e00", g: "−", tip: "Thu nhỏ xuống dock" },
-                { a: "max", c: "#28c840", f: "#004d00", g: "+", tip: "Phóng to / trả về" }
-            ]
-            Rectangle {
-                id: wbtn
-                required property var modelData
-                implicitWidth: 13; implicitHeight: 13; radius: 6.5
-                color: wb.focused || wbHover.hovered ? modelData.c : app.dark ? "#4a443c" : "#d3c9bb"
-                border.color: Qt.rgba(0, 0, 0, 0.14)
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -0.5
-                    visible: wbHover.hovered
-                    text: wbtn.modelData.g
-                    font.pixelSize: Math.round(12 * app.fs); font.weight: Font.Black
-                    color: wbtn.modelData.f
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onPressed: wbtn.opacity = 0.75
-                    onReleased: wbtn.opacity = 1
-                    onClicked: app.winAction(wbtn.modelData.a)
-                }
-            }
-        }
     }
 
     // bóng đổ cứng lệch xuống phải (đặt làm con đầu tiên của khối cần bóng)

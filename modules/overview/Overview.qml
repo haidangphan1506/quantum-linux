@@ -47,7 +47,7 @@ Scope {
         const a = t?.address ?? "";
         return a === "" ? "" : (a.startsWith("0x") ? a : "0x" + a);
     }
-    function dispatch(code: string): void { Quickshell.execDetached(["hyprctl", "dispatch", code]); }
+    function dispatch(code: string): void { Hypr.dispatch(code); }
     // Ir a otro escritorio: PRIMERO cerrar (soltar el foco del teclado) y luego cambiar.
     // Si se cambiaba con el overview abierto, al cerrarse Hyprland devolvía el foco a la
     // ventana anterior y con ella volvía al escritorio de antes.

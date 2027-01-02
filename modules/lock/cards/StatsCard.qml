@@ -8,8 +8,9 @@ LockCard {
     id: card
     animated: true
     implicitHeight: 190
-    Component.onCompleted: SysInfo.active = true
-    Component.onDestruction: SysInfo.active = false
+    // contador: puede haber varios (widgets, galería, pantalla de bloqueo)
+    Component.onCompleted: SysInfo.cardUsers++
+    Component.onDestruction: SysInfo.cardUsers--
     Row {
         anchors.centerIn: parent
         spacing: 18

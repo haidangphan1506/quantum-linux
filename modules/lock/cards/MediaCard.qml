@@ -31,7 +31,7 @@ LockCard {
             anchors.horizontalCenter: parent.horizontalCenter
             height: 22
             spacing: 4
-            visible: card.player?.isPlaying ?? false
+            visible: (card.player?.isPlaying ?? false) && card.height >= 200   // widget mediano: sin ondas
             Repeater {
                 model: 5
                 Rectangle {

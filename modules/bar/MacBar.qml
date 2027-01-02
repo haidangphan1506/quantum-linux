@@ -40,8 +40,7 @@ Item {
         root.addr = a === "" ? "" : (a.startsWith("0x") ? a : "0x" + a);
     }
     function sel(): string { return root.addr ? `address:${root.addr}` : "activewindow"; }
-    function hyprEval(code: string): void { Quickshell.execDetached(["hyprctl", "eval", code]); }
-    function hyprDispatch(code: string): void { Quickshell.execDetached(["hyprctl", "dispatch", code]); }
+    function hyprDispatch(code: string): void { Hypr.dispatch(code); }
     function closeMenus(): void { if (root.openMenu) root.openMenu.close(); }
 
     // Atajo de teclado → ventana activa. term: atajo distinto para terminales (o null = igual)
@@ -153,11 +152,11 @@ Item {
         id: appMenu
         anchorItem: appBtn
         items: [
-            { text: I18n.t("Ocultar ") + root.appName, enabled: !!root.win, action: () => root.hyprEval(`cael_minimize('${root.addr}')`) },
-            { text: I18n.t("Ocultar otras"), enabled: !!root.win, action: () => root.hyprEval(`cael_hide_others('${root.addr}')`) },
-            { text: I18n.t("Mostrar todo"), action: () => root.hyprEval("cael_show_all()") },
+            { text: I18n.t("Ocultar ") + root.appName, enabled: !!root.win, action: () => Hypr.minimize(root.addr) },
+            { text: I18n.t("Ocultar otras"), enabled: !!root.win, action: () => Hypr.hideOthers(root.addr) },
+            { text: I18n.t("Mostrar todo"), action: () => Hypr.showAll() },
             { separator: true },
-            { text: I18n.t("Salir de ") + root.appName, enabled: !!root.win, shortcut: "Super+X", action: () => root.hyprEval(`cael_close('${root.addr}')`) }
+            { text: I18n.t("Salir de ") + root.appName, enabled: !!root.win, shortcut: "Super+X", action: () => Hypr.closeWindow(root.addr) }
         ]
     }
 
@@ -213,14 +212,14 @@ Item {
         id: winMenu
         anchorItem: winBtn
         items: [
-            { text: I18n.t("Minimizar"), action: () => root.hyprEval(`cael_minimize('${root.addr}')`) },
-            { text: I18n.t("Ajustar tamaño (3/4 ↔ completa)"), action: () => root.hyprEval(`cael_toggle_size('${root.addr}')`) },
+            { text: I18n.t("Minimizar"), action: () => Hypr.minimize(root.addr) },
+            { text: I18n.t("Ajustar tamaño (3/4 ↔ completa)"), action: () => Hypr.toggleSize(root.addr) },
             { text: I18n.t("Centrar"), action: () => root.hyprDispatch(`hl.dsp.window.center({ window = "${root.sel()}" })`) },
             { text: I18n.t("Fijar en todos los escritorios"), action: () => root.hyprDispatch(`hl.dsp.window.pin({ window = "${root.sel()}" })`) },
             { separator: true },
-            { text: I18n.t("Mostrar todo"), action: () => root.hyprEval("cael_show_all()") },
+            { text: I18n.t("Mostrar todo"), action: () => Hypr.showAll() },
             { separator: true },
-            { text: I18n.t("Cerrar ventana"), shortcut: "Super+X", action: () => root.hyprEval(`cael_close('${root.addr}')`) }
+            { text: I18n.t("Cerrar ventana"), shortcut: "Super+X", action: () => Hypr.closeWindow(root.addr) }
         ]
     }
 

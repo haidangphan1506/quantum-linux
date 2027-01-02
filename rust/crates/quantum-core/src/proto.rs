@@ -4,7 +4,6 @@
 pub const TOPICS: [&str; 13] = [
     "daemon",
     "claude-usage",
-    "agenthq",
     "sysinfo",
     "sysinfo-detail",
     "activity",
@@ -15,6 +14,7 @@ pub const TOPICS: [&str; 13] = [
     "weather",
     "health",
     "info",
+    "hypr",
 ];
 
 use serde::{Deserialize, Serialize};

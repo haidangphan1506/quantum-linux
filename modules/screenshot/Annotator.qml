@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.components
+import qs.components.window
 
 // Editor de capturas (como «Marcación» de macOS): círculo / rectángulo rojo, flecha, lápiz,
 // resaltador, nota de texto, deshacer y guardar / copiar. Las formas se guardan en coordenadas
@@ -86,11 +87,14 @@ FloatingWindow {
             Layout.fillWidth: true
             implicitHeight: 52
             color: "transparent"
+            WindowDrag { anchors.fill: parent }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 14
                 spacing: 4
+
+                WindowButtons { Layout.rightMargin: 12; onCloseRequested: win.visible = false }
 
                 Repeater {
                     model: win.tools

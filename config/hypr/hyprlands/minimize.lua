@@ -500,6 +500,21 @@ function cael_activate(addr, warp)
     end
 end
 
+-- Rule trong rules.lua / titlebar.lua tinh theo monitor_w/monitor_h nen KHONG tru vung Dock chiem cho
+-- (Dock ben phai/trai -> cua so rong hon vung lam viec, tran ra mep man hinh). Co va day cua so
+-- nao vuot ra ngoai ve lai trong vung lam viec; cua so da nam gon thi giu nguyen.
+function cael_fit(addr)
+    local w = find_window(addr ~= "" and addr or nil)
+    if not w or not w.floating or in_min(w) or (w.fullscreen or 0) ~= 0 then return end
+    local x, y, ww, hh = work_area(w)
+    local top = deco_top(w)
+    local nw, nh = math.min(w.size.x, ww), math.min(w.size.y, hh - top)
+    local nx = math.max(x, math.min(w.at.x, x + ww - nw))
+    local ny = math.max(y + top, math.min(w.at.y, y + hh - nh))
+    if nw == w.size.x and nh == w.size.y and nx == w.at.x and ny == w.at.y then return end
+    set_geom("address:" .. w.address, math.floor(nx), math.floor(ny), math.floor(nw), math.floor(nh))
+end
+
 -- MO APP O CHE DO FULL (vung lam viec, van thay bar tren cung) theo mac dinh.
 -- Rule size-3-4-all (rules.lua) dat cua so thuong o 3/4 man hinh; o day cua so nao dang dung
 -- 3/4 (tuc la cua so thuong, khong phai hop thoai / kich thuoc co dinh) thi phong to len full.
@@ -521,6 +536,10 @@ hl.on("window.open", function(w)
         end
         local m = win.monitor
         if type(m) ~= "table" and type(m) ~= "userdata" then return end
+        -- hop thoai vua man hinh khong bi dong toi; PiP co vi tri rieng
+        if not (win.title or ""):match("[Pp]icture[- ]in[- ][Pp]icture") then cael_fit(addr) end
+        win = find_window(addr)
+        if not win then return end
         local scale = (m.scale and m.scale > 0) and m.scale or 1
         local qw, qh = m.width / scale * 0.75, m.height / scale * 0.75
         -- chi cua so dang o dung 3/4 (do rule dat)

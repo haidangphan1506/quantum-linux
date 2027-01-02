@@ -1,85 +1,117 @@
 import QtQuick
 import qs.services
 import qs.components
-import "../lock/cards"
+import "widgets.js" as Widgets
 
-// Widgets del escritorio (calendario, clima y batería como macOS; música y sistema, las de bloqueo). Se arrastran
-// con el ratón y recuerdan su sitio; los que no se han movido se apilan a la izquierda.
-// En modo edición (Shell.widgetEdit) cada uno lleva un «−» para quitarlo.
+// Widgets del escritorio (como macOS). Se arrastran (encajan en la rejilla sin solaparse), clic
+// derecho abre su menú (editar, tamaño, eliminar) y en modo edición (Shell.widgetEdit) llevan un «−».
 Item {
     id: root
 
-    readonly property var list: Settings.desktop.widgets ?? []
+    signal menuRequested(string uid, real x, real y)
 
-    function setEnabled(id: string, on: bool): void {
-        const next = Array.from(Settings.desktop.widgets ?? []).filter(x => x !== id);
-        if (on) {
-            next.push(id);
-        } else {
-            const pos = Object.assign({}, Settings.desktop.widgetPos ?? {});
-            delete pos[id];
-            Settings.set("desktop", "widgetPos", pos);
-        }
-        Settings.set("desktop", "widgets", next);
+    readonly property var items: Widgets.load(Settings.desktop.widgets, Settings.desktop.widgetPos)
+    readonly property var at: Widgets.layout(items, width, height)
+    // Solo cambia al añadir o quitar: así los demás widgets no se vuelven a crear
+    property var uids: []
+    onItemsChanged: syncUids()
+    Component.onCompleted: syncUids()
+    function syncUids(): void {
+        const next = items.map(o => o.uid);
+        if (next.join() !== uids.join()) uids = next;
     }
 
-    // tamaños como macOS: el clima es pequeño (cuadrado), los demás medianos
-    function widthOf(id: string): int { return id === "weather" ? 170 : 352; }
+    function item(uid: string): var { return items.find(o => o.uid === uid) ?? null; }
+    function save(next: var): void {
+        // el formato antiguo guardaba las posiciones aparte: ya van dentro de cada widget
+        if (Object.keys(Settings.desktop.widgetPos ?? {}).length) Settings.set("desktop", "widgetPos", ({}));
+        Settings.set("desktop", "widgets", next);
+    }
+    function add(type: string, size: string): void { save(Widgets.add(items, type, size)); }
+    function addAt(type: string, size: string, px: real, py: real): void {
+        const next = Widgets.add(items, type, size);
+        save(Widgets.moveTo(next, next[next.length - 1].uid, { x: px, y: py }, width, height));
+    }
+    function remove(uid: string): void { save(Widgets.remove(items, uid)); }
+    function configure(uid: string, patch: var): void { save(Widgets.update(items, uid, patch)); }
+    function resize(uid: string, size: string): void {
+        const here = at[uid];
+        // al crecer puede pisar a otro: se mueve al hueco más cercano
+        save(Widgets.moveTo(Widgets.update(items, uid, { size: size }), uid, { x: here.x, y: here.y }, width, height));
+    }
+    function tidy(): void { save(items.map(o => Widgets.update([o], o.uid, { x: undefined, y: undefined })[0])); }
 
-    // sitio de un widget sin mover: en filas de una mediana + una pequeña
-    function defaultPos(index: int): point {
-        let x = 16, y = 16, rowH = 0;
-        for (let i = 0; i <= index; i++) {
-            const w = widthOf(root.list[i]), h = rep.itemAt(i)?.height ?? 0;
-            if (x > 16 && x + w > 16 + 534) { x = 16; y += rowH + 12; rowH = 0; }
-            if (i < index) { x += w + 12; rowH = Math.max(rowH, h); }
-        }
-        return Qt.point(x, y);
+    // sombra del widget que se arrastra desde la galería (coordenadas del escritorio)
+    property var ghost: null
+    function showGhost(size: string, px: real, py: real): void {
+        ghost = { x: px - Widgets.width(size) / 2, y: py - Widgets.height(size) / 2, w: Widgets.width(size), h: Widgets.height(size) };
+    }
+    Rectangle {
+        visible: !!root.ghost
+        x: root.ghost?.x ?? 0
+        y: root.ghost?.y ?? 0
+        width: root.ghost?.w ?? 0
+        height: root.ghost?.h ?? 0
+        radius: 22
+        color: Qt.rgba(1, 1, 1, 0.25)
+        border.width: 2
+        border.color: Qt.rgba(1, 1, 1, 0.7)
     }
 
     Repeater {
-        id: rep
-        model: root.list
-        Loader {
+        model: root.uids
+        Item {
             id: slot
             required property string modelData
-            required property int index
-            readonly property var saved: (Settings.desktop.widgetPos ?? {})[modelData]
-            width: root.widthOf(modelData)
+            readonly property var data_: root.item(modelData)
+            readonly property var rect: root.at[modelData] ?? ({ x: 0, y: 0, w: 170, h: 166 })
+            width: rect.w
+            height: rect.h
+            z: drag.active ? 1 : 0
             function place(): void {
-                x = Qt.binding(() => Math.max(0, Math.min(saved ? saved[0] : root.defaultPos(index).x, root.width - width)));
-                y = Qt.binding(() => Math.max(0, Math.min(saved ? saved[1] : root.defaultPos(index).y, root.height - height)));
+                x = Qt.binding(() => rect.x);
+                y = Qt.binding(() => rect.y);
             }
             Component.onCompleted: place()
-            sourceComponent: ({ calendar: calendarC, weather: weatherC, battery: batteryC, media: mediaC, stats: statsC })[modelData] ?? null
+
+            WidgetView {
+                anchors.fill: parent
+                type: slot.data_?.type ?? ""
+                size: slot.data_?.size ?? "m"
+                opts: slot.data_ ?? ({})
+            }
 
             DragHandler {
+                id: drag
                 onActiveChanged: {
                     if (active) return;
-                    const pos = Object.assign({}, Settings.desktop.widgetPos ?? {});
-                    pos[slot.modelData] = [Math.round(slot.x), Math.round(slot.y)];
-                    Settings.set("desktop", "widgetPos", pos);
+                    const next = Widgets.moveTo(root.items, slot.modelData, { x: slot.x, y: slot.y }, root.width, root.height);
                     slot.place();
+                    root.save(next);
+                }
+            }
+
+            // solo el botón derecho: los demás clics llegan al widget
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onClicked: e => {
+                    const p = mapToItem(root, e.x, e.y);
+                    root.menuRequested(slot.modelData, p.x, p.y);
                 }
             }
 
             MouseArea {
                 visible: Shell.widgetEdit
-                z: 10
                 x: -8
                 y: -8
                 width: 26
                 height: 26
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.setEnabled(slot.modelData, false)
+                onClicked: root.remove(slot.modelData)
                 Rectangle { anchors.fill: parent; radius: 13; color: "#e8e8ea"; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.12) }
                 Icon { anchors.centerIn: parent; text: "remove"; size: 18; color: "#1d1d1f" }
             }
         }
     }
-    Component { id: calendarC; CalendarWidget {} }
-    Component { id: weatherC; WeatherWidget {} }
-    Component { id: batteryC; BatteryCard {} }
-    Component { id: mediaC; MediaCard {} }
-    Component { id: statsC; StatsCard {} }
 }

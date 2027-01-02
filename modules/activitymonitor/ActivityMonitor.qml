@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.components.window
 
 // Activity Monitor: monitor de rendimiento al estilo macOS (CPU / Memoria / Energía / Disco / Red).
 // Módulo del shell (como Ajustes del Sistema): solo existe mientras está abierto.
@@ -359,12 +360,15 @@ Scope {
                 implicitHeight: 56
                 color: app.bar
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: app.line }
+                WindowDrag { anchors.fill: parent }
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 14
                     anchors.rightMargin: 14
                     spacing: 10
+
+                    WindowButtons { onCloseRequested: Shell.activityOpen = false }
 
                     // botón «detener proceso»
                     Rectangle {

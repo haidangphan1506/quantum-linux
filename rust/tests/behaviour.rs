@@ -163,23 +163,6 @@ fn claude_usage() {
     assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 1586);
 }
 
-#[test]
-fn agenthq() {
-    let home = claude_home("agenthq");
-    let rust = run(&home.0, HELPER, &["agenthq"]);
-    let shop = &rust["projects"][0];
-    assert_eq!((&shop["state"], &shop["name"]), (&"waiting".into(), &"shop".into()));
-    let counts = &shop["counts"];
-    assert_eq!(
-        (&counts["pending"], &counts["running"], &counts["blocked"], &counts["done"], &counts["failed"]),
-        (&1.into(), &2.into(), &3.into(), &6.into(), &1.into())
-    );
-    assert_eq!(
-        (&rust["projects"][1]["state"], &rust["projects"][1]["counts"]["stopped"]),
-        (&"offline".into(), &1.into())
-    );
-}
-
 /// Archivos rotos o ausentes: respuesta vacía, nunca un fallo.
 #[test]
 fn claude_without_data_or_broken() {
@@ -187,7 +170,6 @@ fn claude_without_data_or_broken() {
     let state = |h: &Dir| h.write(".local/state/quantum/claude/api-usage.cache", &fill("{\"tried\":{{=0}}}", now()));
     state(&home);
     assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 0);
-    assert_eq!(run(&home.0, HELPER, &["agenthq"])["projects"], Value::Array(vec![]));
     let odd = "\u{0}\n[\"usage\"]\n{\"type\":\"assistant\",\"message\":\"usage\"}\n{\"type\":5,\"timestamp\":\"ayer\"}\n\
         {\"type\":\"assistant\",\"timestamp\":\"2026-13-99T99:99:99Z\",\"message\":{\"id\":1,\"usage\":{\"input_tokens\":-1},\"content\":[1,{\"type\":\"tool_use\"}]}}\n\
         {\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\"}]}}\n{\"usage\": sin acabar";
@@ -198,7 +180,6 @@ fn claude_without_data_or_broken() {
     home.write(".claude/sessions/1.json", "");
     home.write(".local/state/quantum/claude/x.json", "[]");
     assert_eq!(run(&home.0, HELPER, &["claude-usage"])["week"]["tokens"], 0);
-    run(&home.0, HELPER, &["agenthq"]);
 }
 
 /// Contadores en dos momentos: `k` = 0 y 1.

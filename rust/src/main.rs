@@ -5,7 +5,7 @@ mod idle;
 mod iwd;
 mod statusline;
 
-use quantum_claude::{agenthq, claude_usage};
+use quantum_claude::claude_usage;
 use quantum_core::Sink;
 use quantum_system::{activity, sysinfo};
 use serde_json::Value;
@@ -13,7 +13,8 @@ use std::io::Write;
 use std::os::unix::process::parent_id;
 use std::time::Duration;
 
-const USAGE: &str = "uso: quantum-helper claude-usage [--watch] | agenthq [--watch|--pretty] | sysinfo [detail] | idle | activity | iwd | statusline";
+const USAGE: &str =
+    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | statusline";
 
 /// Lectores residentes sin quantumd: una línea por cada cambio.
 struct Stdout {
@@ -52,9 +53,6 @@ fn main() {
     match args[..] {
         ["claude-usage"] => println!("{}", claude_usage::once()),
         ["claude-usage", "--watch"] => claude_usage::watch(&mut Stdout::new()),
-        ["agenthq"] => println!("{}", agenthq::once()),
-        ["agenthq", "--pretty"] => println!("{:#}", agenthq::once()),
-        ["agenthq", "--watch"] => agenthq::watch(&mut Stdout::new(), agenthq::INTERVAL),
         ["sysinfo"] => sysinfo::watch(&mut Stdout::new()),
         ["sysinfo", "detail"] => sysinfo::watch_detail(&mut Stdout::new()),
         ["idle"] => std::process::exit(idle::run()),

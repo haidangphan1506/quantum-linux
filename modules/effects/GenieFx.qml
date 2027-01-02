@@ -132,10 +132,9 @@ PanelWindow {
         onFinished: fx.finish()
     }
 
-    // Ocultar / mostrar la ventana real con hyprctl (la captura ya tiene el contenido)
+    // Ocultar / mostrar la ventana real (la captura ya tiene el contenido)
     function winSet(value: string): void {
-        Quickshell.execDetached(["hyprctl", "dispatch",
-            `hl.dsp.window.set_prop({ prop = "opacity", value = "${value}", window = "address:${fx.addr}" })`]);
+        Hypr.dispatch(`hl.dsp.window.set_prop({ prop = "opacity", value = "${value}", window = "address:${fx.addr}" })`);
     }
 
     function begin(): void {
@@ -152,7 +151,7 @@ PanelWindow {
         if (fx.mode === "open" || fx.mode === "restore") {
             fx.winSet("1.0");
         } else if (fx.mode === "close") {
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.window.close({ window = "address:${fx.addr}" })`]);
+            Hypr.dispatch(`hl.dsp.window.close({ window = "address:${fx.addr}" })`);
         }
         // «min»: minimize.lua mueve la ventana al workspace oculto al terminar
     }

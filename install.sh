@@ -54,8 +54,8 @@ PAC=(sudo pacman -S --needed); ((YES)) && PAC+=(--noconfirm)
 PKGS=(
   # compositor + shell
   hyprland quickshell xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit-kde-agent
-  # Qt6 mà các module QML import (Quick3D cho agentviz3d/agentoffice, Multimedia cho wallpaper động)
-  qt6-declarative qt6-5compat qt6-multimedia qt6-quick3d qt6-svg qt6-wayland qt6-shadertools
+  # Qt6 mà các module QML import (Multimedia cho wallpaper động)
+  qt6-declarative qt6-5compat qt6-multimedia qt6-svg qt6-wayland qt6-shadertools
   # âm thanh, mạng, bluetooth, nguồn
   pipewire pipewire-pulse pipewire-alsa wireplumber libpulse swh-plugins   # swh: limiter cho sink Boost/Mono
   iwd bluez bluez-utils blueman
@@ -163,18 +163,10 @@ link "$REPO" "$CFG/quickshell/caelestia"
 link "$REPO" "$CFG/quickshell/quantum"        # bí danh: một số comment/tài liệu dùng "qs -c quantum"
 
 # launcher cho các app phụ + .desktop (Wm.qml tra icon/tên qua DesktopEntries)
-link "$REPO/apps/agentoffice/claude-agentoffice" "$BIN/claude-agentoffice"
-link "$REPO/apps/agentviz3d/claude-agentviz3d" "$BIN/claude-agentviz3d"
-link "$REPO/apps/agenthq/claude-agenthq" "$BIN/claude-agenthq"
 link "$REPO/apps/store/quantum-store" "$BIN/quantum-store"
 link "$REPO/apps/learn/quantum-learn" "$BIN/quantum-learn"
-link "$REPO/apps/vpsdash/quantum-vps" "$BIN/quantum-vps"
-# quantum-vps-helper (chạy root qua sudo) KHÔNG link vào $BIN và KHÔNG tự cài sudoers: collector.py đọc file này ngay trong repo
-# và tự sinh lệnh cài (hello.helper_install). Ở đây chỉ bảo đảm quyền thực thi và nhắc người dùng cài bằng tay.
-[[ -f "$REPO/apps/vpsdash/quantum-vps-helper" ]] && run chmod +x "$REPO/apps/vpsdash/quantum-vps-helper"
-c "VPS Dashboard: helper root là tuỳ chọn, cài bằng tay (cần sudo, xem $REPO/apps/vpsdash/README.md): trong app, mục cài helper hiển thị lệnh để chạy"
 run mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
-for d in quantum-personalize claude-agenthq quantum-activitymonitor quantum-store quantum-learn quantum-vps; do
+for d in quantum-personalize quantum-activitymonitor quantum-store quantum-learn; do
   run install -Dm644 "$REPO/assets/$d.desktop" "$HOME/.local/share/applications/$d.desktop"
   run install -Dm644 "$REPO/assets/$d.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$d.svg"
 done
@@ -299,9 +291,15 @@ if ((DOTS)); then
   put "$REPO/config/pavucontrol.ini" "$CFG/pavucontrol.ini"
   # sink ảo Boost (+6 dB, limiter) và Mono cho tai nghe - xem config/pipewire/pipewire.conf.d/quantum-audio.conf
   put "$REPO/config/pipewire/pipewire.conf.d/quantum-audio.conf" "$CFG/pipewire/pipewire.conf.d/quantum-audio.conf"
+  # Ký hiệu ×, −, ⤡ trên nút của thanh tiêu đề hyprbars (scripts/gen-traffic-font.py)
+  put "$REPO/assets/fonts/quantum-traffic.ttf" "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/quantum-traffic.ttf"
+  run fc-cache -f "${XDG_DATA_HOME:-$HOME/.local/share}/fonts" || true
   # Nút cửa sổ kiểu macOS (đỏ/vàng/xanh, bên trái) cho app GTK và Brave/Chromium (theme GTK)
   for v in 3 4; do
     put "$REPO/config/gtk/quantum-window-buttons-gtk$v.css" "$CFG/gtk-$v.0/quantum-window-buttons.css"
+    for s in close minimize maximize; do
+      put "$REPO/config/gtk/quantum-button-$s.svg" "$CFG/gtk-$v.0/quantum-button-$s.svg"
+    done
     grep -qs 'quantum-window-buttons.css' "$CFG/gtk-$v.0/gtk.css" \
       || { ((DRY)) || echo '@import url("quantum-window-buttons.css");' >> "$CFG/gtk-$v.0/gtk.css"; }
   done

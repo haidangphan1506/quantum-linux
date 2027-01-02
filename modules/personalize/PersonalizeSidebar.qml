@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.components
+import qs.components.window
 
 Rectangle {
     id: side
@@ -23,11 +24,25 @@ Rectangle {
         color: Theme.alpha(Theme.fg, 0.08)
     }
 
+    // al pie: vuelve lo visual a como estaba al abrir la ventana
+    PillButton {
+        id: undoButton
+        visible: Settings.canUndo
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 10
+        implicitHeight: 34
+        icon: "undo"
+        text: I18n.t("Deshacer cambios")
+        onClicked: Settings.undo()
+    }
+
     Flickable {
         anchors.fill: parent
         anchors.margins: 10
         anchors.topMargin: 14
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: undoButton.visible ? undoButton.height + 20 : 10
         contentHeight: col.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -38,7 +53,8 @@ Rectangle {
             spacing: 1
 
             // botones de ventana (rojo / amarillo / verde)
-            WinButtons {
+            WindowButtons {
+                inactiveColor: Theme.alpha(Theme.fg, 0.18)
                 Layout.leftMargin: 6
                 Layout.topMargin: 2
                 Layout.bottomMargin: 14

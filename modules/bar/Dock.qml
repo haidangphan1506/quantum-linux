@@ -157,7 +157,7 @@ Variants {
             property int delta: 0
             property string side: "bottom"
             interval: 350
-            onTriggered: Quickshell.execDetached(["hyprctl", "eval", "cael_refit('" + side + "', " + delta + ")"])
+            onTriggered: Hypr.refit(side, delta)
         }
         color: "transparent"
         mask: Region {

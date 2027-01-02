@@ -1,1 +1,0 @@
-../../../services/Daemon.qml

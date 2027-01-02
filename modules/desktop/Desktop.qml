@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 import "layout.js" as Layout
+import "widgets.js" as Widgets
 
 // El escritorio (como el Finder): los archivos de la carpeta Escritorio y los widgets.
 // Clic elige (Ctrl+clic o arrastrar un recuadro: varios), doble clic abre, arrastrar
@@ -239,7 +240,30 @@ PanelWindow {
         onReleased: { band = false; rubber.width = 0; rubber.height = 0; }
     }
 
-    DesktopWidgets { id: widgets; anchors.fill: parent }
+    DesktopWidgets {
+        id: widgets
+        anchors.fill: parent
+        onMenuRequested: (uid, x, y) => {
+            keys.forceActiveFocus();
+            win.renaming = "";
+            menu.show(x, y, false);
+            menu.widget = uid;
+        }
+    }
+
+    function closeWidgetPanels(): void {
+        editor.uid = "";
+        Shell.widgetEdit = false;
+        keys.forceActiveFocus();
+    }
+    // la galería se puede cerrar desde fuera (IPC `shell widgets`)
+    Connections {
+        target: Shell
+        function onWidgetEditChanged(): void {
+            widgets.ghost = null;
+            if (!Shell.widgetEdit) keys.forceActiveFocus();
+        }
+    }
 
     Item {
         id: grid
@@ -397,30 +421,53 @@ PanelWindow {
             else if (e.key === Qt.Key_Delete) win.trash();
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_F2) win.startRename();
             else if (e.key === Qt.Key_Space) win.preview();
-            else if (e.key === Qt.Key_Escape) { win.selected = []; menu.visible = false; Shell.widgetEdit = false; }
+            else if (e.key === Qt.Key_Escape) { win.selected = []; menu.visible = false; win.closeWidgetPanels(); }
             else return;
             e.accepted = true;
         }
     }
 
     WidgetGallery {
+        host: widgets
         visible: Shell.widgetEdit
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
-        onToggled: (id, on) => widgets.setEnabled(id, on)
+        onClosed: win.closeWidgetPanels()
+    }
+
+    WidgetEditor {
+        id: editor
+        host: widgets
+        onClosed: { uid = ""; keys.forceActiveFocus(); }
     }
 
     Rectangle {
         id: menu
         property bool onFile: false
+        property string widget: ""       // uid: menú de un widget
+        onHeightChanged: if (visible) y = Math.max(0, Math.min(y, win.height - height - 4))
+        readonly property var widgetEntries: {
+            const uid = widget, item = uid ? widgets.item(uid) : null;
+            if (!item) return [];
+            const info = Widgets.info(item.type);
+            return [
+                { t: I18n.t("Editar «%1»").arg(I18n.t(info.t)), when: !!info.editable, run: () => editor.uid = uid },
+            ].concat(info.sizes.length > 1 ? info.sizes.map(s => (
+                { t: (s === item.size ? "✓ " : "    ") + I18n.t(Widgets.sizeNames[s]), run: () => widgets.resize(uid, s) }
+            )) : []).concat([
+                { t: I18n.t("Eliminar widget"), run: () => { if (editor.uid === uid) editor.uid = ""; widgets.remove(uid); } },
+                { t: I18n.t("Editar widgets") + "…", run: () => Shell.widgetEdit = true },
+            ]);
+        }
         function show(px: real, py: real, file: bool): void {
             onFile = file;
+            widget = "";
             visible = true;
             x = Math.min(px, win.width - width - 4);
             y = Math.min(py, win.height - height - 4);
         }
-        readonly property var entries: onFile ? [
+        readonly property var entries: widget ? widgetEntries : onFile ? [
             { t: I18n.t("Abrir"), run: () => win.selected.forEach(win.open) },
             { t: I18n.t("Vista previa"), when: win.selected.length === 1 && Shell.canPreview(win.selected[0]), run: () => win.preview() },
             { t: I18n.t("Renombrar"), when: win.selected.length === 1, run: () => win.startRename() },
@@ -432,7 +479,7 @@ PanelWindow {
             { t: I18n.t("Pegar"), when: Settings.desktop.icons, run: () => win.paste() },
             { t: I18n.t("Ordenar iconos"), when: Settings.desktop.icons, run: () => Settings.set("desktop", "positions", ({})) },
             { t: I18n.t("Editar widgets") + "…", run: () => { Shell.widgetEdit = true; keys.forceActiveFocus(); } },
-            { t: I18n.t("Recolocar widgets"), when: Object.keys(Settings.desktop.widgetPos ?? {}).length > 0, run: () => Settings.set("desktop", "widgetPos", ({})) },
+            { t: I18n.t("Recolocar widgets"), when: widgets.items.some(o => o.x !== undefined), run: () => widgets.tidy() },
             { t: I18n.t("Cambiar el fondo de pantalla…"), run: () => Shell.toggleWallpapers() },
             { t: I18n.t("Opciones del escritorio…"), run: () => Shell.personalizePage("desktop") },
             { t: I18n.t("Abrir la carpeta Escritorio"), run: () => Quickshell.execDetached(["xdg-open", win.dir]) },

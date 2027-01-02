@@ -12,10 +12,10 @@ local EXTRA_HEADER = { ["firefox"] = true }
 
 -- Vi tri nut va chieu cao header theo kieu (tinh tu goc tren-trai cua so, do bang anh chup):
 --   gtk3: Brave/Chromium/hop thoai GTK3 -> do x 9-24, vang 38-51, xanh 65-80, y 12-30
---   adw : GTK4/libadwaita (Nautilus...)   -> do x 10-19, vang ~31, xanh 51-62, y 17-28
+--   adw : GTK4/libadwaita (Nautilus...)   -> do x 12-27, vang 40-55, xanh 68-83
 local KINDS = {
     gtk3 = { header = 42, y0 = 4, y1 = 40, yellow = { 31, 58 }, green = { 58, 87 } },
-    adw  = { header = 46, y0 = 6, y1 = 40, yellow = { 24, 44 }, green = { 44, 68 } },
+    adw  = { header = 46, y0 = 6, y1 = 40, yellow = { 34, 61 }, green = { 61, 90 } },
     own  = { header = 42 },
 }
 local function kind_of(w)

@@ -85,7 +85,7 @@ Scope {
             Timer {
                 id: wsTimer
                 interval: 60
-                onTriggered: Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ workspace = ${win.leaveTo} })`])
+                onTriggered: Hypr.dispatch(`hl.dsp.focus({ workspace = ${win.leaveTo} })`)
             }
 
             // selección con teclado (índice en results); -1 = ninguna

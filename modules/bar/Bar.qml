@@ -44,7 +44,7 @@ Variants {
             id: refitTimer
             property int delta: 0
             interval: 350
-            onTriggered: Quickshell.execDetached(["hyprctl", "eval", "cael_refit('top', " + delta + ")"])
+            onTriggered: Hypr.refit("top", delta)
         }
 
         // franja completa (modo pegada)

@@ -87,6 +87,7 @@ fn run() -> io::Result<()> {
     hub.add(Box::new(modules::Clima::new()));
     hub.add(Box::new(modules::Salud));
     hub.add(Box::new(modules::Equipo));
+    hub.add(Box::new(modules::Hyprland));
     hub.add(Box::new(theme::Tema::new()));
     hub.add(Box::new(settings::Ajustes::new(paths::config_home().join("quantum").join("settings.json"))));
     let hub = Arc::new(hub);

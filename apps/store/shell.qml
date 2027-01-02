@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "window"
 
 // Quantum Store: cửa hàng ứng dụng cho pacman (repo chính thức) + AUR (qua paru/yay).
 // App độc lập (tiến trình Quickshell riêng, giống Claude Agent HQ): mở bằng launcher `quantum-store`
@@ -646,11 +647,19 @@ ShellRoot {
                 color: app.side
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: app.line }
 
+                WindowDrag { width: parent.width; height: 44 }
+
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 12
                     anchors.topMargin: 16
                     spacing: 2
+
+                    WindowButtons {
+                        Layout.leftMargin: 4
+                        Layout.bottomMargin: 14
+                        onCloseRequested: Qt.quit()
+                    }
 
                     // ô tìm kiếm
                     Rectangle {

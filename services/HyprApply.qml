@@ -35,26 +35,20 @@ Singleton {
         }
     }
 
-    function hypr(code: string): void {
-        Quickshell.execDetached(["hyprctl", "eval", code]);
-    }
+    function hypr(code: string): void { Hypr.lua(code); }
     function num(v: real): string { return Number(v).toFixed(3); }
 
     // ------------------------------------------------------------------ entrada
     property var touchpads: []
-    Process {
-        id: devProc
+    // Espera un poco a quantumd al arrancar; si no está, Hypr usa hyprctl
+    Timer {
         running: true
-        command: ["hyprctl", "devices", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    // el nombre lo pone el dispositivo USB y acaba dentro de código Lua: solo caracteres inofensivos
-                    root.touchpads = JSON.parse(text).mice.map(x => x.name).filter(n => /touchpad|trackpad/i.test(n) && /^[\w.:+\/()-]+$/.test(n));
-                } catch (e) {}
-                root.applyInput();
-            }
-        }
+        interval: 300
+        onTriggered: Hypr.devices(data => {
+            // el nombre lo pone el dispositivo USB y acaba dentro de código Lua: solo caracteres inofensivos
+            root.touchpads = (data?.mice ?? []).map(x => x.name).filter(n => /touchpad|trackpad/i.test(n) && /^[\w.:+\/()-]+$/.test(n));
+            root.applyInput();
+        })
     }
 
     readonly property string inputLua: {
@@ -80,9 +74,18 @@ Singleton {
         target: Settings.mouse
         function onCursorSizeChanged(): void {
             if (!root.ready) return;
-            const s = String(Settings.mouse.cursorSize);
-            Quickshell.execDetached(["sh", "-c", `t=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'"); ` +
-                                     `hyprctl setcursor "$t" ${s}; gsettings set org.gnome.desktop.interface cursor-size ${s}`]);
+            cursorTheme.running = true;
+        }
+    }
+    Process {
+        id: cursorTheme
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const size = Settings.mouse.cursorSize;
+                Hypr.setCursor(text.trim().replace(/^'|'$/g, ""), size);
+                Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", String(size)]);
+            }
         }
     }
 

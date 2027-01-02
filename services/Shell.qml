@@ -98,7 +98,7 @@ Singleton {
     }
 
     function screenPower(on: bool): void {
-        Quickshell.execDetached(["hyprctl", "eval", `hl.dispatch(hl.dsp.dpms({ action = "${on ? "enable" : "disable"}" }))`]);
+        Hypr.lua(`hl.dispatch(hl.dsp.dpms({ action = "${on ? "enable" : "disable"}" }))`);
     }
 
     // Abre el centro de control en la página de redes Wi-Fi.
@@ -145,7 +145,7 @@ Singleton {
         const t = personalizeOpen ? personalizeToplevel() : null;
         if (t && Hyprland.activeToplevel !== t) {
             const a = t.address.startsWith("0x") ? t.address : "0x" + t.address;
-            Quickshell.execDetached(["hyprctl", "eval", `cael_activate('${a}')`]);
+            Hypr.activate(a, false);
             return;
         }
         closeAll();
@@ -160,7 +160,7 @@ Singleton {
         const t = activityOpen ? activityToplevel() : null;
         if (t && Hyprland.activeToplevel !== t) {
             const a = t.address.startsWith("0x") ? t.address : "0x" + t.address;
-            Quickshell.execDetached(["hyprctl", "eval", `cael_activate('${a}')`]);
+            Hypr.activate(a, false);
             return;
         }
         activityOpen = !activityOpen;
@@ -196,8 +196,7 @@ Singleton {
         gameMode = on;
         Quickshell.execDetached(["sh", "-c", "command -v quantum-theme >/dev/null && exec quantum-theme gamemode " + (on ? "on" : "off") + "; exit 0"]);
         // Hyprland: desactiva (o restaura) todas las animaciones, blur y sombras del compositor
-        Quickshell.execDetached(["hyprctl", "eval",
-            `hl.config({ animations = { enabled = ${!on} }, decoration = { blur = { enabled = ${!on} }, shadow = { enabled = ${!on} } } })`]);
+        Hypr.lua(`hl.config({ animations = { enabled = ${!on} }, decoration = { blur = { enabled = ${!on} }, shadow = { enabled = ${!on} } } })`);
     }
 
     IpcHandler {

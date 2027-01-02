@@ -1,0 +1,116 @@
+diff --git a/app/painter.go b/app/painter.go
+index 3d863ee..6506f40 100644
+--- a/app/painter.go
++++ b/app/painter.go
+@@ -1487,6 +1487,9 @@ func (painter *painter) titlebarInsets() (leading, trailing float32) {
+ 		// The buttons Viva draws may be narrower than a slot each: the traffic
+ 		// lights are a group. The page keeps clear of what is really there.
+ 		trailing = painter.controls.trailingExtent()
++		if leftTrafficLights() && painter.controls.style != nil && painter.controls.style().Appearance == WindowControlsAppearanceTrafficLights {
++			leading, trailing = trailing, 0
++		}
+ 	}
+ 	return leading, trailing
+ }
+diff --git a/app/window_controls.go b/app/window_controls.go
+index bc6455a..1e4b9ce 100644
+--- a/app/window_controls.go
++++ b/app/window_controls.go
+@@ -2,6 +2,9 @@ package app
+ 
+ import (
+ 	"math"
++	"os"
++	"os/exec"
++	"runtime"
+ 	"strings"
+ 
+ 	"github.com/vivaui/viva/gfx"
+@@ -125,8 +128,8 @@ const glyph = 10
+ // space between two of them, and twelve points clear of the window's edge.
+ const (
+ 	trafficLightDiameter = float32(14)
+-	trafficLightGap      = float32(9)
+-	trafficLightMargin   = float32(12)
++	trafficLightGap      = float32(14)
++	trafficLightMargin   = float32(10)
+ 	// trafficLightRim is how far the ring around a light reaches past it, and
+ 	// trafficLightGlyph the glyph's size inside a light. trafficLightPadding is
+ 	// the room around the light that belongs to its hit.
+@@ -190,9 +193,25 @@ type windowControls struct {
+ 	ids  [3]gfx.ID
+ }
+ 
++// desktopStyle is the application's style, as traffic lights on a session
++// that puts them at the leading end, whatever look the application chose.
++func desktopStyle(style func() WindowControlsStyle) func() WindowControlsStyle {
++	if !leftTrafficLights() {
++		return style
++	}
++	return func() WindowControlsStyle {
++		chosen := WindowControlsStyle{}
++		if style != nil {
++			chosen = style()
++		}
++		chosen.Appearance = WindowControlsAppearanceTrafficLights
++		return chosen
++	}
++}
++
+ func newWindowControls(config *Config) *windowControls {
+ 	return &windowControls{
+-		style:  config.WindowControls,
++		style:  desktopStyle(config.WindowControls),
+ 		clear:  config.ClearColor,
+ 		height: platform.Config{TitlebarHeight: config.TitlebarHeight}.TitlebarStrip(),
+ 		theme:  currentDesktopTheme(),
+@@ -357,11 +376,31 @@ func buttonHit(style WindowControlsStyle, button gfx.Rect) gfx.Rect {
+ 	}
+ }
+ 
++// leftTrafficLights reports whether the lights sit at the strip's leading end,
++// close first, as on macOS: on a Hyprland session.
++func leftTrafficLights() bool {
++	return runtime.GOOS == "linux" && os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != ""
++}
++
++// hyprlandEval runs one of the desktop's Lua window functions. Hyprland ignores
++// a client's minimize, so the buttons call these instead.
++func hyprlandEval(code string) {
++	command := exec.Command("hyprctl", "eval", code)
++	if command.Start() == nil {
++		go func() { _ = command.Wait() }()
++	}
++}
++
+ // trafficLightRect is where a traffic light sits: the three run from the
+ // window's trailing edge inward, the close one nearest the edge.
+ func trafficLightRect(size gfx.Size, strip float32, index int) gfx.Rect {
+ 	step := trafficLightDiameter + trafficLightGap
+ 	left := size.Width - trafficLightMargin - trafficLightDiameter - float32(2-index)*step
++	if leftTrafficLights() {
++		// close, minimize, maximize from the leading edge
++		slot := [3]float32{windowControlMinimize: 1, windowControlMaximize: 2, windowControlClose: 0}[index]
++		left = trafficLightMargin + slot*step
++	}
+ 	return gfx.Rect{
+ 		X:      left,
+ 		Y:      (strip - trafficLightDiameter) / 2,
+@@ -401,11 +440,15 @@ func (controls *windowControls) activate(id gfx.ID) {
+ 	which, _ := controls.control(id)
+ 	switch which {
+ 	case windowControlMinimize:
+-		if actions.Minimize != nil {
++		if leftTrafficLights() {
++			hyprlandEval("cael_minimize('')")
++		} else if actions.Minimize != nil {
+ 			actions.Minimize()
+ 		}
+ 	case windowControlMaximize:
+-		if actions.ToggleMaximize != nil {
++		if leftTrafficLights() {
++			hyprlandEval("cael_toggle_size('')")
++		} else if actions.ToggleMaximize != nil {
+ 			actions.ToggleMaximize()
+ 		}
+ 	case windowControlClose:

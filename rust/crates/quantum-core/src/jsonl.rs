@@ -1,5 +1,5 @@
 //! Lectura incremental de los registros .jsonl de Claude Code (solo crecen por el final).
-//! La comparten claude-usage y agenthq.
+//! La usa claude-usage.
 
 use serde::{Deserialize, Serialize};
 use std::fs::{File, Metadata};

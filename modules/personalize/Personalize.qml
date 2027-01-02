@@ -145,6 +145,7 @@ Scope {
             IpcHandler {
                 target: "personalize"
                 function page(id: string): void { win.go(id); }
+                function undo(): void { Settings.undo(); }
                 function advanced(on: bool): void { Settings.setUi("advanced", on); }
                 function scroll(y: real): void { flick.contentY = y; }
             }
@@ -164,6 +165,16 @@ Scope {
 
                     PersonalizeHeader { host: win }
 
+                    // quantumd caído o sin poder escribir: los cambios siguen en cola
+                    Text {
+                        visible: Settings.unsaved
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 24
+                        Layout.rightMargin: 24
+                        text: I18n.t("No se han guardado los cambios; se guardarán cuando quantumd vuelva a funcionar.")
+                        color: "#FF3B30"
+                        wrapMode: Text.Wrap
+                    }
 
                     Flickable {
                         id: flick

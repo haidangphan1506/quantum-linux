@@ -8,6 +8,8 @@ import qs.components
 // Bluetooth conectado que informe su carga; los huecos quedan como anillos vacíos.
 DeskCard {
     id: card
+    property string size: "m"       // s: cuatro anillos en cuadrado, sin porcentaje
+    readonly property bool small: size === "s"
 
     readonly property var laptop: UPower.displayDevice
     readonly property var entries: {
@@ -22,14 +24,16 @@ DeskCard {
         return out.slice(0, 4);
     }
 
-    Row {
+    Grid {
         anchors.centerIn: parent
+        columns: card.small ? 2 : 4
+        rowSpacing: 12
         Repeater {
             model: card.entries
             Column {
                 id: slot
                 required property var modelData
-                width: (card.width - 24) / 4
+                width: (card.width - 24) / (card.small ? 2 : 4)
                 spacing: 10
                 Item {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -55,6 +59,7 @@ DeskCard {
                     Icon { anchors.centerIn: parent; visible: !!slot.modelData; text: slot.modelData?.icon ?? ""; size: 26; color: card.ink }
                 }
                 Txt {
+                    visible: !card.small
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: slot.modelData ? Math.round(slot.modelData.level * 100) + "%" : " "
