@@ -21,10 +21,11 @@ ColumnLayout {
     Component.onCompleted: lister.running = true
     Process {
         id: lister
-        command: ["sh", "-c", "for d in /usr/share/backgrounds/quantum \"$HOME/Imágenes/Fondos\" \"$HOME/Pictures/Wallpapers\" \"$HOME/Pictures\" \"$(dirname \"$1\")\"; do " +
-                  "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( " + Wallpaper.findExpr + " \\); done | sort -u",
-                  "sh", Settings.appearance.wallpaper]
-        stdout: StdioCollector { onStreamFinished: { page.walls = text.trim().split("\n").filter(s => s.length); Wallpaper.prepare(page.walls); } }
+        command: {
+            const current = Settings.appearance.wallpaper;
+            return Wallpaper.listCommand([Quickshell.env("HOME") + "/Pictures", current.substring(0, current.lastIndexOf("/"))]);
+        }
+        stdout: StdioCollector { onStreamFinished: { page.walls = JSON.parse(text || "[]"); Wallpaper.prepare(page.walls); } }
     }
 
     function thumb(path: string): string {

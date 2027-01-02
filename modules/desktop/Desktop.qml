@@ -26,7 +26,7 @@ PanelWindow {
 
     readonly property string dirUrl: Core.StandardPaths.writableLocation(Core.StandardPaths.DesktopLocation)
     readonly property string dir: decodeURIComponent(dirUrl.replace(/^file:\/\//, ""))
-    readonly property string script: Quickshell.shellDir + "/scripts/desktop-files.sh"
+    readonly property var filesCmd: ["sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "files"]
     readonly property int cellW: 96
     readonly property int cellH: 104
     readonly property int rows: Math.max(1, Math.floor((height - 24) / cellH))
@@ -64,7 +64,7 @@ PanelWindow {
     }
     function open(name: string): void {
         const p = path(name);
-        Quickshell.execDetached(name.endsWith(".desktop") ? ["bash", script, "launch", p, I18n.t("No se abrió: es un lanzador sin permiso de ejecución. Si confías en él, márcalo como ejecutable.")] : ["xdg-open", p]);
+        Quickshell.execDetached(name.endsWith(".desktop") ? filesCmd.concat(["launch", p, I18n.t("No se abrió: es un lanzador sin permiso de ejecución. Si confías en él, márcalo como ejecutable.")]) : ["xdg-open", p]);
     }
     function preview(): void {
         const p = selected.length === 1 ? path(selected[0]) : "";
@@ -76,7 +76,7 @@ PanelWindow {
         selected = [];
     }
     function files_(args: var): void {
-        op.command = ["bash", script].concat(args);
+        op.command = filesCmd.concat(args);
         op.running = true;
     }
     function newFolder(): void {

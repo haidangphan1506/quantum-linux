@@ -230,7 +230,7 @@ Item {
             { text: I18n.t("Buscar apps") + "…", action: () => Shell.toggleSpotlight() },
             // { text: I18n.t("Asistente de Quantum"), action: () => Assistant.show() },   // TẠM TẮT trợ lý
             { separator: true },
-            { text: I18n.t("Atajos de teclado"), action: () => Quickshell.execDetached(["kitty", "--title", I18n.t("Atajos de teclado"), "--hold", Quickshell.shellDir + "/scripts/keybinds.sh"]) }
+            { text: I18n.t("Atajos de teclado"), action: () => Quickshell.execDetached(["kitty", "--title", I18n.t("Atajos de teclado"), "--hold", "sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "keybinds", "--strings", Quickshell.shellDir + "/i18n/strings.json"]) }
         ]
     }
 

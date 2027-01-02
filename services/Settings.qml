@@ -472,7 +472,7 @@ Singleton {
             property string bottomLeft: ""
             property string bottomRight: ""
         }
-        // Copias de seguridad (scripts/backup.sh)
+        // Copias de seguridad (quantumd, tema «backup»)
         property JsonObject backup: JsonObject {
             property string dest: ""
             property bool auto: false                // una vez al día

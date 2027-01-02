@@ -22,9 +22,14 @@ Singleton {
     // shell.qml llama a init() para que el singleton exista desde el arranque
     function init(): void {}
 
-    // Toma un inhibidor «delay» de logind y bloquea cuando llega PrepareForSleep
+    // Bloquear antes de suspender lo hace quantumd (tema «guard»); sin él, el script
+    DaemonTopic { id: daemonGuard; topic: "guard" }
+    readonly property bool guarded: daemonGuard.live && daemonGuard.value?.sleepGuard === true
+    // margen al arrancar para que el daemon conteste antes de lanzar el script
+    property bool waited: false
+    Timer { running: true; interval: 3000; onTriggered: root.waited = true }
     Process {
-        running: Settings.power.lockOnSleep
+        running: Settings.power.lockOnSleep && root.waited && !root.guarded
         command: ["bash", Quickshell.shellDir + "/scripts/sleep-lock.sh"]
     }
 

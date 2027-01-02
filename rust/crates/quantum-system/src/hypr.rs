@@ -2,6 +2,7 @@
 //! abrir un proceso. Cada orden usa una conexión nueva, así que recargar Hyprland no deja nada
 //! colgado. Las funciones de minimize.lua se montan aquí con sus argumentos ya comprobados.
 
+use crate::hyprcfg;
 use serde_json::Value;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -24,7 +25,7 @@ pub fn socket_path() -> Option<PathBuf> {
     Some(quantum_core::paths::runtime_dir()?.join("hypr").join(signature).join(".socket.sock"))
 }
 
-fn request(socket: &Path, command: &str) -> Result<String, Error> {
+fn send(socket: &Path, command: &str) -> Result<String, Error> {
     let io = |e: std::io::Error| Error::Failed(format!("Hyprland: {e}"));
     let mut stream = UnixStream::connect(socket).map_err(io)?;
     stream.set_read_timeout(Some(TIMEOUT)).map_err(io)?;
@@ -33,6 +34,12 @@ fn request(socket: &Path, command: &str) -> Result<String, Error> {
     let mut reply = Vec::new();
     stream.read_to_end(&mut reply).map_err(io)?;
     Ok(String::from_utf8_lossy(&reply).into_owned())
+}
+
+/// Una orden suelta al Hyprland de esta sesión.
+pub fn request(command: &str) -> Result<String, Error> {
+    let socket = socket_path().ok_or_else(|| Error::Failed("no hay sesión de Hyprland".into()))?;
+    send(&socket, command)
 }
 
 /// Dirección de ventana («0x…» en hexadecimal) o, si `empty`, vacía = la ventana activa.
@@ -103,7 +110,17 @@ pub const METHODS: [&str; 11] = [
 
 /// Ejecuta `method` en el Hyprland que escucha en `socket`. `devices` devuelve su JSON; el resto, `null`.
 pub fn call(socket: &Path, method: &str, params: &Value) -> Result<Value, Error> {
-    let reply = request(socket, &command(method, params)?)?;
+    let command = if hyprcfg::METHODS.contains(&method) {
+        let pads = match method {
+            "input" => hyprcfg::touchpads(&call(socket, "devices", &Value::Null)?),
+            _ => Vec::new(),
+        };
+        let cache = quantum_core::paths::cache_home().join("quantum");
+        format!("eval {}", hyprcfg::lua(method, params, &pads, &cache).map_err(Error::Params)?)
+    } else {
+        command(method, params)?
+    };
+    let reply = send(socket, &command)?;
     if method == "devices" {
         return serde_json::from_str(&reply).map_err(|e| Error::Failed(format!("Hyprland: {e}")));
     }

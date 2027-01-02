@@ -18,7 +18,7 @@ use wayland_protocols::ext::idle_notify::v1::client::{
 };
 
 /// El compositor no ofrece el protocolo: el lanzador usa entonces la versión QML.
-const UNSUPPORTED: i32 = 3;
+pub const UNSUPPORTED: i32 = 3;
 
 /// Segundos (0 = nunca) de cada vigilancia.
 #[derive(PartialEq, Clone, Copy)]
@@ -73,7 +73,7 @@ impl State {
             .arg(if on { "true" } else { "false" })
             .status();
         if let Err(e) = result {
-            eprintln!("quantum-helper idle: qs: {e}");
+            eprintln!("idle: qs: {e}");
         }
     }
 }
@@ -150,12 +150,12 @@ const WANTED: [&str; 2] = ["settings.json", "quantum"];
 fn watch_settings(files: &mut Watch, dir: &Path) {
     if let Some(parent) = dir.parent() {
         if let Err(e) = files.add(parent) {
-            eprintln!("quantum-helper idle: {}: {e}", parent.display());
+            eprintln!("idle: {}: {e}", parent.display());
         }
     }
     if dir.is_dir() {
         if let Err(e) = files.add(dir) {
-            eprintln!("quantum-helper idle: {}: {e}", dir.display());
+            eprintln!("idle: {}: {e}", dir.display());
         }
     }
 }
@@ -173,7 +173,7 @@ fn watch() -> Result<(), Box<dyn std::error::Error>> {
     let mut state =
         State { config: read_config(&settings).unwrap_or_else(|| Config::from(Idle::default())), idle: [false; 4] };
     let mut notifications = create(&notifier, &seat, &qh, &state.config);
-    eprintln!("quantum-helper idle: ext-idle-notify v{}", notifier.version());
+    eprintln!("idle: ext-idle-notify v{}", notifier.version());
 
     let mut files = Watch::new()?;
     watch_settings(&mut files, &dir);
@@ -226,7 +226,7 @@ pub fn run() -> i32 {
     match watch() {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("quantum-helper idle: {e}");
+            eprintln!("idle: {e}");
             // errores de arranque (sin protocolo, sin seat) -> respaldo en QML
             let startup = e.is::<wayland_client::globals::BindError>();
             if startup {

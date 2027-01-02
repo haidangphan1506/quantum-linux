@@ -11,6 +11,8 @@ StartLimitIntervalSec=0
 
 [Service]
 ExecStart=%h/.local/lib/quantum/quantumd
+# tiến trình con (faked của checkupdates…) thừa hưởng việc chặn SIGTERM: daemon thoát là giết luôn
+KillMode=mixed
 Restart=on-failure
 # chết liên tục thì giãn dần từ 1 tới 30 giây
 RestartSec=1

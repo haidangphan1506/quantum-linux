@@ -804,8 +804,6 @@ dependencies = [
  "quantum-system",
  "serde",
  "serde_json",
- "wayland-client",
- "wayland-protocols",
  "zbus",
 ]
 
@@ -816,8 +814,11 @@ dependencies = [
  "libc",
  "quantum-core",
  "regex",
+ "serde",
  "serde_json",
  "ureq",
+ "wayland-client",
+ "wayland-protocols",
  "zbus",
 ]
 
@@ -838,6 +839,7 @@ dependencies = [
  "quantum-core",
  "quantum-system",
  "serde_json",
+ "zbus",
 ]
 
 [[package]]

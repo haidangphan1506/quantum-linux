@@ -40,7 +40,7 @@ import "modules/windowmenu"
 // bloquear; cuando está todo listo, la pantalla se desvanece y aparece el escritorio.
 ShellRoot {
     // Ajustes del Sistema → Hyprland (mouse, trackpad, teclado, Night Shift, escala…)
-    readonly property bool hyprApply: HyprApply.inputLua !== ""
+    readonly property bool hyprApply: HyprApply.inputParams !== null
 
     // vigila red, Bluetooth, audio y portapapeles desde que arranca el shell (avisa si se caen)
     Component.onCompleted: {

@@ -6,8 +6,11 @@ license-file.workspace = true
 
 [dependencies]
 quantum-core.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 libc.workspace = true
 regex = "1"
 ureq = { version = "2", features = ["json"] }
 zbus = "5"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }

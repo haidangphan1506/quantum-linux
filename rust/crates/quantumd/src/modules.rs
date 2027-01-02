@@ -10,7 +10,9 @@ use quantum_system::browser;
 use quantum_system::calc;
 use quantum_system::health;
 use quantum_system::hypr;
+use quantum_system::hyprcfg;
 use quantum_system::info;
+use quantum_system::record;
 use quantum_system::search;
 use quantum_system::sysinfo;
 use quantum_system::updates;
@@ -26,7 +28,8 @@ pub struct Reader {
     watch: fn(&mut dyn Sink),
 }
 
-pub const ALL: [Reader; 3] = [
+pub const ALL: [Reader; 4] = [
+    Reader { topic: "record", watch: record::watch },
     Reader { topic: "claude-usage", watch: claude_usage::watch },
     Reader { topic: "sysinfo", watch: sysinfo::watch },
     Reader { topic: "sysinfo-detail", watch: sysinfo::watch_detail },
@@ -278,7 +281,7 @@ impl Module for Hyprland {
     }
 
     fn call(&self, method: &str, params: &Value) -> Result<Value, Error> {
-        if !hypr::METHODS.contains(&method) {
+        if !hypr::METHODS.contains(&method) && !hyprcfg::METHODS.contains(&method) {
             return Err(Error::new(Code::UnknownMethod, format!("no existe el método {method}")));
         }
         let socket = hypr::socket_path().ok_or_else(|| Error::new(Code::Failed, "no hay sesión de Hyprland"))?;
@@ -315,6 +318,7 @@ mod tests {
             .map(|r| r.topic)
             .chain([
                 "daemon", "activity", "browser", "settings", "theme", "updates", "weather", "health", "info", "hypr",
+                "guard", "backup",
             ])
             .collect();
         let mut listed = TOPICS.to_vec();

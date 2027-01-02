@@ -56,7 +56,7 @@ ColumnLayout {
             title: I18n.t("Última copia")
             help: Backup.error !== "" ? Backup.error : Backup.last > 0 ? I18n.date(new Date(Backup.last * 1000), "d MMMM yyyy, HH:mm") : I18n.t("Nunca")
             PillButton {
-                text: Backup.running ? I18n.t("Copiando…") : I18n.t("Copiar ahora")
+                text: Backup.running ? I18n.t("Copiando…") + " " + Backup.progress + "%" : I18n.t("Copiar ahora")
                 primary: true
                 implicitHeight: 28
                 enabled_: !Backup.running && Settings.backup.dest !== ""

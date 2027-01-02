@@ -2,44 +2,37 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.services
 
-// Copias de seguridad: lanza scripts/backup.sh a mano o una vez al día.
+// Copias de seguridad: las hace quantumd (tema «backup»), también la diaria automática.
 Singleton {
     id: root
 
-    readonly property bool running: proc.running
+    property bool running: false
+    property int progress: 0       // 0..100
     property string error: ""
     property real last: 0          // segundos (época) de la última copia correcta
+    property int failures: -1      // -1 = aún no se sabe
 
     function run(): void {
-        if (proc.running || !Settings.backup.dest) return;
+        if (running || !Settings.backup.dest) return;
         error = "";
-        proc.command = ["bash", Quickshell.shellDir + "/scripts/backup.sh", Settings.backup.dest];
-        proc.running = true;
+        Daemon.call("backup", "run", null, (data, err) => {
+            if (err) root.error = err.message;
+        });
     }
     function init(): void {}
 
-    Process {
-        id: proc
-        stderr: StdioCollector { onStreamFinished: root.error = text.trim().split("\n").pop() }
-        onExited: code => {
-            if (code === 0) { root.error = ""; lastFile.reload(); }
-            else Quickshell.execDetached(["notify-send", "-a", "Quantum", I18n.t("La copia de seguridad falló"), root.error]);
+    DaemonTopic {
+        topic: "backup"
+        onReceived: d => {
+            root.running = d.running;
+            root.progress = d.progress;
+            root.error = d.error;
+            root.last = d.last;
+            if (root.failures >= 0 && d.failures > root.failures)
+                Quickshell.execDetached(["notify-send", "-a", "Quantum", I18n.t("La copia de seguridad falló"), d.error]);
+            root.failures = d.failures;
         }
-    }
-    FileView {
-        id: lastFile
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/quantum/backup-last"
-        printErrors: false
-        onLoaded: root.last = Number(text().trim()) || 0
-    }
-    // automática: revisa cada hora si ya pasó un día (si falta el disco, reintenta la próxima)
-    Timer {
-        interval: 3600 * 1000
-        repeat: true
-        running: Settings.backup.auto && Settings.backup.dest !== ""
-        onTriggered: if (Date.now() / 1000 - root.last > 86400) root.run()
     }
 }

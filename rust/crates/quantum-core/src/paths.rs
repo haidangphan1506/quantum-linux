@@ -19,6 +19,10 @@ pub fn config_home() -> PathBuf {
     or_home(var("XDG_CONFIG_HOME"), ".config")
 }
 
+pub fn cache_home() -> PathBuf {
+    or_home(var("XDG_CACHE_HOME"), ".cache")
+}
+
 pub fn state_home() -> PathBuf {
     or_home(var("XDG_STATE_HOME"), ".local/state")
 }

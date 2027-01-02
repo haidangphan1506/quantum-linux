@@ -67,6 +67,20 @@ Chỉ có lời gọi, gửi thẳng vào socket lệnh của Hyprland (không m
 | `refit` | `{side: top\|bottom\|left\|right, delta}` |
 | `set_cursor` | `{theme, size}` |
 | `eval`, `dispatch` | `{code}` — Lua nguyên văn, cho phần chưa có hàm riêng |
+| `input` | `{mouse, touchpad, keyboard}` — các mục trong settings.json; tên touchpad do daemon tự hỏi |
+| `monitor` | `{output, mode, place, scale}` |
+| `shader` | `{temperature: K\|null, brightness, contrast, gamma, saturation}` — daemon tự viết file |
+| `look` | `{animations, borderSize, opacity, blur}` |
+| `double_click` | `{action: fill\|minimize\|none}` |
+| `bar_colors` | `{bar, text, idle}` dạng `rgba(rrggbbaa)` |
+
+### `guard`
+
+`{sleepGuard, idle}`: daemon đang giữ inhibitor để khoá trước khi ngủ, và tự theo dõi lúc rảnh. Khi không có chủ đề này shell dùng `scripts/sleep-lock.sh` như cũ.
+
+`record`: `{active, startedAt}` (ms) — `screen-record.sh` ghi pid vào `$XDG_RUNTIME_DIR/screen-record.pid`; daemon theo dõi bằng inotify và pidfd, không hỏi định kỳ.
+
+`backup`: `{running, progress, error, failures, last}`; hàm `run`. Đích và bật/tắt tự động lấy từ settings.json; daemon tự chạy mỗi ngày.
 
 ## Vòng đời module
 

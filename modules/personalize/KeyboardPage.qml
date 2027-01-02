@@ -31,13 +31,13 @@ ColumnLayout {
     Process { id: kbdSet; onExited: kbd.running = true }
     Process {
         id: keys
-        command: ["sh", Quickshell.shellDir + "/scripts/keybinds.sh"]
-        stdout: StdioCollector {
-            onStreamFinished: page.shortcuts = text.split("\n").map(l => l.trim()).filter(l => l).map(l => {
-                const m = l.match(/^(\S+(?:\s\S+)*?)\s{2,}(.*)$/);
-                return m ? { k: m[1], a: m[2] } : { k: l, a: "" };
-            })
-        }
+        command: ["sh", Quickshell.shellDir + "/scripts/rust-run.sh", "quantum-helper", "keybinds", "--json"]
+        stdout: StdioCollector { onStreamFinished: page.shortcuts = JSON.parse(text || "[]") }
+    }
+    // las numeradas («Ir al escritorio 3») traducen solo el texto
+    function describe(a: string): string {
+        const m = a.match(/^(.*) (\d+)$/);
+        return m ? I18n.t(m[1]) + " " + m[2] : I18n.t(a);
     }
 
     // repetición y retardo lado a lado, con el título encima (como macOS)
@@ -122,7 +122,7 @@ ColumnLayout {
             model: page.shortcuts
             OptionRow {
                 required property var modelData
-                title: modelData.a
+                title: page.describe(modelData.a)
                 Rectangle {
                     implicitWidth: kt.implicitWidth + 14; implicitHeight: 22; radius: 5
                     color: Theme.alpha(Theme.fg, 0.08)

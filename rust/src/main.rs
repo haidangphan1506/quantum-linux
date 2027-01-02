@@ -1,20 +1,21 @@
 //! Backend en Rust de Quantum Shell. La interfaz sigue en QML; cada subcomando
 //! sustituye a un script y escribe su resultado como JSON en stdout.
 
-mod idle;
+mod files;
 mod iwd;
+mod settings_pages;
 mod statusline;
 
 use quantum_claude::claude_usage;
 use quantum_core::Sink;
-use quantum_system::{activity, sysinfo};
+use quantum_system::{activity, idle, sysinfo};
 use serde_json::Value;
 use std::io::Write;
 use std::os::unix::process::parent_id;
 use std::time::Duration;
 
 const USAGE: &str =
-    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | statusline";
+    "uso: quantum-helper claude-usage [--watch] | sysinfo [detail] | idle | activity | iwd | files | wallpapers | datetime | locale | privacy | keybinds | statusline";
 
 /// Lectores residentes sin quantumd: una línea por cada cambio.
 struct Stdout {
@@ -58,6 +59,10 @@ fn main() {
         ["idle"] => std::process::exit(idle::run()),
         ["activity"] => activity::watch(&mut Stdout::new()),
         ["iwd"] => std::process::exit(iwd::run()),
+        ["files", ref rest @ ..] => std::process::exit(files::run(rest)),
+        ["wallpapers" | "datetime" | "locale" | "privacy" | "keybinds", ..] => {
+            std::process::exit(settings_pages::run(&args))
+        }
         ["statusline"] => statusline::run(),
         _ => {
             eprintln!("{USAGE}");

@@ -35,38 +35,26 @@ Singleton {
         }
     }
 
-    function hypr(code: string): void { Hypr.lua(code); }
-    function num(v: real): string { return Number(v).toFixed(3); }
+    // Todo lo arma y comprueba quantumd (tema «hypr»): aquí solo se mandan valores. Sin daemon no
+    // hay ajustes que aplicar; al (re)conectar se vuelve a aplicar todo.
+    readonly property bool live: Settings.loaded && Daemon.connected
+    onLiveChanged: if (live) reapply.restart()
+    function hypr(method: string, params: var): void {
+        if (!live) return;
+        Daemon.call("hypr", method, params, (data, error) => {
+            if (error) console.warn("HyprApply:", method, error.code, error.message);
+        });
+    }
 
     // ------------------------------------------------------------------ entrada
-    property var touchpads: []
-    // Espera un poco a quantumd al arrancar; si no está, Hypr usa hyprctl
-    Timer {
-        running: true
-        interval: 300
-        onTriggered: Hypr.devices(data => {
-            // el nombre lo pone el dispositivo USB y acaba dentro de código Lua: solo caracteres inofensivos
-            root.touchpads = (data?.mice ?? []).map(x => x.name).filter(n => /touchpad|trackpad/i.test(n) && /^[\w.:+\/()-]+$/.test(n));
-            root.applyInput();
-        })
-    }
-
-    readonly property string inputLua: {
-        const tp = `touchpad = { natural_scroll = ${t.natural}, tap_to_click = ${t.tapToClick}, disable_while_typing = ${t.disableWhileTyping}, ` +
-                   `scroll_factor = ${num(t.scrollSpeed)}, clickfinger_behavior = ${t.clickMethod === "clickfinger"} }`;
-        let lua = `hl.config({ input = { sensitivity = ${num(m.speed)}, accel_profile = "${m.accel ? "adaptive" : "flat"}", ` +
-                  `natural_scroll = ${m.natural}, scroll_factor = ${num(m.scrollSpeed)}, left_handed = ${m.leftHanded}, ` +
-                  `repeat_rate = ${Math.round(k.repeatRate)}, repeat_delay = ${Math.round(k.repeatDelay)}, ` +
-                  // distribución del teclado: solo si se eligió una (si no, manda la config de Hyprland)
-                  (k.layout ? `kb_layout = "${k.layout}", kb_variant = "${k.variant}", kb_options = "${k.options}", ` : "") +
-                  `${tp} } })`;
-        // velocidad propia del trackpad (en Hyprland va por dispositivo)
-        for (const n of touchpads)
-            lua += `; hl.device({ name = "${n}", sensitivity = ${num(t.speed)} })`;
-        return lua;
-    }
-    function applyInput(): void { hypr(inputLua); }
-    onInputLuaChanged: inputTimer.restart()
+    readonly property var inputParams: ({
+        mouse: { speed: m.speed, accel: m.accel, natural: m.natural, scrollSpeed: m.scrollSpeed, leftHanded: m.leftHanded },
+        touchpad: { speed: t.speed, tapToClick: t.tapToClick, natural: t.natural, disableWhileTyping: t.disableWhileTyping,
+                    scrollSpeed: t.scrollSpeed, clickMethod: t.clickMethod },
+        keyboard: { layout: k.layout, variant: k.variant, options: k.options, repeatRate: k.repeatRate, repeatDelay: k.repeatDelay }
+    })
+    function applyInput(): void { hypr("input", inputParams); }
+    onInputParamsChanged: inputTimer.restart()
     Timer { id: inputTimer; interval: 200; onTriggered: root.applyInput() }
 
     // Tamaño del puntero (Mouse → Tamaño del puntero)
@@ -111,82 +99,25 @@ Singleton {
         function onNightToChanged(): void { root.updateNight(); }
     }
 
-    // Kelvin → multiplicadores RGB (aproximación de Tanner Helland)
-    function kelvinRgb(kelvin: real): var {
-        const tt = kelvin / 100;
-        let r, g, b;
-        if (tt <= 66) {
-            r = 255;
-            g = 99.4708025861 * Math.log(tt) - 161.1195681661;
-            b = tt <= 19 ? 0 : 138.5177312231 * Math.log(tt - 10) - 305.0447927307;
-        } else {
-            r = 329.698727446 * Math.pow(tt - 60, -0.1332047592);
-            g = 288.1221695283 * Math.pow(tt - 60, -0.0755148492);
-            b = 255;
-        }
-        const c = x => Math.max(0, Math.min(255, x)) / 255;
-        return [c(r), c(g), c(b)];
-    }
-
     readonly property bool imageNeutral: d.brightness === 1 && d.contrast === 1 && d.gamma === 1 && d.saturation === 1
-    readonly property string shaderSrc: {
-        if (!nightNow && imageNeutral) return "";
-        const w = nightNow ? kelvinRgb(d.temperature) : [1, 1, 1];
-        return `#version 300 es
-precision highp float;
-in vec2 v_texcoord;
-uniform sampler2D tex;
-out vec4 fragColor;
-void main() {
-    vec4 c = texture(tex, v_texcoord);
-    vec3 col = c.rgb * vec3(${num(w[0])}, ${num(w[1])}, ${num(w[2])});
-    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(vec3(l), col, ${num(d.saturation)});
-    col = (col - 0.5) * ${num(d.contrast)} + 0.5;
-    col = pow(max(col, 0.0), vec3(${num(1 / d.gamma)}));
-    col *= ${num(d.brightness)};
-    fragColor = vec4(clamp(col, 0.0, 1.0), c.a);
-}
-`;
-    }
-    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/quantum"
+    readonly property var shaderParams: ({ temperature: nightNow ? d.temperature : null, brightness: d.brightness,
+                                           contrast: d.contrast, gamma: d.gamma, saturation: d.saturation })
     property bool shaderSet: false     // el shader actual es nuestro (para no borrar uno ajeno)
-    property int slot: 0               // dos archivos alternos: Hyprland recarga al cambiar la ruta
-    onShaderSrcChanged: shaderTimer.restart()
+    onShaderParamsChanged: shaderTimer.restart()
     Timer { id: shaderTimer; interval: 120; onTriggered: root.applyShader() }
     function applyShader(): void {
-        if (shaderSrc === "") {
-            if (shaderSet) hypr(`hl.config({ decoration = { screen_shader = "" } })`);
-            shaderSet = false;
-            return;
-        }
-        slot = 1 - slot;
-        shaderFile.path = cacheDir + "/screen-" + slot + ".frag";
-        shaderFile.setText(shaderSrc);
+        if (!live) return;
+        const ours = nightNow || !imageNeutral;
+        if (ours || shaderSet) hypr("shader", shaderParams);
+        shaderSet = ours;
     }
-    FileView {
-        id: shaderFile
-        blockWrites: false
-        atomicWrites: true
-        printErrors: false
-        onSaved: {
-            root.hypr(`hl.config({ decoration = { screen_shader = "${path}" } })`);
-            root.shaderSet = true;
-        }
-    }
-    Process { running: true; command: ["mkdir", "-p", root.cacheDir] }
 
     // ------------------------------------------------------------- pantallas
     // Lo elegido en Pantallas (resolución, escala, posición): se aplica al iniciar y al
     // reconectar el monitor. `o` sustituye lo guardado (para probar antes de confirmar).
     function applyMonitor(name: string, o: var): void {
-        const mode = o?.mode ?? (d.modes ?? {})[name] ?? "preferred";
-        const scale = o?.scale ?? (d.scales ?? {})[name] ?? 0;
-        const place = o?.place ?? (d.places ?? {})[name] ?? "";
-        const mirror = place.startsWith("mirror:") ? place.slice(7) : "";
-        const position = place && !mirror ? "auto-" + place : "auto";
-        hypr(`hl.monitor({ output = "${name}", mode = "${mode}", position = "${position}", scale = ${scale > 0 ? num(scale) : '"auto"'}`
-             + (mirror ? `, mirror = "${mirror}"` : "") + ` })`);
+        hypr("monitor", { output: name, mode: o?.mode ?? (d.modes ?? {})[name] ?? "preferred",
+                          place: o?.place ?? (d.places ?? {})[name] ?? "", scale: o?.scale ?? (d.scales ?? {})[name] ?? 0 });
     }
     function applyScales(): void {
         const names = new Set([].concat(Object.keys(d.scales ?? {}), Object.keys(d.modes ?? {}), Object.keys(d.places ?? {})));
@@ -197,17 +128,14 @@ void main() {
     property bool lookTouched: false
     function applyLook(): void {
         const w = Settings.windows, ap = Settings.appearance;
-        const op = ap.glass.windows ? num(ap.windowOpacity) : "1.0";
-        hypr(`hl.config({ animations = { enabled = ${w.animations !== "none"} }, general = { border_size = ${Math.round(w.borderSize)} }, ` +
-             `decoration = { active_opacity = ${op}, inactive_opacity = ${op}, blur = { enabled = ${ap.blur} } } })`);
+        hypr("look", { animations: w.animations !== "none", borderSize: w.borderSize,
+                       opacity: ap.glass.windows ? ap.windowOpacity : 1, blur: ap.blur });
     }
     function touchLook(): void { if (!ready) return; lookTouched = true; applyLook(); }
     // Doble clic en la barra de título (hyprbars): llenar (3/4 ↔ completa), minimizar o nada
     property bool dblTouched: false
     function applyDblClick(): void {
-        const a = Settings.windows.doubleClick;
-        const cmd = a === "minimize" ? "hyprctl eval 'cael_minimize()'" : a === "none" ? "true" : "hyprctl eval 'cael_toggle_size()'";
-        hypr(`if hl.plugin.hyprbars then hl.config({ plugin = { hyprbars = { on_double_click = "${cmd}" } } }) end`);
+        hypr("double_click", { action: Settings.windows.doubleClick });
     }
     Connections {
         target: Settings.windows
@@ -260,14 +188,10 @@ void main() {
         const h = v => ("0" + Math.round(v * 255).toString(16)).slice(-2);
         return "rgba(" + h(c.r) + h(c.g) + h(c.b) + h(a) + ")";
     }
-    readonly property string barLua: {
-        const bar = hex(Theme.surfaceContainer, 0.94);
-        const text = hex(Theme.fg, 1);
-        const idle = hex(Theme.fg, Theme.dark ? 0.22 : 0.15);
-        return `pcall(hl.config, { plugin = { hyprbars = { bar_color = "${bar}", ["col.text"] = "${text}", inactive_button_color = "${idle}" } } })`;
-    }
-    function applyBar(): void { hypr(barLua); }
-    onBarLuaChanged: barTimer.restart()
+    readonly property var barColors: ({ bar: hex(Theme.surfaceContainer, 0.94), text: hex(Theme.fg, 1),
+                                        idle: hex(Theme.fg, Theme.dark ? 0.22 : 0.15) })
+    function applyBar(): void { hypr("bar_colors", barColors); }
+    onBarColorsChanged: barTimer.restart()
     Timer { id: barTimer; interval: 150; onTriggered: root.applyBar() }
 
     // ------------------------------------------- Modo de bajo consumo (Batería)
@@ -310,9 +234,6 @@ void main() {
     Timer { id: scaleTimer; interval: 800; onTriggered: root.applyScales() }
 
     Component.onCompleted: {
-        applyScales();
-        barTimer.restart();
-        shaderTimer.restart();
         if (lowActive && PowerProfiles.profile !== PowerProfile.PowerSaver) {
             profileBefore = PowerProfiles.profile;
             PowerProfiles.profile = PowerProfile.PowerSaver;
