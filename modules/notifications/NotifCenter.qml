@@ -26,7 +26,7 @@ PanelWindow {
     Loader {
         active: win.open
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right; margins: 8 }
-        width: 360
+        width: 400
         sourceComponent: Flickable {
             contentHeight: col.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -70,7 +70,7 @@ PanelWindow {
                     }
                 }
 
-                CalendarCard { Layout.fillWidth: true; implicitHeight: 310 }
+                CalendarCard { Layout.fillWidth: true; rowHeight: 48; implicitHeight: 410 }
                 WeatherCard { Layout.fillWidth: true; implicitHeight: 200 }
             }
         }
