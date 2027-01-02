@@ -1,0 +1,20 @@
+{
+  "host": [
+    "lb1d1", "lb1d2", "lb1d3", "lb1d4", "lb2d1", "lb2d2", "lb3d1", "lb3d2", "lb3d3", "lb3d4", "lb4d1", "lb4d2",
+    "lb4d3", "ov1d1", "hd1d1", "hd1d3", "hd1d4", "tee1d1", "lb5d1", "lb5d3", "lb5d4", "lb6d1", "lb6d2", "lb6d3",
+    "ov2d1", "tx1d1", "tx1d2", "tx1d4", "tx1d5", "rx1d1", "rx1d2", "rx1d3", "rx1d4", "tx2d1", "tx2d4", "tx3d1",
+    "tx3d2", "tx3d3", "tx3d4", "tx4d1", "tx4d2", "tx4d3", "tx4d4", "c1d3", "c1d4", "c1sh2", "c1sh3", "c5i2"
+  ],
+  "container": [
+    "lb2d3", "hd1d2", "lb5d2", "lb6d4", "lb7d1", "lb7d3", "lb8d1", "lb8d2", "lb8d3", "ov3d1", "tx1d3", "tx2d2",
+    "tx2d3", "c1b1", "c1b2", "c1b3", "c1b4", "c1b5", "c1sh1", "c1sh4", "c2d1", "c2d3", "c2d10", "c2d11",
+    "c2d14", "c2d4", "c2d7", "c2d8", "c2d13", "wg1d1", "wg1d2", "c2d16", "c2d18", "c2d23", "c3d1", "c3d3",
+    "c3d4", "c3d5", "c3d6", "c3d7", "c3d8", "c3b1", "c3b2", "c3b3", "c3b4", "c3b5", "c3c1", "c3c2",
+    "c3c3", "c3dg3", "c3e1", "c3e2", "c3e3", "c3e4", "c3e5", "c3e6", "c3f2", "c3f3", "c3f5", "c3f6",
+    "c5d6", "c5d1", "c5d2", "c5d4", "c5d11", "c5d12", "c5d15", "c5d16", "c5d17", "c5c1", "c5c3", "c5c4",
+    "c5c5", "c5e2", "c5e4", "c5f2", "c5f3", "c5f4", "c5g1", "c5g2", "c5g4", "c5g5", "c5g6", "c5g7",
+    "c5h3", "c5i1", "c5i3", "dk1-d1", "dk1-d2", "dk2-d1", "dk2-d2", "dk3-d1", "dk3-d2", "dk4-d1", "dk4-d2", "dk5-d1",
+    "dk5-d2", "dk6-d1", "dk6-d2", "dk7-d1", "dk7-d2", "dk8-d1", "dk8-d2", "dk10-d1", "dk10-d2", "dk11-d1", "dk11-d2", "dk12-d1",
+    "dk12-d2"
+  ]
+}

@@ -118,7 +118,7 @@ export function feedShadow(engine, l, holder, rows) {
     let r;
     try { r = sd.sh.run(text); } catch (e) { r = { out: "", code: 1 }; }
     if (r.needMore) continue;
-    sd.sh.cmdLog.push({ t: text, out: r.out ?? "", code: r.code ?? 0 });
+    sd.sh.cmdLog.push({ t: text, out: r.out ?? "", code: rows[sd.n].code || r.code || 0 });   // lỗi trên máy hoặc trong mô phỏng đều là lỗi
     sd.lastCmd = text;
   }
   return sd.sh;
